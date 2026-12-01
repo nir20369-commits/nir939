@@ -1,0 +1,17 @@
+[
+  {
+    "name": "pop_click",
+    "file": "pop.pcm",
+    "desc": "Button click"
+  },
+  {
+    "name": "glockenspiel_chime",
+    "file": "chime.pcm",
+    "desc": "Step complete"
+  },
+  {
+    "name": "victory_fanfare",
+    "file": "fanfare.pcm",
+    "desc": "Badge unlock"
+  }
+]

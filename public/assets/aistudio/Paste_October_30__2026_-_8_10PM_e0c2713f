@@ -1,0 +1,164 @@
+
+> Task :app:compileDebugKotlin FAILED
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/MainActivity.kt:38:55 Argument type mismatch: actual type is 'android.content.Context!', but 'com.kids.coloring.learning.data.dao.AchievementDao' was expected.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/MainActivity.kt:166:33 No value passed for parameter 'currentLevelIdx'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/MainActivity.kt:166:33 No value passed for parameter 'by'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/MainActivity.kt:166:33 No value passed for parameter 'remember'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/ABCLearningScreen.kt:98:28 Unresolved reference 'saveActivityRecord'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/ABCLearningScreen.kt:145:73 Unresolved reference 'Brush'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/CakeStudioScreen.kt:530:34 Unresolved reference 'clickable'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/CakeStudioScreen.kt:563:30 Unresolved reference 'clickable'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/ColoringBookScreen.kt:21:28 Conflicting import: imported name 'Alignment' is ambiguous.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/ColoringBookScreen.kt:22:28 Conflicting import: imported name 'Modifier' is ambiguous.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/ColoringBookScreen.kt:24:37 Conflicting import: imported name 'Offset' is ambiguous.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/ColoringBookScreen.kt:25:37 Conflicting import: imported name 'Brush' is ambiguous.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/ColoringBookScreen.kt:26:37 Conflicting import: imported name 'Color' is ambiguous.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/ColoringBookScreen.kt:27:37 Conflicting import: imported name 'Path' is ambiguous.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/ColoringBookScreen.kt:28:37 Conflicting import: imported name 'StrokeCap' is ambiguous.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/ColoringBookScreen.kt:29:37 Conflicting import: imported name 'StrokeJoin' is ambiguous.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/ColoringBookScreen.kt:30:47 Conflicting import: imported name 'Stroke' is ambiguous.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/ColoringBookScreen.kt:34:38 Conflicting import: imported name 'FontWeight' is ambiguous.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/ColoringBookScreen.kt:41:28 Conflicting import: imported name 'Alignment' is ambiguous.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/ColoringBookScreen.kt:42:28 Conflicting import: imported name 'Modifier' is ambiguous.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/ColoringBookScreen.kt:44:37 Conflicting import: imported name 'Offset' is ambiguous.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/ColoringBookScreen.kt:45:37 Conflicting import: imported name 'Brush' is ambiguous.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/ColoringBookScreen.kt:46:37 Conflicting import: imported name 'Color' is ambiguous.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/ColoringBookScreen.kt:47:37 Conflicting import: imported name 'Path' is ambiguous.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/ColoringBookScreen.kt:48:37 Conflicting import: imported name 'StrokeCap' is ambiguous.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/ColoringBookScreen.kt:49:37 Conflicting import: imported name 'StrokeJoin' is ambiguous.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/ColoringBookScreen.kt:50:47 Conflicting import: imported name 'Stroke' is ambiguous.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/ColoringBookScreen.kt:52:38 Conflicting import: imported name 'FontWeight' is ambiguous.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/CreativeHubScreen.kt:99:81 Unresolved reference 'Brush'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/JigsawPuzzleScreen.kt:92:32 Unresolved reference 'saveActivityRecord'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/JigsawPuzzleScreen.kt:121:34 Assignment type mismatch: actual type is 'kotlin.collections.List<com.kids.coloring.learning.ui.screens.JigsawPiece>', but 'kotlin.collections.MutableList<com.kids.coloring.learning.ui.screens.JigsawPiece>' was expected.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/JigsawPuzzleScreen.kt:281:58 Assignment type mismatch: actual type is 'kotlin.collections.List<com.kids.coloring.learning.ui.screens.JigsawPiece>', but 'kotlin.collections.MutableList<com.kids.coloring.learning.ui.screens.JigsawPiece>' was expected.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/JigsawPuzzleScreen.kt:333:46 Assignment type mismatch: actual type is 'kotlin.collections.List<com.kids.coloring.learning.ui.screens.JigsawPiece>', but 'kotlin.collections.MutableList<com.kids.coloring.learning.ui.screens.JigsawPiece>' was expected.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:37:23 Syntax error: Expecting comma or ')'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:38:5 'val' on function parameter is prohibited.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:38:5 An explicit type is required on a value parameter.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:67:6 Syntax error: Expecting comma or ')'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:69:5 'var' on function parameter is prohibited.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:69:5 An explicit type is required on a value parameter.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:69:24 Syntax error: Expecting comma or ')'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:69:25 An explicit type is required on a value parameter.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:69:27 Syntax error: Expecting comma or ')'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:69:28 An explicit type is required on a value parameter.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:69:36 Syntax error: Expecting comma or ')'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:70:9 Syntax error: Destructuring declarations are only allowed for local variables/values.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:72:25 @Composable invocations can only happen from the context of a @Composable function
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:73:26 @Composable invocations can only happen from the context of a @Composable function
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:74:23 @Composable invocations can only happen from the context of a @Composable function
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:76:25 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:76:25 @Composable invocations can only happen from the context of a @Composable function
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:76:25 Not enough information to infer type argument for 'T'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:76:25 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:76:25 Not enough information to infer type argument for 'T'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:76:34 Unresolved reference 'currentLevelIdx'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:76:51 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:76:53 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:76:53 Not enough information to infer type argument for 'T'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:76:68 Unresolved reference 'pairs'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:77:26 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:77:26 @Composable invocations can only happen from the context of a @Composable function
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:77:26 Not enough information to infer type argument for 'T'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:77:26 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:77:26 Not enough information to infer type argument for 'T'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:77:35 Unresolved reference 'currentLevelIdx'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:77:52 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:77:54 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:77:54 Not enough information to infer type argument for 'T'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:77:69 Unresolved reference 'pairs'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:79:44 Unresolved reference 'pairs'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:81:5 Syntax error: Expecting a top level declaration.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:81:19 Syntax error: Expecting a top level declaration.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:81:20 Syntax error: Expecting a top level declaration.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:81:32 Syntax error: Expecting a top level declaration.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:81:34 Syntax error: Expecting a top level declaration.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:81:34 Function declaration must have a name.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:83:13 Unresolved reference 'ttsManager'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:83:73 Unresolved reference 'levelTitle'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:84:13 Unresolved reference 'progressRepository'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:85:40 Unresolved reference 'currentLevelIdx'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:87:37 Unresolved reference 'levelTitle'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:96:31 Unresolved reference 'pairs'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:96:44 Unresolved reference 'it'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:97:17 Unresolved reference 'ttsManager'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:97:55 Unresolved reference 'rightText'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:99:17 Unresolved reference 'ttsManager'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:106:5 Syntax error: Expecting a top level declaration.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:106:13 Syntax error: Expecting a top level declaration.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:107:9 Syntax error: Expecting a top level declaration.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:107:16 Syntax error: Expecting a top level declaration.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:107:18 Syntax error: Expecting a top level declaration.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:107:18 Functions which invoke @Composable functions must be marked with the @Composable annotation
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:107:18 Function declaration must have a name.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:108:13 @Composable invocations can only happen from the context of a @Composable function
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:108:13 This material API is experimental and is likely to change or to be removed in the future.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:116:42 Unresolved reference 'onBack'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:129:26 This material API is experimental and is likely to change or to be removed in the future.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:129:44 @Composable invocations can only happen from the context of a @Composable function
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:129:44 This material API is experimental and is likely to change or to be removed in the future.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:132:5 Syntax error: Expecting a top level declaration.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:132:7 Syntax error: Expecting a top level declaration.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:132:7 Functions which invoke @Composable functions must be marked with the @Composable annotation
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:132:7 Function declaration must have a name.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:132:9 Unresolved reference 'padding'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:132:17 Syntax error: Unexpected tokens (use ';' to separate expressions on the same line).
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:133:9 @Composable invocations can only happen from the context of a @Composable function
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:136:26 Unresolved reference 'padding'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:154:43 Unresolved reference 'currentLevelIdx'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:154:64 Unresolved reference 'currentLevelIdx'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:154:89 Unresolved reference 'gameLevels'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:155:25 Unresolved reference 'currentLevelIdx'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:169:31 Unresolved reference 'currentLevelIdx'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:169:54 Unresolved reference 'gameLevels'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:169:73 Unresolved reference 'levelTitle'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:177:40 Unresolved reference 'currentLevelIdx'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:177:63 Unresolved reference 'gameLevels'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:178:25 Unresolved reference 'currentLevelIdx'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:203:61 Unresolved reference 'pairs'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:237:34 Overload resolution ambiguity between candidates:
+fun <T> Iterable<T>.forEach(action: (T) -> Unit): Unit
+fun <K, V> Map<out K, V>.forEach(action: (Map.Entry<K, V>) -> Unit): Unit
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:237:44 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:238:66 Unresolved reference 'id'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:239:59 Unresolved reference 'id'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:241:25 @Composable invocations can only happen from the context of a @Composable function
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:253:57 Unresolved reference 'id'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:254:53 Unresolved reference 'id'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:259:50 Unresolved reference 'leftEmoji'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:274:35 Overload resolution ambiguity between candidates:
+fun <T> Iterable<T>.forEach(action: (T) -> Unit): Unit
+fun <K, V> Map<out K, V>.forEach(action: (Map.Entry<K, V>) -> Unit): Unit
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:274:45 Cannot infer type for this parameter. Please specify it explicitly.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:275:66 Unresolved reference 'id'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:276:60 Unresolved reference 'id'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:278:25 @Composable invocations can only happen from the context of a @Composable function
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:290:58 Unresolved reference 'id'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:291:67 Unresolved reference 'id'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:297:49 Unresolved reference 'rightText'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MatchingGamesScreen.kt:326:1 Syntax error: Expecting a top level declaration.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MemoryCardsScreen.kt:72:32 Unresolved reference 'saveActivityRecord'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MiniGamesScreen.kt:100:32 Unresolved reference 'saveActivityRecord'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MyArtworkScreen.kt:224:85 Unresolved reference 'Brush'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/MyArtworkScreen.kt:349:2 Syntax error: Expecting '}'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/RewardsScreen.kt:437:2 Syntax error: Expecting '}'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/ui/screens/ShapesAndColorsScreen.kt:57:28 Unresolved reference 'saveActivityRecord'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/viewmodel/AchievementsViewModel.kt:93:49 Unresolved reference 'getAchievementById'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/viewmodel/AchievementsViewModel.kt:98:77 Too many arguments for 'suspend fun updateProgress(id: String, newProgress: Int): Unit'.
+e: file:///C:/Users/nirixa/Downloads/remix-kids-coloring-&-learning-games%20(3)/app/src/main/java/com/kids/coloring/learning/viewmodel/AchievementsViewModel.kt:105:77 Too many arguments for 'suspend fun updateProgress(id: String, newProgress: Int): Unit'.
+
+FAILURE: Build failed with an exception.
+
+* What went wrong:
+Execution failed for task ':app:compileDebugKotlin'.
+> A failure occurred while executing org.jetbrains.kotlin.compilerRunner.GradleCompilerRunnerWithWorkers$GradleKotlinCompilerWorkAction
+   > Compilation error. See log for more details
+
+* Try:
+> Run with --stacktrace option to get the stack trace.
+> Run with --info or --debug option to get more log output.
+> Run with --scan to get full insights.
+> Get more help at https://help.gradle.org.
+
+BUILD FAILED in 6s

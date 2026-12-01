@@ -1,0 +1,26 @@
+[
+  {
+    "shape": "circle",
+    "name": "Circle",
+    "emoji": "\ud83d\udd34",
+    "sides": 0
+  },
+  {
+    "shape": "square",
+    "name": "Square",
+    "emoji": "\ud83d\udfe6",
+    "sides": 4
+  },
+  {
+    "shape": "triangle",
+    "name": "Triangle",
+    "emoji": "\ud83d\udd3a",
+    "sides": 3
+  },
+  {
+    "shape": "star",
+    "name": "Star",
+    "emoji": "\u2b50",
+    "sides": 10
+  }
+]

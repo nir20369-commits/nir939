@@ -1,0 +1,51 @@
+<resources>
+    <string name="app_name">Remix Kids Coloring &amp; Learning Games</string>
+    <string name="title_home">Home</string>
+    <string name="title_coloring_book">Coloring Book</string>
+    <string name="title_abc_learning">A-Z Alphabet &amp; Phonics</string>
+    <string name="title_numbers_100">Numbers 1 to 100</string>
+    <string name="title_art_gallery">Saved Art Gallery</string>
+    <string name="title_parent_dashboard">Parent Dashboard</string>
+    <string name="title_learning_hub">Learning Games Hub</string>
+    <string name="title_rewards">Rewards &amp; Badges</string>
+    <string name="title_settings">Settings &amp; Controls</string>
+
+    <!-- Categories -->
+    <string name="cat_animals">Animals</string>
+    <string name="cat_vehicles">Vehicles</string>
+    <string name="cat_ocean">Ocean Creatures</string>
+    <string name="cat_fantasy">Fantasy &amp; Magic</string>
+    <string name="cat_food">Yummy Food</string>
+    <string name="cat_space">Cosmic Space</string>
+    <string name="cat_garden">Garden Flowers</string>
+    <string name="cat_birds">Cute Birds</string>
+
+    <!-- Tools -->
+    <string name="tool_brush">Brush</string>
+    <string name="tool_fill">Bucket Fill</string>
+    <string name="tool_eraser">Eraser</string>
+    <string name="tool_magic">Magic Rainbow</string>
+    <string name="tool_stickers">Stickers</string>
+    <string name="tool_undo">Undo</string>
+    <string name="tool_clear">Clear</string>
+    <string name="tool_save">Save Masterpiece</string>
+    <string name="tool_share">Share Artwork</string>
+    <string name="tool_delete">Delete Artwork</string>
+
+    <!-- Audio & Narration -->
+    <string name="audio_count">Count</string>
+    <string name="audio_phonics">Phonics Sound</string>
+    <string name="audio_replay">Replay Voice</string>
+    <string name="audio_sound_effects">Sound Effects</string>
+    <string name="audio_voiceover">Voiceover Narration</string>
+
+    <!-- Parental Gate -->
+    <string name="parent_gate_title">Parent Verification</string>
+    <string name="parent_gate_subtitle">Please solve this equation to continue</string>
+    <string name="parent_gate_submit">Unlock</string>
+    <string name="parent_gate_cancel">Cancel</string>
+
+    <!-- Gallery Messages -->
+    <string name="gallery_empty">No saved masterpieces yet! Paint something in the Coloring Book and tap SAVE.</string>
+    <string name="gallery_delete_confirm">Are you sure you want to delete this artwork?</string>
+</resources>

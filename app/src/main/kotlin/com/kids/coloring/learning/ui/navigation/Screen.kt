@@ -1,0 +1,25 @@
+package com.kids.coloring.learning.ui.navigation
+
+sealed class Screen(val route: String) {
+    object Splash : Screen(ScreenType.SPLASH.route)
+    object Home : Screen(ScreenType.HOME.route)
+    object Coloring : Screen(ScreenType.COLORING.route)
+    object ABC : Screen(ScreenType.ABC.route)
+    object Numbers : Screen(ScreenType.NUMBERS.route)
+    object Shapes : Screen(ScreenType.SHAPES.route)
+    object Jigsaw : Screen(ScreenType.JIGSAW.route)
+    object Matching : Screen(ScreenType.MATCHING.route)
+    object Memory : Screen(ScreenType.MEMORY.route)
+    object MiniGames : Screen(ScreenType.MINIGAMES.route)
+    object MyArtwork : Screen(ScreenType.MY_ARTWORK.route)
+    object Rewards : Screen(ScreenType.REWARDS.route)
+    object DailyRewards : Screen(ScreenType.DAILY_REWARDS.route)
+    object StickerAlbum : Screen(ScreenType.STICKER_ALBUM.route)
+    object StickerStore : Screen(ScreenType.STICKER_STORE.route)
+    object ParentDashboard : Screen(ScreenType.PARENT_DASHBOARD.route)
+    object CakeStudio : Screen(ScreenType.CAKE_STUDIO.route)
+    object CreativeHub : Screen(ScreenType.CREATIVE_HUB.route)
+    object Progress : Screen(ScreenType.PROGRESS.route)
+    object LearningProgress : Screen("learning_progress")
+    object Settings : Screen(ScreenType.SETTINGS.route)
+}

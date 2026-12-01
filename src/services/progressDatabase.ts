@@ -1,0 +1,324 @@
+/**
+ * Single Source of Truth for Progress Tracking
+ * Persistent DataStore architecture for individual activity completions with unique stable IDs.
+ */
+
+export interface ActivityRecord {
+  id: string; // Stable unique ID (e.g. 'abc_A', 'num_1', 'color_page_101', 'jigsaw_lion_4')
+  category:
+    | 'abc'
+    | 'numbers'
+    | 'coloring'
+    | 'shapes'
+    | 'jigsaw'
+    | 'matching'
+    | 'memory'
+    | 'minigames'
+    | 'cake';
+  completed: boolean;
+  completedAt: string; // ISO timestamp
+  title: string;
+  metadata?: Record<string, any>;
+}
+
+export interface ProgressSummaryItem {
+  category: string;
+  label: string;
+  icon: string;
+  completed: number;
+  total: number;
+  remaining: number;
+  percentage: number;
+}
+
+export interface ProgressSummary {
+  overallPercentage: number;
+  totalCompleted: number;
+  totalEligible: number;
+  lastActivity?: {
+    id: string;
+    category: string;
+    title: string;
+    timestamp: string;
+  };
+  items: {
+    abc: ProgressSummaryItem;
+    numbers: ProgressSummaryItem;
+    coloring: ProgressSummaryItem;
+    jigsaw: ProgressSummaryItem;
+    shapes: ProgressSummaryItem;
+    matching: ProgressSummaryItem;
+    memory: ProgressSummaryItem;
+    minigames: ProgressSummaryItem;
+    cake: ProgressSummaryItem;
+  };
+}
+
+const STORAGE_KEY = 'kids_progress_database_v3';
+
+// Total counts as defined by requirements
+export const TOTAL_COUNTS = {
+  abc: 26,       // 26 letters A-Z
+  numbers: 100,  // Numbers 1 to 100
+  coloring: 265, // Exactly 265 catalog coloring pages
+  jigsaw: 16,    // 16 unique puzzle scenes
+  shapes: 10,    // 10 shapes & color combinations
+  matching: 8,   // 8 animal & object matching boards
+  memory: 6,     // 6 memory card sets
+  minigames: 5,  // 5 mini game challenges
+  cake: 5,       // 5 cake decorating tiers
+};
+
+interface StoredDatabase {
+  records: Record<string, ActivityRecord>;
+  lastActivity?: {
+    id: string;
+    category: string;
+    title: string;
+    timestamp: string;
+  };
+}
+
+// Initial defaults & migration from old keys if any
+function loadDatabase(): StoredDatabase {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed.records === 'object') {
+        return parsed;
+      }
+    }
+  } catch (err) {
+    console.error('Failed to load progress database:', err);
+  }
+
+  // Fallback: seed initial state with non-zero defaults if previous user progress exists
+  const initialRecords: Record<string, ActivityRecord> = {};
+
+  try {
+    const oldProg = localStorage.getItem('kids_game_progress_v2');
+    if (oldProg) {
+      const p = JSON.parse(oldProg);
+      if (Array.isArray(p.abcLettersMastered)) {
+        p.abcLettersMastered.forEach((letter: string) => {
+          initialRecords[`abc_${letter}`] = {
+            id: `abc_${letter}`,
+            category: 'abc',
+            completed: true,
+            completedAt: new Date().toISOString(),
+            title: `Letter ${letter}`,
+          };
+        });
+      }
+      if (typeof p.highestNumberCounted === 'number' && p.highestNumberCounted > 0) {
+        for (let i = 1; i <= Math.min(100, p.highestNumberCounted); i++) {
+          initialRecords[`num_${i}`] = {
+            id: `num_${i}`,
+            category: 'numbers',
+            completed: true,
+            completedAt: new Date().toISOString(),
+            title: `Number ${i}`,
+          };
+        }
+      }
+    }
+  } catch {}
+
+  const defaultDb: StoredDatabase = {
+    records: initialRecords,
+    lastActivity: {
+      id: 'num_1',
+      category: 'numbers',
+      title: 'Number 1 - One',
+      timestamp: new Date().toISOString(),
+    },
+  };
+
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultDb));
+  } catch {}
+
+  return defaultDb;
+}
+
+let dbInstance: StoredDatabase = loadDatabase();
+const subscribers: Set<() => void> = new Set();
+
+function persist(): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(dbInstance));
+  } catch (err) {
+    console.error('Failed to persist progress database:', err);
+  }
+  subscribers.forEach((cb) => {
+    try {
+      cb();
+    } catch (e) {
+      console.error(e);
+    }
+  });
+}
+
+/**
+ * Subscribe to real-time progress database updates
+ */
+export function subscribeProgressDatabase(callback: () => void): () => void {
+  subscribers.add(callback);
+  return () => {
+    subscribers.delete(callback);
+  };
+}
+
+/**
+ * Check if a specific activity is completed
+ */
+export function isActivityCompleted(id: string): boolean {
+  return !!dbInstance.records[id]?.completed;
+}
+
+/**
+ * Get all completed activity IDs for a category
+ */
+export function getCompletedIdsForCategory(category: ActivityRecord['category']): string[] {
+  return Object.values(dbInstance.records)
+    .filter((r) => r.category === category && r.completed)
+    .map((r) => r.id);
+}
+
+/**
+ * Mark an activity as completed.
+ * IDEMPOTENT: Only marks completed and fires listeners once.
+ * Never causes false duplicates on recomposition or revisit.
+ */
+export function markActivityCompleted(
+  id: string,
+  category: ActivityRecord['category'],
+  title: string,
+  metadata?: Record<string, any>
+): { isNewCompletion: boolean; record: ActivityRecord } {
+  const existing = dbInstance.records[id];
+  if (existing && existing.completed) {
+    // Already recorded — update last activity timestamp only
+    dbInstance.lastActivity = {
+      id,
+      category,
+      title,
+      timestamp: new Date().toISOString(),
+    };
+    persist();
+    return { isNewCompletion: false, record: existing };
+  }
+
+  const newRecord: ActivityRecord = {
+    id,
+    category,
+    completed: true,
+    completedAt: new Date().toISOString(),
+    title,
+    metadata,
+  };
+
+  dbInstance.records[id] = newRecord;
+  dbInstance.lastActivity = {
+    id,
+    category,
+    title,
+    timestamp: newRecord.completedAt,
+  };
+
+  persist();
+  return { isNewCompletion: true, record: newRecord };
+}
+
+/**
+ * Calculate the comprehensive progress summary with integer-safe percentages
+ */
+export function getProgressSummary(): ProgressSummary {
+  const getCatStats = (
+    cat: ActivityRecord['category'],
+    label: string,
+    icon: string,
+    total: number
+  ): ProgressSummaryItem => {
+    const completed = Object.values(dbInstance.records).filter(
+      (r) => r.category === cat && r.completed
+    ).length;
+    const remaining = Math.max(0, total - completed);
+    const percentage = total > 0 ? Math.min(100, Math.floor((completed / total) * 100)) : 0;
+
+    return {
+      category: cat,
+      label,
+      icon,
+      completed,
+      total,
+      remaining,
+      percentage,
+    };
+  };
+
+  const abc = getCatStats('abc', 'A-Z Learning', '🍎', TOTAL_COUNTS.abc);
+  const numbers = getCatStats('numbers', 'Numbers 1-100', '🔢', TOTAL_COUNTS.numbers);
+  const coloring = getCatStats('coloring', 'Coloring Book', '🎨', TOTAL_COUNTS.coloring);
+  const jigsaw = getCatStats('jigsaw', 'Jigsaw Puzzles', '🧩', TOTAL_COUNTS.jigsaw);
+  const shapes = getCatStats('shapes', 'Shapes & Colors', '🔺', TOTAL_COUNTS.shapes);
+  const matching = getCatStats('matching', 'Matching Games', '🐮', TOTAL_COUNTS.matching);
+  const memory = getCatStats('memory', 'Memory Cards', '🎴', TOTAL_COUNTS.memory);
+  const minigames = getCatStats('minigames', 'Mini Games', '🎮', TOTAL_COUNTS.minigames);
+  const cake = getCatStats('cake', 'Cake Decor Studio', '🎂', TOTAL_COUNTS.cake);
+
+  const totalEligible =
+    abc.total +
+    numbers.total +
+    coloring.total +
+    jigsaw.total +
+    shapes.total +
+    matching.total +
+    memory.total +
+    minigames.total +
+    cake.total;
+
+  const totalCompleted =
+    abc.completed +
+    numbers.completed +
+    coloring.completed +
+    jigsaw.completed +
+    shapes.completed +
+    matching.completed +
+    memory.completed +
+    minigames.completed +
+    cake.completed;
+
+  const overallPercentage =
+    totalEligible > 0 ? Math.min(100, Math.floor((totalCompleted / totalEligible) * 100)) : 0;
+
+  return {
+    overallPercentage,
+    totalCompleted,
+    totalEligible,
+    lastActivity: dbInstance.lastActivity,
+    items: {
+      abc,
+      numbers,
+      coloring,
+      jigsaw,
+      shapes,
+      matching,
+      memory,
+      minigames,
+      cake,
+    },
+  };
+}
+
+/**
+ * Reset progress safely without touching artworks or settings
+ */
+export function resetProgressDatabase(): void {
+  dbInstance = {
+    records: {},
+    lastActivity: undefined,
+  };
+  persist();
+}

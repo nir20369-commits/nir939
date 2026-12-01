@@ -1,0 +1,36 @@
+{
+  "category": "birds",
+  "count": 5,
+  "pages": [
+    {
+      "id": "colorful_parrot_lineart.svg",
+      "title": "Colorful Parrot",
+      "emoji": "\ud83e\udd9c",
+      "file": "colorful_parrot_lineart.svg"
+    },
+    {
+      "id": "wise_night_owl_lineart.svg",
+      "title": "Wise Night Owl",
+      "emoji": "\ud83e\udd89",
+      "file": "wise_night_owl_lineart.svg"
+    },
+    {
+      "id": "royal_peacock_lineart.svg",
+      "title": "Royal Peacock",
+      "emoji": "\ud83e\udd9a",
+      "file": "royal_peacock_lineart.svg"
+    },
+    {
+      "id": "pink_flamingo_lineart.svg",
+      "title": "Pink Flamingo",
+      "emoji": "\ud83e\udda9",
+      "file": "pink_flamingo_lineart.svg"
+    },
+    {
+      "id": "farm_rooster_lineart.svg",
+      "title": "Farm Rooster",
+      "emoji": "\ud83d\udc13",
+      "file": "farm_rooster_lineart.svg"
+    }
+  ]
+}

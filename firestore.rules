@@ -1,0 +1,296 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Hardened Global Helpers
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function hasValidUserParent(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    // -------------------------------------------------------------------------
+    // Entity Validation Blueprints (Synchronized with firebase-blueprint.json)
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.uid == userId &&
+        data.displayName is string && data.displayName.size() <= 100 &&
+        data.email is string && data.email.size() <= 254 &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 1024)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserProgress(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'totalStars', 'dailyStreak', 'lastActiveDate',
+          'coloringSavedCount', 'abcLettersMastered', 'highestNumberCounted',
+          'puzzlesCompleted', 'matchingCompleted', 'memoryWins',
+          'balloonsPopped', 'minutesPlayedToday', 'unlockedStickers',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'totalStars', 'dailyStreak', 'lastActiveDate',
+          'coloringSavedCount', 'abcLettersMastered', 'highestNumberCounted',
+          'shapesMastered', 'colorsLearned', 'puzzlesCompleted',
+          'matchingCompleted', 'memoryWins', 'balloonsPopped',
+          'minutesPlayedToday', 'unlockedStickers', 'dailyMissions',
+          'dailyHistory', 'earnedBadges', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        data.userId == userId &&
+        data.totalStars is number && data.totalStars >= 0 && data.totalStars <= 1000000 &&
+        data.dailyStreak is number && data.dailyStreak >= 0 && data.dailyStreak <= 3650 &&
+        data.lastActiveDate is string && data.lastActiveDate.size() <= 20 &&
+        data.coloringSavedCount is number && data.coloringSavedCount >= 0 && data.coloringSavedCount <= 10000 &&
+        data.abcLettersMastered is list && data.abcLettersMastered.size() <= 26 &&
+        (data.abcLettersMastered.size() == 0 || data.abcLettersMastered[0] is string) &&
+        data.highestNumberCounted is number && data.highestNumberCounted >= 0 && data.highestNumberCounted <= 100 &&
+        (!('shapesMastered' in data) || (
+          data.shapesMastered is list && data.shapesMastered.size() <= 30 &&
+          (data.shapesMastered.size() == 0 || data.shapesMastered[0] is string)
+        )) &&
+        (!('colorsLearned' in data) || (
+          data.colorsLearned is list && data.colorsLearned.size() <= 30 &&
+          (data.colorsLearned.size() == 0 || data.colorsLearned[0] is string)
+        )) &&
+        data.puzzlesCompleted is number && data.puzzlesCompleted >= 0 && data.puzzlesCompleted <= 10000 &&
+        data.matchingCompleted is number && data.matchingCompleted >= 0 && data.matchingCompleted <= 10000 &&
+        data.memoryWins is number && data.memoryWins >= 0 && data.memoryWins <= 10000 &&
+        data.balloonsPopped is number && data.balloonsPopped >= 0 && data.balloonsPopped <= 100000 &&
+        data.minutesPlayedToday is number && data.minutesPlayedToday >= 0 && data.minutesPlayedToday <= 1440 &&
+        data.unlockedStickers is list && data.unlockedStickers.size() <= 200 &&
+        (data.unlockedStickers.size() == 0 || data.unlockedStickers[0] is string) &&
+        (!('dailyMissions' in data) || (
+          data.dailyMissions is list && data.dailyMissions.size() <= 5 &&
+          (data.dailyMissions.size() == 0 || data.dailyMissions[0] is map)
+        )) &&
+        (!('dailyHistory' in data) || (
+          data.dailyHistory is list && data.dailyHistory.size() <= 30 &&
+          (data.dailyHistory.size() == 0 || data.dailyHistory[0] is map)
+        )) &&
+        (!('earnedBadges' in data) || (
+          data.earnedBadges is list && data.earnedBadges.size() <= 50 &&
+          (data.earnedBadges.size() == 0 || data.earnedBadges[0] is map)
+        )) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserSettings(data, userId) {
+      return data.keys().hasAll([
+          'userId', 'language', 'ageGroup', 'screenTimeLimitMinutes',
+          'isMuted', 'speechEnabled', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'language', 'ageGroup', 'screenTimeLimitMinutes',
+          'isMuted', 'speechEnabled', 'sfxVolume', 'musicVolume',
+          'streakAnimationEnabled', 'showDailyStreak', 'parentPinEnabled',
+          'parentPin', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.userId) &&
+        data.userId == request.auth.uid &&
+        data.userId == userId &&
+        data.language is string && data.language.size() <= 8 &&
+        data.language in ['en', 'hi', 'gu', 'bn', 'mr', 'ta', 'te', 'kn', 'ml', 'pa', 'ur', 'es', 'fr', 'de', 'zh', 'ja', 'pt'] &&
+        data.ageGroup is string && data.ageGroup.size() <= 20 &&
+        data.ageGroup in ['toddler', 'preschool', 'grade'] &&
+        data.screenTimeLimitMinutes is number && data.screenTimeLimitMinutes >= 0 && data.screenTimeLimitMinutes <= 240 &&
+        data.isMuted is bool &&
+        data.speechEnabled is bool &&
+        (!('sfxVolume' in data) || (data.sfxVolume is number && data.sfxVolume >= 0 && data.sfxVolume <= 1)) &&
+        (!('musicVolume' in data) || (data.musicVolume is number && data.musicVolume >= 0 && data.musicVolume <= 1)) &&
+        (!('streakAnimationEnabled' in data) || data.streakAnimationEnabled is bool) &&
+        (!('showDailyStreak' in data) || data.showDailyStreak is bool) &&
+        (!('parentPinEnabled' in data) || data.parentPinEnabled is bool) &&
+        (!('parentPin' in data) || (data.parentPin is string && data.parentPin.size() <= 8)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSavedArtwork(data, userId, artworkId) {
+      return data.keys().hasAll(['id', 'userId', 'title', 'timestamp', 'dataUrl', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'userId', 'title', 'timestamp', 'dataUrl', 'templateId', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) && data.id == artworkId &&
+        isValidId(data.userId) && data.userId == request.auth.uid && data.userId == userId &&
+        data.title is string && data.title.size() > 0 && data.title.size() <= 120 &&
+        data.timestamp is number && data.timestamp > 0 &&
+        data.dataUrl is string && data.dataUrl.size() <= 750000 &&
+        (!('templateId' in data) || (data.templateId is string && data.templateId.size() <= 128)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSavedCake(data, userId, cakeId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'name', 'tiers', 'shape', 'flavor',
+          'frostingColor', 'cakeStand', 'background', 'message',
+          'decorations', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'userId', 'name', 'tiers', 'shape', 'flavor',
+          'frostingColor', 'cakeStand', 'background', 'message',
+          'decorations', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) && data.id == cakeId &&
+        isValidId(data.userId) && data.userId == request.auth.uid && data.userId == userId &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 120 &&
+        data.tiers is number && data.tiers >= 1 && data.tiers <= 3 &&
+        data.shape is string && data.shape.size() <= 20 && data.shape in ['round', 'square', 'heart', 'star'] &&
+        data.flavor is string && data.flavor.size() <= 24 && data.flavor in ['vanilla', 'chocolate', 'strawberry', 'mint', 'blueberry', 'red_velvet', 'rainbow', 'lemon'] &&
+        data.frostingColor is string && data.frostingColor.size() <= 32 &&
+        data.cakeStand is string && data.cakeStand.size() <= 32 &&
+        data.background is string && data.background.size() <= 64 &&
+        data.message is string && data.message.size() <= 80 &&
+        data.decorations is list && data.decorations.size() <= 60 &&
+        (data.decorations.size() == 0 || data.decorations[0] is map) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection Rules
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser() && isOwner(userId) && isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser() && isOwner(userId) && isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().email == existing().email &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+      allow delete: if false;
+
+      match /progress/{progressId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(progressId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(progressId) &&
+          hasValidUserParent(userId) &&
+          isValidUserProgress(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(progressId) &&
+          hasValidUserParent(userId) &&
+          isValidUserProgress(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'totalStars', 'dailyStreak', 'lastActiveDate', 'coloringSavedCount',
+            'abcLettersMastered', 'highestNumberCounted', 'shapesMastered',
+            'colorsLearned', 'puzzlesCompleted', 'matchingCompleted',
+            'memoryWins', 'balloonsPopped', 'minutesPlayedToday',
+            'unlockedStickers', 'dailyMissions', 'dailyHistory',
+            'earnedBadges', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(progressId);
+      }
+
+      match /settings/{settingsId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(settingsId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(settingsId) &&
+          hasValidUserParent(userId) &&
+          isValidUserSettings(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(settingsId) &&
+          hasValidUserParent(userId) &&
+          isValidUserSettings(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'language', 'ageGroup', 'screenTimeLimitMinutes', 'isMuted',
+            'speechEnabled', 'sfxVolume', 'musicVolume',
+            'streakAnimationEnabled', 'showDailyStreak',
+            'parentPinEnabled', 'parentPin', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(settingsId);
+      }
+
+      match /artworks/{artworkId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(artworkId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(artworkId) &&
+          hasValidUserParent(userId) &&
+          isValidSavedArtwork(incoming(), userId, artworkId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(artworkId) &&
+          hasValidUserParent(userId) &&
+          isValidSavedArtwork(incoming(), userId, artworkId) &&
+          incoming().id == existing().id &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'timestamp', 'dataUrl', 'templateId', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(artworkId);
+      }
+
+      match /cakes/{cakeId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(cakeId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(cakeId) &&
+          hasValidUserParent(userId) &&
+          isValidSavedCake(incoming(), userId, cakeId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(cakeId) &&
+          hasValidUserParent(userId) &&
+          isValidSavedCake(incoming(), userId, cakeId) &&
+          incoming().id == existing().id &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'name', 'tiers', 'shape', 'flavor', 'frostingColor',
+            'cakeStand', 'background', 'message', 'decorations', 'updatedAt'
+          ]);
+        allow delete: if isVerifiedUser() && isOwner(userId) && isValidId(userId) && isValidId(cakeId);
+      }
+    }
+  }
+}

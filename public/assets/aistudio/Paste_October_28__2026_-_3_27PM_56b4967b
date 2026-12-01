@@ -1,0 +1,744 @@
+# MASTER DEVELOPMENT PROMPT
+## Kids Coloring & Learning Games PBN — Complete Native Android App
+
+Act as a Senior Android Architect, Kotlin Engineer, Jetpack Compose UI/UX Designer, Children's Educational Game Developer, Multilingual Voice Engineer, Digital Coloring Engine Specialist, Google AdMob Integration Expert, and Mobile QA Engineer.
+
+Upgrade and complete my existing application **“Kids Coloring & Learning Games PBN”** into a professional, polished, fully functional, multilingual Android application ready for thorough testing and Google Play release.
+
+Do not merely create a visual mockup or a demonstration. Implement real functionality, correct navigation, persistent storage, actual local image assets, language switching, voice pronunciation, working animations, and compliant advertising.
+
+---
+
+# 1. STRICT ANDROID TECHNOLOGY REQUIREMENTS
+
+Build the application natively in Android Studio using:
+
+- Kotlin as the primary programming language.
+- Jetpack Compose for the complete UI.
+- Material 3 with a consistent, premium design system.
+- Navigation Compose for reliable navigation.
+- ViewModel and StateFlow for reactive screen state.
+- Room database for persistent learning progress, artwork, favorites, and activity records where appropriate.
+- DataStore for language selection, sound settings, and user preferences.
+- Kotlin coroutines for asynchronous database and settings operations.
+- Android TextToSpeech for pronunciation in the selected language.
+- Canvas or a suitable custom drawing engine for coloring, tracing, and interactive creative tools.
+- Lifecycle-aware components and proper resource cleanup.
+- Unit tests and UI tests for critical functionality.
+
+**Important architecture rule:** Inspect the existing project before making changes. If this is a native Kotlin project, implement everything in Kotlin and Compose. Do not create or modify `App.tsx`, `progressDatabase.ts`, React components, or TypeScript files as substitutes for native Android implementations.
+
+Use Kotlin equivalents such as `ProgressRepository.kt`, `ProgressViewModel.kt`, Room entities and DAOs, and DataStore preferences. Preserve working existing features and project configuration.
+
+---
+
+# 2. COMPLETE MULTILINGUAL APP — TEXT AND VOICE MUST CHANGE TOGETHER
+
+Implement a real, app-wide language selection system.
+
+### Supported languages
+
+Include these language options wherever the app can reasonably provide complete translations:
+
+1. English
+2. Hindi
+3. Gujarati
+4. Bengali
+5. Marathi
+6. Tamil
+7. Telugu
+8. Kannada
+9. Malayalam
+10. Punjabi
+11. Urdu
+
+Structure translations so additional languages can be added later.
+
+### Required language-switching behavior
+
+When a user selects Hindi, the entire application must switch to Hindi, including:
+
+- Home screen and bottom navigation.
+- Progress, Rewards, and Settings.
+- All learning modules and activity titles.
+- Buttons, menus, dialogs, instructions, tooltips, and error messages.
+- Coloring Book categories and page titles.
+- A–Z Learning and Numbers 1–100.
+- Shapes & Colors, Matching Games, Memory Cards, Mini-Games, and Jigsaw Puzzle.
+- My Artwork and Cake Decoration Studio.
+- Creative Studios and all interactive tools.
+- Accessibility labels and relevant notifications.
+- Ad-related explanatory text, where applicable.
+
+When the user selects Gujarati, English, or another supported language, the same complete translation behavior must apply.
+
+Do not change only the Settings screen or a few labels. Eliminate hardcoded user-facing strings from application screens and use a centralized localization system.
+
+Use Android string resources and appropriate locale handling. If the existing app requires an app-specific locale picker, implement it using the correct Android-supported approach.
+
+### Selected language must persist
+
+- Save the selected language using DataStore.
+- Restore it when the application launches.
+- Apply it immediately after selection without requiring an app restart wherever supported.
+- Update all active screens consistently.
+- Keep the selected language synchronized across navigation and dialogs.
+- Avoid mixed-language screens and untranslated fallback strings when a translation is available.
+- Handle language changes safely while an activity is open.
+
+### Voice must change with the selected language
+
+Integrate Android TextToSpeech with language-aware speech generation.
+
+Examples:
+
+Hindi:
+- “A for Apple” → “ए फॉर एप्पल”
+- “B for Ball” → “बी फॉर बॉल”
+- “रंग भरने के लिए रंग चुनें।”
+
+English:
+- “A for Apple.”
+- “B for Ball.”
+- “Choose a color to start coloring.”
+
+Gujarati:
+- Use appropriate Gujarati text and pronunciation for supported learning content.
+
+Requirements:
+
+- Use the selected language for spoken instructions, object names, pronunciation, numbers, colors, shapes, and supported educational sentences.
+- Use correct language-specific text rather than simply changing the language name.
+- Use TextToSpeech language selection and check the engine's language availability.
+- Use native pronunciation when a compatible voice is available.
+- Display a clear message and offer a supported alternative when a language or voice is unavailable.
+- Never silently claim a voice is supported if the installed TTS engine cannot provide it.
+- Stop previous speech when the user changes language or starts a new lesson.
+- Prevent overlapping speech.
+- Provide Play, Replay, Pause/Stop controls wherever appropriate.
+- Release the TTS engine properly when it is no longer needed.
+- Keep screen readers and accessibility labels consistent with the selected language.
+
+For content requiring recorded narration, support bundled local audio files with language-specific asset mappings. Do not use fake audio URLs or empty audio files.
+
+### Learning content and pronunciation
+
+Create a structured content model for every learning item with:
+
+- Stable item ID.
+- Localized title and description.
+- Localized instructional text.
+- Pronunciation text for supported languages.
+- Optional localized audio asset.
+- Colored image asset path.
+- Matching line-art image asset path where coloring is supported.
+
+Do not assume that translating the interface automatically translates educational content. Translate the content itself.
+
+---
+
+# 3. PROFESSIONAL HOME SCREEN AND NAVIGATION
+
+Create a polished, child-friendly interface with rounded cards, balanced spacing, high-quality illustrations, subtle shadows, accessible touch targets, and smooth animations.
+
+The Home screen must display the core learning modules first.
+
+### Core Learning
+
+1. Coloring Book — 265 unique coloring pages.
+2. A–Z Learning — 26 letters, A–Z.
+3. Numbers 1–100.
+4. Jigsaw Puzzle.
+5. Shapes & Colors.
+6. Matching Games.
+7. Memory Cards.
+8. Mini-Games.
+9. My Artwork.
+
+### Creative section
+
+10. Cake Decoration Studio.
+11. Creative Studios.
+
+Place the core learning modules prominently and the creative section beneath them or in an appropriate dedicated area.
+
+### Bottom Navigation Bar — Exactly Four Options
+
+- Home (🏠)
+- Progress (📊)
+- Rewards (⭐)
+- Setting (⚙️)
+
+Do not add a fifth bottom-navigation option.
+
+Each navigation item must open its correct screen, display the selected state, and preserve appropriate user progress.
+
+Use localized text for these navigation labels. Emojis may remain decorative, but all important icons must be implemented as proper vector or drawable assets when appropriate.
+
+---
+
+# 4. COLORING BOOK — EXACTLY 265 UNIQUE PAGES
+
+Implement a complete Coloring Book with exactly 265 unique, locally available coloring pages.
+
+Organize the content into these categories:
+
+- Cute Animals.
+- Speedy Vehicles.
+- Ocean Wonders.
+- Fairy Tales & Fantasy.
+- Sweet Treats.
+- Space Cosmos.
+- Garden & Flora.
+- Birds & Farm.
+
+Create a centralized catalog containing exactly 265 distinct entries. Validate the total number and all unique IDs during development.
+
+### Real Android assets
+
+Store artwork in appropriate Android resource directories, such as:
+
+- `app/src/main/res/drawable/` for suitable image resources.
+- `app/src/main/res/drawable-nodpi/` for images where density-independent source dimensions are preferred.
+- `app/src/main/assets/` for organized large collections or files that are better loaded as assets.
+
+Choose the resource strategy according to the actual file sizes, formats, and loading requirements.
+
+Use real, bundled image files, not placeholder cards, emoji drawings, invented URLs, or repeated images.
+
+Every catalog entry must point to an existing local image. Verify every asset path and detect missing files.
+
+### Coloring engine
+
+Implement:
+
+- Fill Bucket.
+- Marker and Brush.
+- Eraser.
+- Rainbow coloring mode.
+- Color palette.
+- Brush-size control.
+- Undo and Redo.
+- Clear with confirmation.
+- Zoom and pan.
+- Optional stickers where supported.
+- Previous and Next page navigation.
+- Save Artwork.
+- Favorite pages.
+- Restore saved artwork.
+
+Color fills must remain within the intended outlined regions. Use a suitable region-aware fill algorithm or properly segmented coloring artwork. Do not simply place a colored overlay across the entire image.
+
+Handle image boundaries, transparent pixels, antialiasing, and memory efficiently.
+
+Store user artwork persistently. Reopening a page must restore that page's own artwork rather than another page's canvas.
+
+---
+
+# 5. A–Z LEARNING — 26 REAL COLORED IMAGES AND 26 MATCHING LINE-ART IMAGES
+
+Implement exactly 26 letters, A–Z, with unique stable IDs and verified local assets.
+
+Use this exact learning sequence:
+
+A — Apple  
+B — Ball  
+C — Cat  
+D — Dog  
+E — Elephant  
+F — Fish  
+G — Grapes  
+H — House  
+I — Ice Cream  
+J — Juice  
+K — Kite  
+L — Lion  
+M — Mango  
+N — Nest  
+O — Owl  
+P — Parrot  
+Q — Queen  
+R — Rabbit  
+S — Sun  
+T — Tiger  
+U — Umbrella  
+V — Van  
+W — Watermelon  
+X — Xylophone  
+Y — Yo-yo  
+Z — Zebra
+
+### Each learning page must contain
+
+- Uppercase and lowercase letters.
+- Object name.
+- Localized example sentence.
+- Pronunciation button.
+- Replay audio button.
+- A real colored object illustration.
+- A button to open its matching line-art coloring page.
+- Previous and Next controls.
+- Learning progress.
+- Letter selection controls.
+
+### Asset structure
+
+Create a verified manifest that maps every letter to its own colored and line-art image.
+
+Use a consistent naming convention, for example:
+
+- `alphabet_A_apple_color.png`
+- `alphabet_A_apple_lineart.png`
+- `alphabet_B_ball_color.png`
+- `alphabet_B_ball_lineart.png`
+
+All 52 referenced image files must exist and represent the correct object. Do not generate the same image under different filenames or silently substitute a previous letter's image.
+
+Use appropriately optimized, high-quality PNG artwork. Provide clear, recognizable colored illustrations and clean black-outline coloring versions.
+
+### Correct navigation sequence
+
+When the user opens A–Z Learning:
+
+1. Show the A learning page first.
+2. Pressing the coloring button opens A's Apple line-art coloring page.
+3. Completing that coloring activity returns to the correct learning context.
+4. Pressing Next on the learning screen opens the B learning page.
+5. The Ball illustration and Ball pronunciation must appear.
+6. Pressing the coloring button opens the Ball line-art image.
+7. Repeat this sequence correctly through Z.
+
+Do not open B's coloring screen immediately after completing A's coloring activity. Do not display Apple on the Ball page.
+
+Reset temporary canvas state when switching to a different item, but restore that item's own saved artwork if it exists.
+
+If an image is missing, display a clear recoverable error and record the missing asset during development. Never silently display an unrelated image.
+
+---
+
+# 6. NUMBERS 1–100
+
+Implement all numbers from 1 through 100.
+
+Each number must have:
+
+- Correct numeric value.
+- Localized number name.
+- Spoken pronunciation in the selected language.
+- Appropriate example or counting activity.
+- A real illustration where required.
+- Next and Previous controls.
+- Optional number-tracing or coloring activity.
+- Persistent progress.
+
+The Next button must advance by exactly one number and update the image, text, pronunciation, and current activity ID.
+
+Prevent accidental duplicate completion records.
+
+---
+
+# 7. JIGSAW PUZZLE
+
+Implement real image-based jigsaw puzzles.
+
+Requirements:
+
+- Real bundled puzzle images.
+- Multiple difficulty levels.
+- Pieces that can be selected and dragged.
+- Correct pointer and touch handling.
+- Piece snapping and placement detection.
+- Completion detection.
+- Restart and next-puzzle actions.
+- Appropriate animations and sound controls.
+- Persistent completed-puzzle progress.
+
+Do not use placeholder images or decorative, nonfunctional puzzle pieces.
+
+---
+
+# 8. SHAPES & COLORS, MATCHING GAMES, MEMORY CARDS AND MINI-GAMES
+
+Implement genuine interactive learning activities.
+
+### Shapes & Colors
+
+Teach shapes and colors with localized text, illustrations, audio, and touch interaction.
+
+### Matching Games
+
+Allow users to match related objects, images, words, or shapes. Detect correct and incorrect matches and update the game state correctly.
+
+### Memory Cards
+
+Implement card flipping, pair matching, move counting, reset, and completion detection.
+
+### Mini-Games
+
+Provide a collection of simple educational games appropriate for children. Each game must have working controls, clear instructions, and a proper completion condition.
+
+Use unique activity IDs and persist only valid completed activities.
+
+---
+
+# 9. CAKE DECORATION STUDIO — FULLY INTERACTIVE
+
+Add a complete Cake Decoration Studio within Creative Studios.
+
+Include:
+
+- Cake base selection.
+- Different cake shapes and layers.
+- Frosting and icing colors.
+- Decorative sprinkles.
+- Fruit toppings.
+- Candles.
+- Cream decorations.
+- Draggable decorative elements.
+- Rotate and resize controls where supported.
+- Undo and Redo.
+- Remove selected decoration.
+- Clear design with confirmation.
+- Save Cake Design.
+- My Artwork integration.
+
+### All icons and controls must work
+
+If a user selects a decoration, it must become available for placement. The user must be able to drag it, position it, and see it move smoothly.
+
+Fix any existing symbol or icon whose movement is not working.
+
+Implement real pointer/touch gesture handling, correct coordinate conversion, selection state, hit testing, drag offsets, and z-ordering.
+
+A drag must not accidentally trigger unrelated navigation or buttons.
+
+Use suitable animation APIs, stable keys, and state management. Do not implement movement as a visual animation that cannot be controlled by the user.
+
+Save each design using a unique ID and persist its elements and positions. Reopening a saved cake design must restore its actual composition.
+
+---
+
+# 10. CREATIVE STUDIOS AND MY ARTWORK
+
+Create a polished Creative Studios section with clearly labeled creative activities.
+
+Integrate Cake Decoration Studio correctly.
+
+My Artwork must display actual saved user creations, including supported coloring pages and cake designs.
+
+Requirements:
+
+- Save and reopen artwork.
+- Rename or delete saved artwork with confirmation.
+- Display thumbnails from actual saved content.
+- Preserve unique artwork IDs.
+- Avoid fake sample counts.
+- Handle empty states gracefully.
+- Ensure saved images and metadata remain synchronized.
+
+---
+
+# 11. PERSISTENT PROGRESS DATABASE
+
+Implement reliable persistent progress using native Android architecture.
+
+Do not use an in-memory progress variable as the source of truth.
+
+Create suitable Kotlin files, such as:
+
+- `data/progress/ProgressEntity.kt`
+- `data/progress/ProgressDao.kt`
+- `data/progress/ProgressRepository.kt`
+- `ui/progress/ProgressViewModel.kt`
+
+Adapt the paths to the existing project structure.
+
+Use Room for structured progress and DataStore for app preferences. All database operations must be asynchronous using coroutines and appropriate dispatchers.
+
+Track activity types including:
+
+- ABC Learning.
+- Numbers.
+- Coloring.
+- Jigsaw.
+- Shapes & Colors.
+- Matching Games.
+- Memory Cards.
+- Mini-Games.
+- Cake Decoration Studio where applicable.
+
+Every activity must have a stable unique ID. Enforce appropriate uniqueness at the database level to prevent duplicate completion records.
+
+### Valid completion rules
+
+- Do not count an activity as complete when a screen opens.
+- Do not count it complete merely because the user presses Next.
+- Save completion only when the actual activity-specific completion condition is met.
+- Avoid double-counting when a user repeatedly taps a completion button.
+- Preserve partially completed work separately from completed activities.
+- Restore saved progress when the application launches.
+- Handle database errors and persistence failures gracefully.
+- Display genuine saved totals rather than fabricated progress.
+- Ensure progress survives app restarts.
+
+### Progress screen
+
+Display accurate information, such as:
+
+- Completed learning activities.
+- Letters learned.
+- Numbers completed.
+- Coloring pages completed.
+- Puzzles completed.
+- Saved artwork.
+- Available rewards and earned stars.
+
+Use observable repository state so UI changes reflect real database updates.
+
+Write tests for persistence, duplicate prevention, and valid completion behavior.
+
+---
+
+# 12. REWARDS SYSTEM
+
+Implement a genuine rewards system tied to valid activity completion.
+
+- Award stars only for defined, valid achievements.
+- Prevent repeated rewards for the same one-time achievement.
+- Persist earned rewards.
+- Display actual totals.
+- Provide child-friendly celebration animations.
+- Avoid misleading or fabricated reward counters.
+
+Rewards must not require clicking an advertisement.
+
+---
+
+# 13. GOOGLE ADMOB — CHILD-SAFE AND GOOGLE PLAY COMPLIANT IMPLEMENTATION
+
+Integrate Google Mobile Ads SDK into the existing Android app using the official, currently supported SDK and documented APIs.
+
+Inspect the existing Gradle files, AndroidManifest, target SDK, app structure, AdMob App ID, and ad unit IDs before implementation.
+
+### IDs and configuration
+
+- Use Google's official test ad unit IDs during development.
+- Keep development test IDs separate from production IDs.
+- Use the user's actual AdMob App ID and ad unit IDs only when supplied and verified.
+- Store configuration centrally and document exactly where production IDs belong.
+- Never invent production IDs.
+- Never use real production ads to test repeated clicks or development behavior.
+
+### Child-directed requirements
+
+This is a children's educational application. Treat child-directed advertising and Google Play Families requirements as mandatory design constraints.
+
+- Determine the appropriate target audience accurately in Play Console.
+- Apply the applicable child-directed treatment and age settings using the current official SDK APIs.
+- Configure appropriate child- and family-suitable ad content.
+- Use only ad SDKs and mediation partners permitted for the app's intended audience.
+- Implement consent and privacy requirements where applicable.
+- Provide an accurate privacy policy and Data Safety declarations based on the app's actual behavior and SDKs.
+- Review the current Families Policy, Google Play Developer Program Policies, and AdMob requirements before release.
+- Do not claim policy approval is guaranteed.
+
+### Safe ad placement
+
+Do not display ads over or inside active coloring canvases, tracing activities, puzzle boards, learning questions, or important navigation controls.
+
+Avoid deceptive layouts, accidental-click designs, forced ad interactions, and advertisements that interfere with learning.
+
+Use only permitted, nonintrusive placements. A banner may be considered in an appropriate Home-screen area if it complies with applicable policies and does not obscure content. Choose other formats only if they are allowed for the app's audience and implemented according to current policies.
+
+Never reward users for clicking ads. Do not require an ad click to complete a lesson or unlock an educational achievement.
+
+### Ad lifecycle and testing
+
+- Initialize the SDK safely.
+- Use lifecycle-aware ad loading and cleanup.
+- Handle loading failures without breaking the app.
+- Avoid overlapping ads and repeated uncontrolled requests.
+- Ensure navigation remains usable when no ad is available.
+- Verify behavior in debug and release builds.
+- Keep test ads enabled during development.
+- Remove test configuration only after proper verification of production settings.
+
+Do not promise guaranteed AdMob earnings, account approval, or Google Play acceptance.
+
+---
+
+# 14. SETTINGS SCREEN
+
+Provide working settings for:
+
+- App language.
+- Voice and sound.
+- Music, where implemented.
+- Text-to-speech playback.
+- Accessibility options where supported.
+- Privacy policy.
+- About the application.
+
+Language selection must update both text and voice immediately where possible and persist across restarts.
+
+Do not display a setting unless its behavior is implemented or clearly marked as unavailable.
+
+---
+
+# 15. LOCAL IMAGE AND AUDIO ASSET DELIVERY
+
+All required learning images and essential artwork must be included in the actual Android project.
+
+Use organized local assets with consistent naming and a verified manifest.
+
+Required content includes:
+
+- 265 unique Coloring Book pages.
+- 26 colored A–Z illustrations.
+- 26 corresponding A–Z line-art illustrations.
+- Real puzzle images.
+- Shapes and colors illustrations.
+- Matching-game and memory-card images.
+- Cake decoration elements.
+- Appropriate icons and visual assets.
+
+Provide language-specific audio assets where recorded narration is required and supported.
+
+### Asset validation
+
+Create a validation tool or automated test that checks:
+
+- Every referenced asset exists.
+- Asset IDs are unique.
+- Every A–Z entry points to the correct image pair.
+- The Coloring Book contains exactly 265 unique entries.
+- No unintended image reuse occurs.
+- All required content loads without crashes.
+- Unsupported or missing optional audio is handled gracefully.
+
+Do not declare the asset requirements complete merely because the filenames exist. Verify that the actual files contain usable artwork.
+
+If the generation environment cannot create or attach all requested image files in one operation, explicitly list what remains to be created and provide a repeatable asset-generation workflow. Never falsely report that missing assets have been delivered.
+
+---
+
+# 16. PROFESSIONAL UI/UX AND WORKING ICONS
+
+Create a consistent design system with:
+
+- Premium, child-friendly colors.
+- Rounded cards and buttons.
+- Clear visual hierarchy.
+- Consistent spacing and typography.
+- High-quality icons and illustrations.
+- Smooth but lightweight animations.
+- Accessible touch targets.
+- Loading, empty, success, and error states.
+- Tablet and phone layouts.
+- Portrait and supported landscape handling.
+- Responsive layouts for different screen sizes.
+
+All interactive icons and symbols must perform their labeled actions.
+
+Implement real click, drag, swipe, selection, undo, redo, and navigation behavior where applicable. Do not leave decorative controls that appear interactive but do nothing.
+
+---
+
+# 17. PERFORMANCE, RELIABILITY AND ACCESSIBILITY
+
+- Load images efficiently.
+- Avoid blocking the main thread.
+- Avoid unnecessary image decoding and memory retention.
+- Cancel obsolete coroutines safely.
+- Handle lifecycle changes.
+- Preserve user work during navigation.
+- Prevent crashes from missing assets or unavailable TTS voices.
+- Use semantic descriptions for important controls.
+- Ensure readable text and sufficient contrast.
+- Avoid collecting progress more than once.
+- Handle repeated taps and rapid navigation safely.
+- Keep local data consistent across screens.
+
+---
+
+# 18. TESTING AND RELEASE VERIFICATION
+
+Before reporting completion, inspect and test the actual project.
+
+### Build checks
+
+- Resolve Kotlin compilation errors.
+- Resolve Gradle dependency and manifest issues.
+- Build a debug APK.
+- Run unit tests.
+- Run available UI tests.
+- Check release configuration.
+- Verify database migrations and persistence.
+- Verify all required resources.
+
+### Functional checks
+
+Test these scenarios:
+
+1. Change language from English to Hindi.
+2. Confirm all screens and labels update.
+3. Confirm Hindi voice is used when a compatible TTS voice is available.
+4. Change to another supported language and verify text and speech again.
+5. Restart the app and verify the selected language persists.
+6. Open A, complete its coloring activity, and then navigate to B.
+7. Confirm B displays Ball artwork rather than Apple artwork.
+8. Complete a lesson and confirm progress is saved exactly once.
+9. Restart the app and confirm progress is restored.
+10. Navigate through Numbers 1–100 without incorrect jumps.
+11. Color, save, and reopen an actual coloring page.
+12. Drag and place decorations in Cake Decoration Studio.
+13. Save and reopen a cake design.
+14. Complete a jigsaw puzzle and verify completion.
+15. Test ads with official test IDs and verify that ad failures do not break navigation.
+16. Verify that advertisements do not obstruct learning or coloring.
+17. Check the asset manifest and verify all required image files.
+18. Verify all four bottom navigation items.
+
+Do not claim a test passed unless it was actually run or the relevant behavior was otherwise verified.
+
+---
+
+# 19. IMPLEMENTATION WORKFLOW — MODIFY THE EXISTING PROJECT
+
+Follow this order:
+
+1. Inspect the complete existing project and identify its real technology stack.
+2. Report the current architecture, existing features, and missing components.
+3. Make a concise implementation plan.
+4. Fix the highest-priority navigation, state, language, and data-persistence problems.
+5. Implement the complete localization and voice system.
+6. Implement and verify the image asset catalog.
+7. Complete the educational and creative modules.
+8. Implement persistent progress and rewards.
+9. Integrate AdMob using the current official requirements.
+10. Run build checks, automated tests, and functional verification.
+11. Report the files created or modified.
+12. Report verified functionality, remaining work, and exact steps needed to build and test the APK.
+
+Preserve existing user data and working functionality. Do not overwrite unrelated files or remove features without a clear technical reason.
+
+If a required file, asset, ID, or external account setting is missing, identify the exact missing item and provide the next actionable step rather than fabricating a value.
+
+## FINAL ACCEPTANCE CRITERIA
+
+The application is ready for release testing only when:
+
+- The project builds successfully.
+- All four bottom-navigation items work.
+- The selected language changes the complete app interface.
+- Voice follows the selected language when a compatible voice is available.
+- All 265 Coloring Book entries reference valid, unique artwork.
+- All 26 A–Z entries reference the correct colored and line-art images.
+- Numbers 1–100 navigate correctly.
+- Cake Decoration Studio supports working decoration movement and saving.
+- Progress and artwork persist across restarts.
+- Ads use correctly configured IDs and compliant placements.
+- No critical crashes or unresolved compilation errors remain.
+- Remaining release requirements are documented honestly.
+
+**Deliver a working implementation, not merely a design, a feature checklist, or a simulated demonstration.**

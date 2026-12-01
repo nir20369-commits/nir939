@@ -1,0 +1,8 @@
+{
+  "name": "Remix Remix Kids Coloring \u0026 Learning Games",
+  "description": "A 3D cartoon-style educational Android app for children aged 2–8 with Coloring Book, ABC Learning, Numbers, Shapes \u0026 Colors, Jigsaw Puzzles, Matching, Memory Games, and Parent Dashboard.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

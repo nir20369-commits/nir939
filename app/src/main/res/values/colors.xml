@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="sky_blue">#54C8F5</color>
+    <color name="sunshine_yellow">#FFD65A</color>
+    <color name="soft_coral">#FF817A</color>
+    <color name="mint_green">#73DDB3</color>
+    <color name="lavender">#B9A2FF</color>
+    <color name="warm_background">#FFF9F0</color>
+    <color name="main_text">#29354A</color>
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+</resources>

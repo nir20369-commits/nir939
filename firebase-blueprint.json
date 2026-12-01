@@ -1,0 +1,395 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated parent/educator account profile containing strictly isolated PII.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Parent or educator display name.",
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email address.",
+          "maxLength": 254
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Profile avatar URL.",
+          "maxLength": 1024
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "UserProgress": {
+      "title": "UserProgress",
+      "description": "Child learning progress, stars, daily streak, missions, unlocked stickers, and badges.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "totalStars": {
+          "type": "number",
+          "description": "Total earned reward stars."
+        },
+        "dailyStreak": {
+          "type": "number",
+          "description": "Current active day streak."
+        },
+        "lastActiveDate": {
+          "type": "string",
+          "description": "YYYY-MM-DD date string.",
+          "maxLength": 20
+        },
+        "coloringSavedCount": {
+          "type": "number",
+          "description": "Total saved coloring artworks."
+        },
+        "abcLettersMastered": {
+          "type": "array",
+          "description": "Mastered alphabet letters (up to 26)."
+        },
+        "highestNumberCounted": {
+          "type": "number",
+          "description": "Highest number mastered from 1 to 100."
+        },
+        "shapesMastered": {
+          "type": "array",
+          "description": "Mastered geometric shape identifiers."
+        },
+        "colorsLearned": {
+          "type": "array",
+          "description": "Learned color identifiers."
+        },
+        "puzzlesCompleted": {
+          "type": "number",
+          "description": "Completed jigsaw puzzles count."
+        },
+        "matchingCompleted": {
+          "type": "number",
+          "description": "Completed matching games count."
+        },
+        "memoryWins": {
+          "type": "number",
+          "description": "Completed memory games count."
+        },
+        "balloonsPopped": {
+          "type": "number",
+          "description": "Total balloons popped."
+        },
+        "minutesPlayedToday": {
+          "type": "number",
+          "description": "Minutes played today."
+        },
+        "unlockedStickers": {
+          "type": "array",
+          "description": "Unlocked sticker identifiers."
+        },
+        "dailyMissions": {
+          "type": "array",
+          "description": "Active daily missions state."
+        },
+        "dailyHistory": {
+          "type": "array",
+          "description": "Recent 30-day mission & star history."
+        },
+        "earnedBadges": {
+          "type": "array",
+          "description": "Earned milestone achievement badges."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "totalStars",
+        "dailyStreak",
+        "lastActiveDate",
+        "coloringSavedCount",
+        "abcLettersMastered",
+        "highestNumberCounted",
+        "puzzlesCompleted",
+        "matchingCompleted",
+        "memoryWins",
+        "balloonsPopped",
+        "minutesPlayedToday",
+        "unlockedStickers",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserSettings": {
+      "title": "UserSettings",
+      "description": "Parent & Educator Zone preferences, audio controls, language selection, and child-safe PIN settings.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "language": {
+          "type": "string",
+          "description": "Active interface & TTS language code.",
+          "enum": ["en", "hi", "gu", "bn", "mr", "ta", "te", "kn", "ml", "pa", "ur", "es", "fr", "de", "zh", "ja", "pt"],
+          "maxLength": 8
+        },
+        "ageGroup": {
+          "type": "string",
+          "description": "Child age difficulty profile.",
+          "enum": ["toddler", "preschool", "grade"],
+          "maxLength": 20
+        },
+        "screenTimeLimitMinutes": {
+          "type": "number",
+          "description": "Daily screen time limit in minutes (0 = unlimited)."
+        },
+        "isMuted": {
+          "type": "boolean",
+          "description": "Global audio mute toggle."
+        },
+        "speechEnabled": {
+          "type": "boolean",
+          "description": "Voiceover speech synthesis toggle."
+        },
+        "sfxVolume": {
+          "type": "number",
+          "description": "Sound effects volume."
+        },
+        "musicVolume": {
+          "type": "number",
+          "description": "Background music volume."
+        },
+        "streakAnimationEnabled": {
+          "type": "boolean",
+          "description": "Streak star pulse animation toggle."
+        },
+        "showDailyStreak": {
+          "type": "boolean",
+          "description": "Show daily streak card on home screen."
+        },
+        "parentPinEnabled": {
+          "type": "boolean",
+          "description": "Optional 4-digit PIN gate for Parent & Educator Zone."
+        },
+        "parentPin": {
+          "type": "string",
+          "description": "4-digit parent PIN code.",
+          "maxLength": 8
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "userId",
+        "language",
+        "ageGroup",
+        "screenTimeLimitMinutes",
+        "isMuted",
+        "speechEnabled",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedArtwork": {
+      "title": "SavedArtwork",
+      "description": "Saved child coloring masterpiece stored within Firestore document bounds.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Artwork document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "description": "Artwork title.",
+          "maxLength": 120
+        },
+        "timestamp": {
+          "type": "number",
+          "description": "Epoch milliseconds of creation."
+        },
+        "dataUrl": {
+          "type": "string",
+          "description": "Compressed preview data URL capped under 750KB.",
+          "maxLength": 750000
+        },
+        "templateId": {
+          "type": "string",
+          "description": "Optional template identifier.",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["id", "userId", "title", "timestamp", "dataUrl", "createdAt", "updatedAt"]
+    },
+    "SavedCake": {
+      "title": "SavedCake",
+      "description": "Custom decorated cake creation from Cake Studio.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Cake document ID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Cake creation title.",
+          "maxLength": 120
+        },
+        "tiers": {
+          "type": "number",
+          "description": "Number of tiers (1-3)."
+        },
+        "shape": {
+          "type": "string",
+          "description": "Cake shape.",
+          "enum": ["round", "square", "heart", "star"],
+          "maxLength": 20
+        },
+        "flavor": {
+          "type": "string",
+          "description": "Cake flavor.",
+          "enum": ["vanilla", "chocolate", "strawberry", "mint", "blueberry", "red_velvet", "rainbow", "lemon"],
+          "maxLength": 24
+        },
+        "frostingColor": {
+          "type": "string",
+          "description": "Hex frosting color.",
+          "maxLength": 32
+        },
+        "cakeStand": {
+          "type": "string",
+          "description": "Cake stand style.",
+          "maxLength": 32
+        },
+        "background": {
+          "type": "string",
+          "description": "Studio theme background.",
+          "maxLength": 64
+        },
+        "message": {
+          "type": "string",
+          "description": "Banner message on cake.",
+          "maxLength": 80
+        },
+        "decorations": {
+          "type": "array",
+          "description": "Placed cake toppings and candles (max 60)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "userId",
+        "name",
+        "tiers",
+        "shape",
+        "flavor",
+        "frostingColor",
+        "cakeStand",
+        "background",
+        "message",
+        "decorations",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated authenticated parent/educator profile document containing PII."
+    },
+    "/users/{userId}/progress/{progressId}": {
+      "schema": { "$ref": "#/entities/UserProgress" },
+      "description": "Child learning progress state synced per authenticated user."
+    },
+    "/users/{userId}/settings/{settingsId}": {
+      "schema": { "$ref": "#/entities/UserSettings" },
+      "description": "Parental control settings and language configuration synced per authenticated user."
+    },
+    "/users/{userId}/artworks/{artworkId}": {
+      "schema": { "$ref": "#/entities/SavedArtwork" },
+      "description": "Saved coloring book artworks owned by the authenticated user."
+    },
+    "/users/{userId}/cakes/{cakeId}": {
+      "schema": { "$ref": "#/entities/SavedCake" },
+      "description": "Saved Cake Studio creations owned by the authenticated user."
+    }
+  }
+}

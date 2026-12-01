@@ -1,0 +1,36 @@
+{
+  "category": "space",
+  "count": 5,
+  "pages": [
+    {
+      "id": "cosmic_astronaut_lineart.svg",
+      "title": "Cosmic Astronaut",
+      "emoji": "\ud83d\udc68\u200d\ud83d\ude80",
+      "file": "cosmic_astronaut_lineart.svg"
+    },
+    {
+      "id": "space_rocket_lineart.svg",
+      "title": "Space Rocket",
+      "emoji": "\ud83d\ude80",
+      "file": "space_rocket_lineart.svg"
+    },
+    {
+      "id": "saturn_rings_lineart.svg",
+      "title": "Saturn Rings",
+      "emoji": "\ud83e\ude90",
+      "file": "saturn_rings_lineart.svg"
+    },
+    {
+      "id": "friendly_alien_lineart.svg",
+      "title": "Friendly Alien",
+      "emoji": "\ud83d\udc7d",
+      "file": "friendly_alien_lineart.svg"
+    },
+    {
+      "id": "solar_system_lineart.svg",
+      "title": "Solar System",
+      "emoji": "\u2600\ufe0f",
+      "file": "solar_system_lineart.svg"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "category": "vehicles",
+  "count": 7,
+  "pages": [
+    {
+      "id": "speedy_red_car_lineart.svg",
+      "title": "Speedy Red Car",
+      "emoji": "\ud83d\ude97",
+      "file": "speedy_red_car_lineart.svg"
+    },
+    {
+      "id": "school_bus_lineart.svg",
+      "title": "School Bus",
+      "emoji": "\ud83d\ude8c",
+      "file": "school_bus_lineart.svg"
+    },
+    {
+      "id": "express_train_lineart.svg",
+      "title": "Express Train",
+      "emoji": "\ud83d\ude82",
+      "file": "express_train_lineart.svg"
+    },
+    {
+      "id": "sky_airplane_lineart.svg",
+      "title": "Sky Airplane",
+      "emoji": "\u2708\ufe0f",
+      "file": "sky_airplane_lineart.svg"
+    },
+    {
+      "id": "fire_truck_lineart.svg",
+      "title": "Fire Truck",
+      "emoji": "\ud83d\ude92",
+      "file": "fire_truck_lineart.svg"
+    },
+    {
+      "id": "cosmic_rocket_lineart.svg",
+      "title": "Cosmic Rocket",
+      "emoji": "\ud83d\ude80",
+      "file": "cosmic_rocket_lineart.svg"
+    },
+    {
+      "id": "police_cruiser_lineart.svg",
+      "title": "Police Cruiser",
+      "emoji": "\ud83d\ude94",
+      "file": "police_cruiser_lineart.svg"
+    }
+  ]
+}
