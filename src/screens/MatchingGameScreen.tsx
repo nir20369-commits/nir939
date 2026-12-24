@@ -17,6 +17,9 @@ import { markActivityCompleted } from '../services/progressDatabase';
 import { recordMissionProgress } from '../services/storage';
 import { sounds, speakText } from '../services/soundEffects';
 import { triggerCelebration } from '../components/ConfettiExplosion';
+import { AdMobBanner } from '../components/AdMobBanner';
+import { GameHeroBanner } from '../components/GameHeroBanner';
+import matchingGameHeroPromax from '../assets/images/matching_game_hero_promax_1798030794168.jpg';
 
 interface MatchingGameScreenProps {
   onBack: () => void;
@@ -464,7 +467,6 @@ const SHOWCASE_FEATURED_CATEGORIES: MatchingCategory[] = [
 ];
 
 export const MatchingGameScreen: React.FC<MatchingGameScreenProps> = ({
-  onBack,
   onStarEarned,
 }) => {
   const [currentView, setCurrentView] = useState<'menu' | 'playing'>('menu');
@@ -475,6 +477,7 @@ export const MatchingGameScreen: React.FC<MatchingGameScreenProps> = ({
   const [selectedLeftId, setSelectedLeftId] = useState<string | null>(null);
   const [selectedRightId, setSelectedRightId] = useState<string | null>(null);
   const [matchedIds, setMatchedIds] = useState<string[]>([]);
+  const [justMatchedId, setJustMatchedId] = useState<string | null>(null);
   const [isCompleted, setIsCompleted] = useState(false);
   const [wrongRightId, setWrongRightId] = useState<string | null>(null);
 
@@ -504,12 +507,21 @@ export const MatchingGameScreen: React.FC<MatchingGameScreenProps> = ({
   const checkPairMatch = (leftId: string, rightId: string) => {
     if (leftId === rightId) {
       // Correct Match!
-      sounds.playChime();
+      sounds.playGiggleChime();
+      sounds.playPuzzleSnapCheer();
       const updated = [...matchedIds, leftId];
       setMatchedIds(updated);
+      setJustMatchedId(leftId);
+      window.setTimeout(() => {
+        setJustMatchedId((cur) => (cur === leftId ? null : cur));
+      }, 900);
       setSelectedLeftId(null);
       setSelectedRightId(null);
       setWrongRightId(null);
+
+      try {
+        confetti({ particleCount: 22, spread: 50, origin: { y: 0.68 } });
+      } catch {}
 
       const matchedItem = leftItems.find((l) => l.id === leftId);
       if (activeCategory === 'shadow') {
@@ -524,10 +536,13 @@ export const MatchingGameScreen: React.FC<MatchingGameScreenProps> = ({
 
       if (updated.length === leftItems.length) {
         // Round Completed
-        sounds.playFanfare();
+        sounds.playMissionCompleteCheer();
         setIsCompleted(true);
         recordMissionProgress('win_matching', 1);
         onStarEarned(5);
+        try {
+          confetti({ particleCount: 75, spread: 80, origin: { y: 0.6 } });
+        } catch {}
         triggerCelebration({
           title: `Matching Round Won!`,
           subtitle: `Splendid! You matched all items in ${currentCategoryData.title}!`,
@@ -537,7 +552,7 @@ export const MatchingGameScreen: React.FC<MatchingGameScreenProps> = ({
       }
     } else {
       // Gentle incorrect feedback
-      sounds.playBoing();
+      sounds.playCartoonBoing();
       setWrongRightId(rightId);
 
       if (activeCategory === 'shadow') {
@@ -599,41 +614,20 @@ export const MatchingGameScreen: React.FC<MatchingGameScreenProps> = ({
   // ==========================================
   if (currentView === 'menu') {
     return (
-      <div className="flex-1 w-full bg-[#FFF9F0] text-[#29354A] flex flex-col justify-between overflow-y-auto select-none">
-        {/* Top Header Bar matching Screenshot */}
-        <header className="bg-[#FFD65A] border-b-4 border-amber-400 px-3 sm:px-4 py-2.5 flex items-center justify-between shadow-sm sticky top-0 z-20">
-          <button
-            onClick={onBack}
-            className="cartoon-btn-3d w-10 h-10 rounded-2xl bg-white/95 text-amber-950 flex items-center justify-center border-2 border-amber-400 shadow-sm cursor-pointer"
-            aria-label="Back to home"
-          >
-            <ArrowLeft className="w-5 h-5 text-amber-950" />
-          </button>
+      <div className="flex-1 w-full ui-8d-canvas text-[#263650] flex flex-col justify-between overflow-y-auto select-none">
+        {/* 6 Showcase Feature Cards Grid */}
+        <div className="p-4 sm:p-6 max-w-5xl w-full mx-auto space-y-5">
+          <GameHeroBanner
+            imageSrc={matchingGameHeroPromax}
+            imageAlt="3D smiling golden puppy and duckling matching glossy picture cards"
+            kicker="10 Fun Match Worlds"
+            title="Matching Game Studio"
+            subtitle="Sahi jodi milao aur stars jeeto — match animals, shadows, fruits & more!"
+            voiceGuide="Matching Game Studio! Sahi jodi milao aur golden stars jeeto!"
+            borderClassName="border-[#B5D7FF]"
+          />
 
-          <div className="flex flex-col items-center">
-            <h1 className="text-xl sm:text-2xl font-black text-amber-950 tracking-tight flex items-center gap-1.5">
-              <span>Matching Games</span>
-              <Sparkles className="w-5 h-5 text-amber-600 animate-spin" />
-            </h1>
-            <span className="text-[11px] font-bold text-amber-900/80">Find pairs & learn!</span>
-          </div>
-
-          <div className="flex items-center gap-1.5 bg-white/90 border-2 border-amber-400 px-3 py-1.5 rounded-2xl shadow-xs">
-            <Star className="w-4 h-4 text-amber-500 fill-amber-400" />
-            <span className="text-xs font-black text-amber-950">9/10</span>
-          </div>
-        </header>
-
-        {/* 6 Showcase Feature Cards Grid (Matching the Screenshot Reference) */}
-        <div className="p-3 sm:p-5 max-w-sm sm:max-w-xl w-full mx-auto space-y-3">
-          <div className="text-center space-y-0.5">
-            <h2 className="text-lg font-black text-[#29354A]">Choose a Game!</h2>
-            <p className="text-xs font-semibold text-slate-500">
-              Tap any card to play and earn shiny golden stars!
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-3 sm:gap-4">
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
             {SHOWCASE_FEATURED_CATEGORIES.map((catKey) => {
               const cat = MATCHING_DATABASE[catKey];
               const isShadow = catKey === 'shadow';
@@ -746,9 +740,16 @@ export const MatchingGameScreen: React.FC<MatchingGameScreenProps> = ({
           </div>
         </div>
 
-        {/* Tip footer */}
-        <div className="p-3 text-center text-xs font-bold text-slate-500">
-          Match correctly to earn bonus stars! ⭐
+        {/* Bottom Start / Next Game CTA */}
+        <div className="p-3 sm:p-5 max-w-5xl w-full mx-auto">
+          <button
+            type="button"
+            onClick={() => startRound(activeCategory, difficulty)}
+            className="cartoon-btn-3d min-h-[48px] w-full max-w-md mx-auto py-2.5 px-5 rounded-2xl bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 text-white font-black text-sm border-b-3 border-cyan-700 flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+          >
+            <span>Play {MATCHING_DATABASE[activeCategory].title}</span>
+            <ChevronRight className="w-4 h-4 shrink-0" />
+          </button>
         </div>
       </div>
     );
@@ -761,15 +762,15 @@ export const MatchingGameScreen: React.FC<MatchingGameScreenProps> = ({
   const isShadowMode = activeCategory === 'shadow';
 
   return (
-    <div className="flex-1 w-full bg-[#FFF9F0] text-[#29354A] p-2.5 sm:p-4 flex flex-col justify-between overflow-y-auto select-none">
-      {/* Top Header Bar for Gameplay */}
-      <header className="flex items-center justify-between max-w-sm sm:max-w-xl w-full mx-auto pb-1.5 border-b-2 border-slate-200">
+    <div className="flex-1 w-full ui-8d-canvas text-[#263650] p-3 sm:p-5 flex flex-col justify-between overflow-y-auto select-none">
+      {/* Sub-view Bar for Gameplay */}
+      <div className="flex items-center justify-between max-w-4xl w-full mx-auto pb-2 border-b-2 border-slate-200">
         <button
           onClick={() => setCurrentView('menu')}
           className="cartoon-btn-3d px-3 py-1.5 rounded-2xl bg-white text-slate-800 border-2 border-slate-200 shadow-xs cursor-pointer flex items-center gap-1.5 text-xs font-black"
         >
           <ArrowLeft className="w-4 h-4 text-slate-700" />
-          <span>All Games</span>
+          <span>All Match Games</span>
         </button>
 
         <div className="flex items-center gap-1.5 bg-white px-3 py-1 rounded-2xl border-2 border-[#54C8F5] shadow-xs">
@@ -799,10 +800,10 @@ export const MatchingGameScreen: React.FC<MatchingGameScreenProps> = ({
           <RotateCcw className="w-3.5 h-3.5 text-slate-600" />
           <span>Shuffle</span>
         </button>
-      </header>
+      </div>
 
       {/* Category Cycling Navigation Bar */}
-      <div className="w-full max-w-sm sm:max-w-md mx-auto mt-1 flex items-center justify-between gap-2 bg-white/90 p-1.5 rounded-2xl border-2 border-[#54C8F5] shadow-xs">
+      <div className="w-full max-w-4xl mx-auto mt-2 flex items-center justify-between gap-2 bg-white/90 p-2 rounded-2xl border-2 border-[#54C8F5] shadow-xs">
         <button
           onClick={() => {
             const keys = Object.keys(MATCHING_DATABASE) as MatchingCategory[];
@@ -835,7 +836,7 @@ export const MatchingGameScreen: React.FC<MatchingGameScreenProps> = ({
       </div>
 
       {/* Difficulty & Status Bar */}
-      <div className="flex items-center justify-between max-w-sm sm:max-w-md w-full mx-auto my-1.5 px-1">
+      <div className="flex items-center justify-between max-w-4xl w-full mx-auto my-2 px-1">
         <div className="flex items-center gap-1">
           <span className="text-xs font-black text-slate-500 mr-1">Pairs:</span>
           {[3, 4, 6].map((cnt) => (
@@ -853,7 +854,7 @@ export const MatchingGameScreen: React.FC<MatchingGameScreenProps> = ({
           ))}
         </div>
 
-        <div className="text-xs font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full flex items-center gap-1">
+        <div className="text-xs font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full flex items-center gap-1 tabular-nums">
           <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
           <span>
             {matchedIds.length} / {leftItems.length}
@@ -862,8 +863,8 @@ export const MatchingGameScreen: React.FC<MatchingGameScreenProps> = ({
       </div>
 
       {/* Main Matching Game Board */}
-      <div className="flex-1 max-w-sm sm:max-w-md w-full mx-auto flex flex-col justify-center my-0.5">
-        <div className="bg-white rounded-3xl p-3 sm:p-4 border-4 border-[#54C8F5] shadow-xl relative">
+      <div className="flex-1 max-w-4xl w-full mx-auto flex flex-col justify-center my-1">
+        <div className="bg-white rounded-3xl p-4 sm:p-6 border-4 border-[#54C8F5] shadow-xl relative">
           <div className="grid grid-cols-2 gap-3 sm:gap-4">
             {/* Left Column Items */}
             <div className="space-y-2">
@@ -873,15 +874,18 @@ export const MatchingGameScreen: React.FC<MatchingGameScreenProps> = ({
               {leftItems.map((item) => {
                 const isMatched = matchedIds.includes(item.id);
                 const isSelected = selectedLeftId === item.id;
+                const isJustMatched = justMatchedId === item.id;
 
                 return (
                   <button
                     key={item.id}
                     onClick={() => handleLeftClick(item)}
                     disabled={isMatched}
-                    className={`cartoon-btn-3d w-full p-2.5 rounded-2xl border-2 flex items-center gap-2 cursor-pointer transition-all ${
-                      isMatched
-                        ? 'bg-emerald-50 border-emerald-300 opacity-60 cursor-not-allowed'
+                    className={`cartoon-btn-3d relative w-full p-2.5 rounded-2xl border-2 flex items-center gap-2 cursor-pointer transition-all ${
+                      isJustMatched
+                        ? 'bg-emerald-100 border-emerald-500 ring-4 ring-emerald-300 sticker-spring-in'
+                        : isMatched
+                        ? 'bg-emerald-50 border-emerald-300 opacity-70 cursor-not-allowed'
                         : isSelected
                         ? 'bg-[#54C8F5] text-white border-[#2998c3] ring-4 ring-sky-200 scale-102 shadow-md'
                         : 'bg-white border-slate-200 hover:border-[#54C8F5] text-slate-800'
@@ -897,6 +901,11 @@ export const MatchingGameScreen: React.FC<MatchingGameScreenProps> = ({
 
                     <span className="text-xs sm:text-sm font-black truncate">{item.leftText}</span>
                     {isMatched && <CheckCircle2 className="w-4 h-4 text-emerald-600 ml-auto shrink-0" />}
+                    {isJustMatched && (
+                      <span className="absolute -top-2.5 right-2 bg-amber-400 text-amber-950 text-[10px] font-black px-2 py-0.5 rounded-full border border-white shadow animate-bounce">
+                        ✨ Match! +2 ⭐
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -911,15 +920,18 @@ export const MatchingGameScreen: React.FC<MatchingGameScreenProps> = ({
                 const isMatched = matchedIds.includes(item.id);
                 const isSelected = selectedRightId === item.id;
                 const isWrong = wrongRightId === item.id;
+                const isJustMatched = justMatchedId === item.id;
 
                 return (
                   <button
                     key={item.id}
                     onClick={() => handleRightClick(item)}
                     disabled={isMatched}
-                    className={`cartoon-btn-3d w-full p-2.5 rounded-2xl border-2 flex items-center gap-2 cursor-pointer transition-all ${
+                    className={`cartoon-btn-3d relative w-full p-2.5 rounded-2xl border-2 flex items-center gap-2 cursor-pointer transition-all ${
                       isWrong
                         ? 'bg-rose-500 text-white border-rose-700 animate-shake ring-4 ring-rose-200'
+                        : isJustMatched
+                        ? 'bg-emerald-100 border-emerald-500 ring-4 ring-emerald-300 sticker-spring-in'
                         : isMatched
                         ? 'bg-emerald-50 border-emerald-300 opacity-90 cursor-not-allowed'
                         : isSelected
@@ -953,6 +965,11 @@ export const MatchingGameScreen: React.FC<MatchingGameScreenProps> = ({
                     </span>
 
                     {isMatched && <CheckCircle2 className="w-4 h-4 text-emerald-600 ml-auto shrink-0" />}
+                    {isJustMatched && (
+                      <span className="absolute -top-2 right-2 text-base animate-ping pointer-events-none">
+                        ✨
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -999,10 +1016,43 @@ export const MatchingGameScreen: React.FC<MatchingGameScreenProps> = ({
         </div>
       </div>
 
-      {/* Bottom Footer Tip */}
-      <div className="text-center text-xs font-bold text-slate-500 py-1">
-        Tap an item on the left, then tap its matching friend on the right! 💡
+      {/* Persistent Bottom Prev / Next Matching Game Bar */}
+      <div className="w-full max-w-4xl mx-auto mt-2 bg-white/95 p-2 rounded-3xl border-2 border-[#54C8F5] shadow-xs flex items-center justify-between gap-2 shrink-0">
+        <button
+          type="button"
+          onClick={() => {
+            const keys = Object.keys(MATCHING_DATABASE) as MatchingCategory[];
+            const idx = keys.indexOf(activeCategory);
+            const prevCat = keys[idx > 0 ? idx - 1 : keys.length - 1];
+            sounds.playPop();
+            startRound(prevCat, difficulty);
+          }}
+          className="cartoon-btn-3d min-h-[44px] flex-1 flex items-center justify-center gap-1 px-3 py-2 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-900 text-xs font-black border-b-2 border-sky-300 cursor-pointer whitespace-nowrap"
+        >
+          <ChevronLeft className="w-4 h-4 shrink-0" />
+          <span>Prev Game</span>
+        </button>
+
+        <span className="text-xs font-black text-slate-700 px-1 truncate whitespace-nowrap">
+          {(Object.keys(MATCHING_DATABASE) as MatchingCategory[]).indexOf(activeCategory) + 1} / {Object.keys(MATCHING_DATABASE).length}
+        </span>
+
+        <button
+          type="button"
+          onClick={() => {
+            const keys = Object.keys(MATCHING_DATABASE) as MatchingCategory[];
+            const idx = keys.indexOf(activeCategory);
+            const nextCat = keys[(idx + 1) % keys.length];
+            sounds.playPop();
+            startRound(nextCat, difficulty);
+          }}
+          className="cartoon-btn-3d min-h-[44px] flex-1 flex items-center justify-center gap-1 px-3 py-2 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-black border-b-2 border-sky-700 cursor-pointer whitespace-nowrap"
+        >
+          <span>Next Game</span>
+          <ChevronRight className="w-4 h-4 shrink-0" />
+        </button>
       </div>
+      <AdMobBanner className="mt-2" />
     </div>
   );
 };

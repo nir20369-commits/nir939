@@ -15,13 +15,30 @@ import { markActivityCompleted } from '../services/progressDatabase';
 import { recordMissionProgress } from '../services/storage';
 import { sounds, speakText } from '../services/soundEffects';
 import { triggerCelebration } from '../components/ConfettiExplosion';
+import { StarCatcherGame } from '../components/StarCatcherGame';
+import { ShapeFlashRushGame } from '../components/ShapeFlashRushGame';
+import { ColorBubbleCatchGame } from '../components/ColorBubbleCatchGame';
+import { NumberHopRaceGame } from '../components/NumberHopRaceGame';
+import { AdMobBanner } from '../components/AdMobBanner';
+import { GameHeroBanner } from '../components/GameHeroBanner';
+import { RewardedAdModal } from '../components/RewardedAdModal';
+import { adMobService } from '../services/adMobService';
+import arcadeHeroPromax from '../assets/images/arcade_hero_promax_1797762058465.jpg';
+import dailyBoostChestImg from '../assets/images/daily_boost_chest_promax_1797762060319.jpg';
 
 interface MiniGamesScreenProps {
   onBack: () => void;
   onStarEarned: (count: number) => void;
+  onOpenBalloonCounting?: () => void;
+  onOpenVoiceAnimalGuess?: () => void;
+  onOpenVoiceStudio?: () => void;
 }
 
 export type MiniGameId =
+  | 'starcatcher'
+  | 'shaperush'
+  | 'colorcatch'
+  | 'numberhop'
   | 'balloon'
   | 'dots'
   | 'counting'
@@ -31,58 +48,158 @@ export type MiniGameId =
   | 'pattern'
   | 'habits';
 
+const MINI_GAME_ORDER: MiniGameId[] = [
+  'starcatcher',
+  'shaperush',
+  'colorcatch',
+  'numberhop',
+  'balloon',
+  'dots',
+  'counting',
+  'math',
+  'sorting',
+  'oddone',
+  'pattern',
+  'habits',
+];
+
+const MINI_GAME_LABELS: Record<MiniGameId, { emoji: string; name: string; full: string }> = {
+  starcatcher: { emoji: '🌟', name: 'Star Catch', full: '🌟 Star Catcher' },
+  shaperush: { emoji: '⚡', name: 'Shape Rush', full: '⚡ Shape Flash Rush' },
+  colorcatch: { emoji: '🫧', name: 'Color Pop', full: '🫧 Color Bubble Catch' },
+  numberhop: { emoji: '🐰', name: 'Number Hop', full: '🐰 Number Hop Race' },
+  balloon: { emoji: '🎈', name: 'Balloon Pop', full: '🎈 Balloon Pop' },
+  dots: { emoji: '✨', name: 'Join Dots', full: '✨ Connect Dots' },
+  counting: { emoji: '🍎', name: 'Counting', full: '🍎 Counting' },
+  math: { emoji: '➕', name: 'Math', full: '➕ Simple Math' },
+  sorting: { emoji: '🧺', name: 'Sorting', full: '🧺 Sorting' },
+  oddone: { emoji: '🔍', name: 'Odd One', full: '🔍 Odd One Out' },
+  pattern: { emoji: '🧩', name: 'Patterns', full: '🧩 Patterns' },
+  habits: { emoji: '🧼', name: 'Habits', full: '🧼 Healthy Habits' },
+};
+
 interface Balloon {
   id: number;
   x: number;
+  baseX: number;
+  y: number;
+  speed: number;
+  phase: number;
   color: string;
   char: string;
   popped: boolean;
+}
+
+interface BalloonBurst {
+  id: number;
+  x: number;
+  y: number;
+  color: string;
+  countNum: number;
 }
 
 const BALLOON_COLORS = ['#ef4444', '#f97316', '#eab308', '#22c55e', '#3b82f6', '#a855f7', '#ec4899'];
 
 export const MiniGamesScreen: React.FC<MiniGamesScreenProps> = ({
   onStarEarned,
+  onOpenBalloonCounting,
+  onOpenVoiceAnimalGuess,
+  onOpenVoiceStudio,
 }) => {
-  const [activeGame, setActiveGame] = useState<MiniGameId>('balloon');
+  const [activeGame, setActiveGame] = useState<MiniGameId>('starcatcher');
+  const [isBoostModalOpen, setIsBoostModalOpen] = useState(false);
+  const [boostRemainingSec, setBoostRemainingSec] = useState(0);
+  const [adsEnabled, setAdsEnabled] = useState(() => adMobService.getAdsEnabled());
 
-  // 1. BALLOON POPPING
+  useEffect(() => {
+    const unsubAds = adMobService.subscribeAdsEnabled(setAdsEnabled);
+    const unsubBoost = adMobService.subscribeStarBooster(setBoostRemainingSec);
+    return () => {
+      unsubAds();
+      unsubBoost();
+    };
+  }, []);
+
+  // 1. BALLOON POP & BUBBLE COUNTING WITH PHYSICS
   const [balloons, setBalloons] = useState<Balloon[]>([]);
   const [poppedCount, setPoppedCount] = useState(0);
+  const [balloonBursts, setBalloonBursts] = useState<BalloonBurst[]>([]);
 
   const startBalloons = () => {
-    const chars = ['A', 'B', 'C', '1', '2', '3', '⭐', '❤️'];
-    const newBalloons: Balloon[] = Array.from({ length: 8 }, (_, i) => ({
-      id: i,
-      x: 8 + (i % 4) * 23 + (Math.random() * 4 - 2),
-      color: BALLOON_COLORS[i % BALLOON_COLORS.length],
-      char: chars[i % chars.length],
-      popped: false,
-    }));
+    const chars = ['1', '2', '3', '4', '5', '6', '7', '8'];
+    const newBalloons: Balloon[] = Array.from({ length: 8 }, (_, i) => {
+      const bx = 10 + (i % 4) * 23 + (Math.random() * 4 - 2);
+      return {
+        id: i,
+        x: bx,
+        baseX: bx,
+        y: 22 + Math.floor(i / 4) * 42 + Math.random() * 14,
+        speed: 0.12 + (i % 3) * 0.04,
+        phase: i * 0.85,
+        color: BALLOON_COLORS[i % BALLOON_COLORS.length],
+        char: chars[i % chars.length],
+        popped: false,
+      };
+    });
     setBalloons(newBalloons);
     setPoppedCount(0);
-    speakText('Pop all the floating balloons!');
+    setBalloonBursts([]);
+    speakText('Pop and count all the floating balloons from 1 to 8!');
   };
 
-  const popBalloon = (id: number) => {
-    sounds.playPop();
-    setBalloons(prev => prev.map(b => (b.id === id ? { ...b, popped: true } : b)));
+  useEffect(() => {
+    if (activeGame !== 'balloon') return;
+    let rafId = 0;
+    let t = 0;
+    const animate = () => {
+      t += 0.04;
+      setBalloons((prev) =>
+        prev.map((b) => {
+          if (b.popped) return b;
+          let nextY = b.y - b.speed;
+          if (nextY < -10) nextY = 92;
+          const nextX = Math.max(8, Math.min(88, b.baseX + Math.sin(t + b.phase) * 4.5));
+          return { ...b, x: nextX, y: nextY };
+        })
+      );
+      rafId = requestAnimationFrame(animate);
+    };
+    rafId = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(rafId);
+  }, [activeGame]);
+
+  const popBalloon = (balloon: Balloon) => {
+    if (balloon.popped) return;
     const newCount = poppedCount + 1;
+    sounds.playStarPopBurst(0.95 + newCount * 0.07);
+    setBalloons((prev) => prev.map((b) => (b.id === balloon.id ? { ...b, popped: true } : b)));
     setPoppedCount(newCount);
     recordMissionProgress('pop_balloons', 1);
     onStarEarned(1);
+
+    const burstId = Date.now() + balloon.id;
+    setBalloonBursts((prev) => [
+      ...prev,
+      { id: burstId, x: balloon.x, y: balloon.y, color: balloon.color, countNum: newCount },
+    ]);
+    window.setTimeout(() => {
+      setBalloonBursts((prev) => prev.filter((p) => p.id !== burstId));
+    }, 750);
 
     if (newCount === balloons.length) {
       sounds.playFanfare();
       markActivityCompleted(`minigame_${activeGame}`, 'minigames', `Mini Game: ${activeGame}`);
       onStarEarned(5);
       triggerCelebration({
-        title: `All Balloons Popped!`,
-        subtitle: `Fantastic popping reflexes! 8 balloons popped!`,
+        title: `All 8 Balloons Popped!`,
+        subtitle: `Super counting & popping reflexes! 1 to 8 complete!`,
         icon: '🎈',
         stars: 5,
+        duration: 5000,
       });
-      speakText('All balloons popped! Super star!');
+      speakText(`${newCount}! All balloons popped! Super star!`);
+    } else {
+      speakText(`${newCount}!`);
     }
   };
 
@@ -470,110 +587,306 @@ export const MiniGamesScreen: React.FC<MiniGamesScreenProps> = ({
     if (activeGame === 'math') startMathRound();
   }, [activeGame]);
 
+  const formatBoostTimer = (sec: number) => {
+    const m = Math.floor(sec / 60);
+    const s = sec % 60;
+    return `${m}:${String(s).padStart(2, '0')}`;
+  };
+
   return (
-    <div className="flex-1 w-full bg-gradient-to-b from-[#FFF9F0] via-[#F4F9FD] to-[#E9F3FC] p-2 sm:p-4 flex flex-col justify-between overflow-y-auto select-none">
-      {/* Mini-Games Selector Header Pills */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-sm sm:max-w-xl w-full mx-auto">
-        {[
-          { id: 'balloon', name: '🎈 Balloon Pop' },
-          { id: 'dots', name: '✨ Connect Dots' },
-          { id: 'counting', name: '🍎 Counting' },
-          { id: 'math', name: '➕ Simple Math' },
-          { id: 'sorting', name: '🧺 Fruit & Veggie' },
-          { id: 'oddone', name: '🔍 Odd One Out' },
-          { id: 'pattern', name: '🧩 Patterns' },
-          { id: 'habits', name: '🧼 Healthy Habits' },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => {
-              sounds.playTap();
-              setActiveGame(tab.id as MiniGameId);
-            }}
-            className={`cartoon-btn-3d px-3 py-1.5 rounded-2xl font-black text-xs shrink-0 cursor-pointer transition-all border ${
-              activeGame === tab.id
-                ? 'bg-gradient-to-r from-rose-500 to-pink-500 text-white shadow-[0_3px_0_#9f1239] border-rose-300'
-                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-            }`}
-          >
-            {tab.name}
-          </button>
-        ))}
+    <div className="flex-1 w-full ui-8d-canvas p-3 sm:p-5 flex flex-col justify-between overflow-y-auto select-none gap-3">
+      {/* Ultra-HD Pro Max Arcade Hero Banner + 2x Star Booster */}
+      <div className="w-full max-w-6xl mx-auto">
+        <GameHeroBanner
+          compact
+          imageSrc={arcadeHeroPromax}
+          imageAlt="Kids Studio 3D Cartoon Toy Arcade"
+          kicker="FUN & BRAIN ARCADE"
+          title="Kids Arcade World"
+          subtitle="12 playable learning games with high scores, combos & star rewards!"
+          voiceGuide="Welcome to Kids Arcade World! Pick any of our 12 fun mini games and win golden stars!"
+          borderClassName="border-sky-200"
+          bgClassName="bg-gradient-to-br from-sky-200 to-indigo-100"
+          rightSlot={
+            (adsEnabled || boostRemainingSec > 0) ? (
+              <button
+                type="button"
+                onClick={() => {
+                  sounds.playPop();
+                  if (adsEnabled) setIsBoostModalOpen(true);
+                }}
+                className={`min-h-[44px] px-3 py-1.5 rounded-[16px] border flex items-center gap-2 cursor-pointer shrink-0 shadow-md ${
+                  boostRemainingSec > 0
+                    ? 'bg-gradient-to-r from-[#9274E8] to-[#4C91E8] text-white border-white/70 ks-boost-glow'
+                    : 'bg-white/95 hover:bg-white text-[#263650] border-[#F4C86A] border-b-[3px] border-b-[#DDA027]'
+                }`}
+              >
+                <img
+                  src={dailyBoostChestImg}
+                  alt="Star Booster Chest"
+                  referrerPolicy="no-referrer"
+                  className="w-7 h-7 rounded-[9px] object-cover shrink-0 border border-white/70"
+                />
+                <div className="text-left leading-tight">
+                  <span className="block text-[11px] font-extrabold whitespace-nowrap">
+                    {boostRemainingSec > 0 ? '2× Stars!' : '2× Boost'}
+                  </span>
+                  <span className={`block text-[10px] font-bold tabular-nums whitespace-nowrap ${boostRemainingSec > 0 ? 'text-white/90' : 'text-[#77859A]'}`}>
+                    {boostRemainingSec > 0 ? `${formatBoostTimer(boostRemainingSec)}` : '+30 ★ Ad'}
+                  </span>
+                </div>
+              </button>
+            ) : undefined
+          }
+        />
+      </div>
+
+      {/* All 12 Mini-Games Always Visible Together in a Symmetrical Grid */}
+      <div
+        role="tablist"
+        aria-label="Mini Games"
+        className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-2 max-w-6xl w-full mx-auto"
+      >
+        {MINI_GAME_ORDER.map((id) => {
+          const tab = MINI_GAME_LABELS[id];
+          const isActive = activeGame === id;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={isActive}
+              onClick={() => {
+                sounds.playTap();
+                setActiveGame(id);
+              }}
+              className={`ui-option-tile min-h-[58px] px-2 py-2 rounded-[18px] font-extrabold text-[11px] flex flex-col items-center justify-center gap-0.5 cursor-pointer border border-b-[3px] ${
+                isActive
+                  ? 'ui-option-tile-active bg-gradient-to-b from-[#4C91E8] to-[#3A7FD6] text-white border-[#3A7FD6] border-b-[#2B64B0]'
+                  : 'bg-white text-[#263650] border-[#DCE6F7] border-b-[#C4D5F0] hover:bg-[#DCEEFF]/45'
+              }`}
+            >
+              <span className="ui-option-icon text-lg leading-none" aria-hidden="true">{tab.emoji}</span>
+              <span className="leading-tight whitespace-nowrap truncate max-w-full">{tab.name}</span>
+            </button>
+          );
+        })}
       </div>
 
       {/* Dedicated Mini-Game Cycling Navigation Bar */}
-      <div className="w-full max-w-sm sm:max-w-md mx-auto my-1 flex items-center justify-between gap-2 bg-white/95 p-1.5 rounded-2xl border-2 border-rose-300 shadow-xs">
+      <div className="w-full max-w-5xl mx-auto flex items-center justify-between gap-2 bg-white/95 p-2 rounded-[22px] border border-[#DCE6F7] shadow-xs">
         <button
+          type="button"
           onClick={() => {
-            const list: MiniGameId[] = ['balloon', 'dots', 'counting', 'math', 'sorting', 'oddone', 'pattern', 'habits'];
-            const idx = list.indexOf(activeGame);
-            const prev = list[idx > 0 ? idx - 1 : list.length - 1];
+            const idx = MINI_GAME_ORDER.indexOf(activeGame);
+            const prev = MINI_GAME_ORDER[idx > 0 ? idx - 1 : MINI_GAME_ORDER.length - 1];
             sounds.playTap();
             setActiveGame(prev);
           }}
-          className="cartoon-btn-3d flex items-center gap-1 px-2.5 py-1 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-950 text-xs font-black border border-rose-300 cursor-pointer"
+          className="cartoon-btn-3d min-h-[44px] flex items-center gap-1 px-3.5 py-2 rounded-[14px] bg-[#F5F8FF] hover:bg-[#DCEEFF] text-[#263650] text-xs font-extrabold border border-[#DCE6F7] cursor-pointer whitespace-nowrap"
         >
-          <ChevronLeft className="w-3.5 h-3.5" />
-          <span>◀ Prev Game</span>
+          <ChevronLeft className="w-4 h-4 shrink-0" />
+          <span>Prev Game</span>
         </button>
 
-        <span className="text-xs font-black text-rose-950 capitalize">
-          {activeGame === 'balloon' ? '🎈 Balloon Pop' : activeGame === 'dots' ? '✨ Connect Dots' : activeGame === 'counting' ? '🍎 Counting' : activeGame === 'math' ? '➕ Simple Math' : activeGame === 'sorting' ? '🧺 Sorting' : activeGame === 'oddone' ? '🔍 Odd One Out' : activeGame === 'pattern' ? '🧩 Patterns' : '🧼 Healthy Habits'}
+        <span className="text-xs sm:text-sm font-extrabold text-[#263650] truncate px-1">
+          {MINI_GAME_LABELS[activeGame].full}
         </span>
 
         <button
+          type="button"
           onClick={() => {
-            const list: MiniGameId[] = ['balloon', 'dots', 'counting', 'math', 'sorting', 'oddone', 'pattern', 'habits'];
-            const idx = list.indexOf(activeGame);
-            const next = list[(idx + 1) % list.length];
+            const idx = MINI_GAME_ORDER.indexOf(activeGame);
+            const next = MINI_GAME_ORDER[(idx + 1) % MINI_GAME_ORDER.length];
             sounds.playTap();
             setActiveGame(next);
           }}
-          className="cartoon-btn-3d flex items-center gap-1 px-2.5 py-1 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white text-xs font-black border border-rose-600 cursor-pointer"
+          className="cartoon-btn-3d min-h-[44px] flex items-center gap-1 px-3.5 py-2 rounded-[14px] bg-gradient-to-b from-[#9274E8] to-[#7B5CD6] text-white text-xs font-extrabold border border-[#7B5CD6] border-b-[3px] border-b-[#5A3FB5] cursor-pointer whitespace-nowrap"
         >
-          <span>Next Game ▶</span>
-          <ChevronRight className="w-3.5 h-3.5" />
+          <span>Next Game</span>
+          <ChevronRight className="w-4 h-4 shrink-0" />
         </button>
       </div>
 
+      {(onOpenBalloonCounting || onOpenVoiceAnimalGuess || onOpenVoiceStudio) && (
+        <div className="w-full max-w-5xl mx-auto mb-2 grid grid-cols-1 sm:grid-cols-3 gap-2">
+          {onOpenBalloonCounting && (
+            <button
+              onClick={() => {
+                sounds.playBalloonPopCartoon(1);
+                onOpenBalloonCounting();
+              }}
+              className="p-2 px-3 rounded-2xl bg-gradient-to-r from-sky-100 via-cyan-100 to-indigo-100 border-2 border-sky-300 shadow-xs flex items-center justify-between gap-2 cursor-pointer hover:border-sky-400 transition-all"
+            >
+              <div className="flex items-center gap-2 text-left min-w-0">
+                <span className="text-xl shrink-0">🎈</span>
+                <div className="min-w-0">
+                  <span className="text-xs font-black text-sky-950 block truncate">
+                    Balloon &amp; Bubble Count
+                  </span>
+                  <span className="text-[10px] font-bold text-sky-700 block truncate">
+                    Bouncy physics &amp; stars
+                  </span>
+                </div>
+              </div>
+              <span className="px-2 py-1 rounded-xl bg-sky-600 text-white text-[11px] font-black shrink-0 shadow-xs whitespace-nowrap">
+                Play ▶
+              </span>
+            </button>
+          )}
+
+          {onOpenVoiceAnimalGuess && (
+            <button
+              onClick={() => {
+                sounds.playPop();
+                onOpenVoiceAnimalGuess();
+              }}
+              className="p-2 px-3 rounded-2xl bg-gradient-to-r from-amber-100 via-orange-100 to-yellow-100 border-2 border-amber-300 shadow-xs flex items-center justify-between gap-2 cursor-pointer hover:border-amber-400 transition-all"
+            >
+              <div className="flex items-center gap-2 text-left min-w-0">
+                <span className="text-xl shrink-0">🦁</span>
+                <div className="min-w-0">
+                  <span className="text-xs font-black text-amber-950 block truncate">
+                    Voice Animal Guess
+                  </span>
+                  <span className="text-[10px] font-bold text-amber-800 block truncate">
+                    Roar, moo &amp; funny voices
+                  </span>
+                </div>
+              </div>
+              <span className="px-2 py-1 rounded-xl bg-amber-600 text-white text-[11px] font-black shrink-0 shadow-xs whitespace-nowrap">
+                Mic ▶
+              </span>
+            </button>
+          )}
+
+          {onOpenVoiceStudio && (
+            <button
+              onClick={() => {
+                sounds.playPop();
+                onOpenVoiceStudio();
+              }}
+              className="p-2 px-3 rounded-2xl bg-gradient-to-r from-violet-100 via-purple-100 to-fuchsia-100 border-2 border-purple-300 shadow-xs flex items-center justify-between gap-2 cursor-pointer hover:border-purple-400 transition-all"
+            >
+              <div className="flex items-center gap-2 text-left min-w-0">
+                <span className="text-xl shrink-0">🎙️</span>
+                <div className="min-w-0">
+                  <span className="text-xs font-black text-purple-950 block truncate">
+                    Voice Studio
+                  </span>
+                  <span className="text-[10px] font-bold text-purple-800 block truncate">
+                    Record stories &amp; songs
+                  </span>
+                </div>
+              </div>
+              <span className="px-2 py-1 rounded-xl bg-purple-600 text-white text-[11px] font-black shrink-0 shadow-xs whitespace-nowrap">
+                Rec ▶
+              </span>
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Main Game Stage Card */}
-      <div className="flex-1 max-w-sm sm:max-w-md w-full mx-auto flex flex-col justify-center my-1">
+      <div className="flex-1 max-w-3xl w-full mx-auto flex flex-col justify-center my-1.5">
+        {/* 0. STAR CATCHER ARCADE */}
+        {activeGame === 'starcatcher' && (
+          <StarCatcherGame onStarEarned={onStarEarned} />
+        )}
+
+        {/* 0B. SHAPE FLASH RUSH */}
+        {activeGame === 'shaperush' && (
+          <ShapeFlashRushGame onStarEarned={onStarEarned} />
+        )}
+
+        {/* 0C. COLOR BUBBLE CATCH (NEW) */}
+        {activeGame === 'colorcatch' && (
+          <ColorBubbleCatchGame onStarEarned={onStarEarned} />
+        )}
+
+        {/* 0D. NUMBER HOP RACE (NEW) */}
+        {activeGame === 'numberhop' && (
+          <NumberHopRaceGame onStarEarned={onStarEarned} />
+        )}
+
         {/* 1. BALLOON POP */}
         {activeGame === 'balloon' && (
           <div className="w-full bg-white rounded-3xl p-4 sm:p-5 border-4 border-rose-300 shadow-xl flex flex-col items-center text-center space-y-3 relative overflow-hidden">
-            <div className="flex items-center justify-between w-full">
+            <div className="flex items-center justify-between w-full gap-1.5">
               <span className="font-black text-xs text-rose-600 bg-rose-50 px-2.5 py-1 rounded-full border border-rose-200">
                 Popped: {poppedCount} / 8 🎈
               </span>
-              <button
-                onClick={startBalloons}
-                className="cartoon-btn-3d p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer flex items-center gap-1 text-xs font-bold"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Restart</span>
-              </button>
+              <div className="flex items-center gap-1.5">
+                {onOpenBalloonCounting && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sounds.playPop();
+                      onOpenBalloonCounting();
+                    }}
+                    className="cartoon-btn-3d px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 text-white cursor-pointer text-[11px] font-black border-b-2 border-indigo-700"
+                  >
+                    🫧 Bubble Mode
+                  </button>
+                )}
+                <button
+                  onClick={startBalloons}
+                  className="cartoon-btn-3d p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer flex items-center gap-1 text-xs font-bold"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Restart</span>
+                </button>
+              </div>
             </div>
 
-            <div className="w-full h-64 bg-gradient-to-b from-sky-100 via-sky-50 to-amber-50 rounded-2xl relative overflow-hidden border-2 border-sky-200 shadow-inner">
+            <div className="w-full h-68 sm:h-72 bg-gradient-to-b from-sky-200/80 via-sky-50 to-amber-50 rounded-2xl relative overflow-hidden border-2 border-sky-200 shadow-inner">
               {balloons.map((b) => (
                 <button
                   key={b.id}
-                  onClick={() => !b.popped && popBalloon(b.id)}
+                  type="button"
+                  onClick={() => !b.popped && popBalloon(b)}
                   style={{
                     left: `${b.x}%`,
-                    top: `${12 + (b.id % 3) * 28}%`,
-                    backgroundColor: b.color,
+                    top: `${b.y}%`,
+                    background: `radial-gradient(circle at 30% 25%, #ffffffaa, ${b.color})`,
                   }}
-                  className={`absolute w-12 h-16 rounded-full flex items-center justify-center text-white font-black text-lg shadow-md cursor-pointer transition-all ${
-                    b.popped ? 'scale-0 opacity-0 pointer-events-none' : 'hover:scale-110 active:scale-95 animate-bounce'
+                  className={`absolute -translate-x-1/2 -translate-y-1/2 w-12 h-16 rounded-[50%_50%_46%_46%] border-2 border-white/80 flex items-center justify-center text-white font-black text-lg shadow-lg cursor-pointer transition-transform ${
+                    b.popped ? 'scale-150 opacity-0 pointer-events-none duration-200' : 'hover:scale-110 active:scale-90'
                   }`}
                 >
+                  <div className="w-2.5 h-4 rounded-full bg-white/45 absolute top-2 left-2 rotate-[-20deg]" />
                   <span className="drop-shadow-xs">{b.char}</span>
-                  <div className="absolute -bottom-2 w-1 h-3 bg-slate-400" />
+                  <div className="absolute -bottom-3 w-0.5 h-4 bg-slate-400/80" />
                 </button>
               ))}
+
+              {/* Pop Particle Splash Bursts */}
+              {balloonBursts.map((burst) => (
+                <div
+                  key={burst.id}
+                  style={{ left: `${burst.x}%`, top: `${burst.y}%` }}
+                  className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-none z-20"
+                >
+                  <div className="px-2 py-0.5 rounded-full bg-amber-300 text-amber-950 text-[11px] font-black border border-white shadow-md animate-bounce whitespace-nowrap">
+                    {burst.countNum}! +1 ⭐
+                  </div>
+                  {Array.from({ length: 8 }, (_, idx) => {
+                    const rad = (idx / 8) * Math.PI * 2;
+                    return (
+                      <span
+                        key={idx}
+                        style={{
+                          transform: `translate(${Math.cos(rad) * 28}px, ${Math.sin(rad) * 28}px)`,
+                          backgroundColor: burst.color,
+                        }}
+                        className="absolute top-1/2 left-1/2 w-2 h-2 rounded-full border border-white animate-ping"
+                      />
+                    );
+                  })}
+                </div>
+              ))}
             </div>
-            <p className="text-xs text-slate-500 font-bold">Tap each floating balloon to pop it! 🎈</p>
+            <p className="text-xs text-slate-500 font-bold">Tap &amp; count each floating balloon from 1 to 8! 🎈</p>
           </div>
         )}
 
@@ -977,10 +1290,56 @@ export const MiniGamesScreen: React.FC<MiniGamesScreenProps> = ({
         )}
       </div>
 
-      {/* Footer Info */}
-      <div className="text-center text-xs font-bold text-slate-500 py-1">
-        Play fun learning mini-games and collect golden stars! 🌟
+      {/* Bottom Prev / Next Mini-Game Bar */}
+      <div className="w-full max-w-5xl mx-auto mt-1 bg-white/95 p-2 rounded-[22px] border border-[#DCE6F7] shadow-sm flex items-center justify-between gap-2 shrink-0">
+        <button
+          type="button"
+          onClick={() => {
+            const idx = MINI_GAME_ORDER.indexOf(activeGame);
+            const prev = MINI_GAME_ORDER[idx > 0 ? idx - 1 : MINI_GAME_ORDER.length - 1];
+            sounds.playTap();
+            setActiveGame(prev);
+          }}
+          className="cartoon-btn-3d min-h-[48px] flex-1 flex items-center justify-center gap-1 px-3 py-2 rounded-[16px] bg-[#F5F8FF] hover:bg-[#DCEEFF] text-[#263650] text-xs font-extrabold border border-[#DCE6F7] cursor-pointer whitespace-nowrap"
+        >
+          <ChevronLeft className="w-4 h-4 shrink-0" />
+          <span>Prev Game</span>
+        </button>
+
+        <span className="text-xs font-extrabold text-[#263650] px-2 truncate whitespace-nowrap tabular-nums">
+          {MINI_GAME_ORDER.indexOf(activeGame) + 1} / {MINI_GAME_ORDER.length}
+        </span>
+
+        <button
+          type="button"
+          onClick={() => {
+            const idx = MINI_GAME_ORDER.indexOf(activeGame);
+            const next = MINI_GAME_ORDER[(idx + 1) % MINI_GAME_ORDER.length];
+            sounds.playTap();
+            setActiveGame(next);
+          }}
+          className="cartoon-btn-3d min-h-[48px] flex-1 flex items-center justify-center gap-1 px-3 py-2 rounded-[16px] bg-gradient-to-b from-[#4C91E8] to-[#3A7FD6] text-white text-xs font-extrabold border-b-[3px] border-b-[#2B64B0] cursor-pointer whitespace-nowrap"
+        >
+          <span>Next Game</span>
+          <ChevronRight className="w-4 h-4 shrink-0" />
+        </button>
       </div>
+
+      {/* COPPA-Safe Family Banner Ad */}
+      <AdMobBanner className="mt-1" />
+
+      {/* 2x Star Booster Rewarded Clip Modal */}
+      <RewardedAdModal
+        isOpen={isBoostModalOpen}
+        onClose={() => setIsBoostModalOpen(false)}
+        onRewardEarned={(stars) => {
+          onStarEarned(stars);
+          speakText(`Yay! You unlocked 2x stars for 10 minutes and ${stars} bonus stars!`);
+        }}
+        rewardTitle="30 Stars + 10m 2× Booster"
+        rewardStars={30}
+        boostMinutes={10}
+      />
     </div>
   );
 };

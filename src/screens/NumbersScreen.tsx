@@ -1,4 +1,10 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { motion } from 'framer-motion';
+import {
+  BOUNCY_CARD_SPRING,
+  BOUNCY_TAP_SPRING,
+} from '../components/SpringMotion';
+import { triggerMagicBurstFromElement } from '../components/MagicSpellBurst';
 import {
   Volume2,
   Sparkles,
@@ -11,7 +17,8 @@ import {
   BookOpen,
   Trophy,
   HelpCircle,
-  Hash
+  Play,
+  Square,
 } from 'lucide-react';
 import { sounds, speakText } from '../services/soundEffects';
 import { NUMBERS_1_TO_100 } from '../data/numbersData';
@@ -20,6 +27,13 @@ import { NumberColoringView } from '../components/NumberColoringView';
 import { markActivityCompleted } from '../services/progressDatabase';
 import { recordMissionProgress } from '../services/storage';
 import { triggerCelebration } from '../components/ConfettiExplosion';
+import { VoicePracticeRecorder } from '../components/VoicePracticeRecorder';
+import { GuidedTracingPad } from '../components/GuidedTracingPad';
+import { AdMobBanner } from '../components/AdMobBanner';
+import { GameHeroBanner } from '../components/GameHeroBanner';
+import { RewardedAdModal } from '../components/RewardedAdModal';
+import confetti from 'canvas-confetti';
+import numbersWorldHeroClean from '../assets/images/numbers_world_hero_clean_1798031220509.jpg';
 
 interface NumbersScreenProps {
   onBack: () => void;
@@ -27,10 +41,30 @@ interface NumbersScreenProps {
   language?: LanguageCode;
 }
 
-type NumberTab = 'learn' | 'color' | 'trace' | 'count' | 'puzzle';
+type NumberTab = 'learn' | 'count' | 'bubbles' | 'trace' | 'color' | 'puzzle';
+
+interface FruitBubble {
+  id: number;
+  count: number;
+  fruit: string;
+  xPct: number;
+  yPct: number;
+  speedY: number;
+  swayOffset: number;
+  tint: string;
+  popped: boolean;
+}
+
+const BUBBLE_FRUITS = ['🍎', '🍓', '🍌', '🍇', '🍊', '🍉'];
+const BUBBLE_TINTS = [
+  'from-sky-200/90 to-cyan-100/80 border-sky-400',
+  'from-pink-200/90 to-rose-100/80 border-pink-400',
+  'from-amber-200/90 to-yellow-100/80 border-amber-400',
+  'from-emerald-200/90 to-teal-100/80 border-emerald-400',
+  'from-purple-200/90 to-indigo-100/80 border-purple-400',
+];
 
 export const NumbersScreen: React.FC<NumbersScreenProps> = ({
-  onBack,
   onStarEarned,
   language = 'en',
 }) => {
@@ -57,11 +91,57 @@ export const NumbersScreen: React.FC<NumbersScreenProps> = ({
 
   // Range filter for quick jumping (1-10, 11-20, etc.)
   const [rangeFilter, setRangeFilter] = useState<number>(0);
+  const [skipStep, setSkipStep] = useState<1 | 2 | 5 | 10>(1);
+  const [isCountingAloud, setIsCountingAloud] = useState(false);
+  const [isRewardedAdOpen, setIsRewardedAdOpen] = useState(false);
+  const countAloudRef = useRef<number | null>(null);
+
+  const stopCountAloud = () => {
+    if (countAloudRef.current) {
+      window.clearTimeout(countAloudRef.current);
+      countAloudRef.current = null;
+    }
+    setIsCountingAloud(false);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (countAloudRef.current) window.clearTimeout(countAloudRef.current);
+    };
+  }, []);
+
+  const handleToggleCountAloud = () => {
+    if (isCountingAloud) {
+      stopCountAloud();
+      return;
+    }
+    sounds.playPop();
+    setIsCountingAloud(true);
+    const startNum = rangeFilter * 10 + 1;
+    let stepIdx = 0;
+
+    const tick = () => {
+      const n = startNum + stepIdx;
+      if (stepIdx >= 10 || n > 100) {
+        stopCountAloud();
+        sounds.playChime();
+        speakText(`Shabash! You counted from ${startNum} to ${Math.min(100, startNum + 9)}!`);
+        return;
+      }
+      setActiveNumber(n);
+      sounds.playPop();
+      speakText(`${n}`);
+      stepIdx += 1;
+      countAloudRef.current = window.setTimeout(tick, 950);
+    };
+    tick();
+  };
 
   const handleNextNumber = () => {
+    stopCountAloud();
     if (activeNumber < 100) {
       sounds.playPop();
-      const next = activeNumber + 1;
+      const next = Math.min(100, activeNumber + skipStep);
       setActiveNumber(next);
       setRangeFilter(Math.floor((next - 1) / 10));
       setCountedIndices([]);
@@ -69,9 +149,10 @@ export const NumbersScreen: React.FC<NumbersScreenProps> = ({
   };
 
   const handlePrevNumber = () => {
+    stopCountAloud();
     if (activeNumber > 1) {
       sounds.playPop();
-      const prev = activeNumber - 1;
+      const prev = Math.max(1, activeNumber - skipStep);
       setActiveNumber(prev);
       setRangeFilter(Math.floor((prev - 1) / 10));
       setCountedIndices([]);
@@ -79,16 +160,131 @@ export const NumbersScreen: React.FC<NumbersScreenProps> = ({
   };
  // 0 = 1-10, 1 = 11-20, etc.
 
-  // Tracing canvas state
-  const traceCanvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [isTracing, setIsTracing] = useState<boolean>(false);
-  const [traceProgress, setTraceProgress] = useState<number>(0);
-  const [traceCompleted, setTraceCompleted] = useState<boolean>(false);
-
   // Puzzle State
   const [puzzleType, setPuzzleType] = useState<'missing' | 'count' | 'compare'>('missing');
   const [puzzleAnswer, setPuzzleAnswer] = useState<number | null>(null);
   const [puzzleSolved, setPuzzleSolved] = useState<boolean>(false);
+
+  // Fruit Bubble Counting Game State
+  const targetBubbleCount = activeNumber <= 10 ? activeNumber : ((activeNumber - 1) % 9) + 2;
+  const [fruitBubbles, setFruitBubbles] = useState<FruitBubble[]>([]);
+  const [bubbleBursts, setBubbleBursts] = useState<{ id: number; xPct: number; yPct: number; label: string }[]>([]);
+  const [bubbleFeedback, setBubbleFeedback] = useState<string | null>(null);
+  const [bubblesPoppedRound, setBubblesPoppedRound] = useState(0);
+
+  const buildFruitBubblesRound = (target: number) => {
+    const distractors = [
+      Math.max(1, target - 1),
+      Math.min(10, target + 1),
+      Math.max(1, target === 2 ? 4 : target - 2),
+      Math.min(10, target + 2),
+    ].filter((n) => n !== target);
+
+    const counts = [
+      target,
+      target,
+      target,
+      distractors[0] ?? 2,
+      distractors[1] ?? 4,
+      distractors[2] ?? 6,
+      distractors[3] ?? 5,
+    ].sort(() => Math.random() - 0.5);
+
+    const nextBubbles: FruitBubble[] = counts.map((cnt, idx) => ({
+      id: Date.now() + idx,
+      count: cnt,
+      fruit: BUBBLE_FRUITS[idx % BUBBLE_FRUITS.length],
+      xPct: 12 + (idx % 4) * 23 + (Math.random() * 6 - 3),
+      yPct: 18 + Math.floor(idx / 4) * 44 + (Math.random() * 14 - 7),
+      speedY: 0.08 + Math.random() * 0.08,
+      swayOffset: idx * 0.9,
+      tint: BUBBLE_TINTS[idx % BUBBLE_TINTS.length],
+      popped: false,
+    }));
+    setFruitBubbles(nextBubbles);
+    setBubblesPoppedRound(0);
+    setBubbleFeedback(null);
+  };
+
+  useEffect(() => {
+    if (activeTab === 'bubbles') {
+      buildFruitBubblesRound(targetBubbleCount);
+      speakText(`Pop the bubbles that have ${targetBubbleCount} yummy fruits!`);
+    }
+  }, [activeTab, targetBubbleCount]);
+
+  // Smooth continuous float animation for Fruit Bubbles
+  useEffect(() => {
+    if (activeTab !== 'bubbles') return;
+    let rafId = 0;
+    let tick = 0;
+    const step = () => {
+      tick += 0.035;
+      setFruitBubbles((prev) =>
+        prev.map((b) => {
+          if (b.popped) return b;
+          let nextY = b.yPct - b.speedY;
+          if (nextY < 10) nextY = 86;
+          const nextX = Math.max(11, Math.min(89, b.xPct + Math.sin(tick + b.swayOffset) * 0.14));
+          return { ...b, xPct: nextX, yPct: nextY };
+        })
+      );
+      rafId = requestAnimationFrame(step);
+    };
+    rafId = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(rafId);
+  }, [activeTab]);
+
+  const handlePopFruitBubble = (
+    bubble: FruitBubble,
+    e?: React.MouseEvent<HTMLElement>
+  ) => {
+    if (bubble.popped) return;
+    if (bubble.count === targetBubbleCount) {
+      sounds.playStarPopBurst(1.15);
+      if (e?.currentTarget) {
+        triggerMagicBurstFromElement(e.currentTarget, 'card', '#0EA5E9', {
+          x: e.clientX,
+          y: e.clientY,
+        });
+      }
+      const bId = Date.now() + bubble.id;
+      setBubbleBursts((prev) => [
+        ...prev,
+        { id: bId, xPct: bubble.xPct, yPct: bubble.yPct, label: `${bubble.count}! +2 ⭐` },
+      ]);
+      window.setTimeout(() => {
+        setBubbleBursts((prev) => prev.filter((p) => p.id !== bId));
+      }, 750);
+
+      const updated = fruitBubbles.map((b) => (b.id === bubble.id ? { ...b, popped: true } : b));
+      setFruitBubbles(updated);
+      const nextPopped = bubblesPoppedRound + 1;
+      setBubblesPoppedRound(nextPopped);
+      onStarEarned(2);
+      setBubbleFeedback(`Pop! ${bubble.count} fruits! Super counting! ⭐`);
+      speakText(`Pop! ${bubble.count} fruits!`);
+
+      const remainingTargets = updated.filter((b) => !b.popped && b.count === targetBubbleCount).length;
+      if (remainingTargets === 0) {
+        markCompleted(activeNumber);
+        sounds.playMissionCompleteCheer();
+        onStarEarned(5);
+        try {
+          confetti({ particleCount: 55, spread: 70, origin: { y: 0.6 } });
+        } catch {}
+        setBubbleFeedback(`All ${targetBubbleCount}-fruit bubbles popped! +5 Bonus ⭐`);
+        speakText(`Hooray! You found all ${targetBubbleCount}-fruit bubbles!`);
+        window.setTimeout(() => {
+          buildFruitBubblesRound(targetBubbleCount);
+        }, 1700);
+      }
+    } else {
+      sounds.playBoing();
+      setBubbleFeedback(`Oops! Count carefully — that bubble has ${bubble.count} fruits!`);
+      speakText(`Oops! That bubble has ${bubble.count} fruits! Find ${targetBubbleCount}!`);
+    }
+  };
 
   const lesson = NUMBERS_1_TO_100[activeNumber - 1] || NUMBERS_1_TO_100[0];
 
@@ -98,8 +294,6 @@ export const NumbersScreen: React.FC<NumbersScreenProps> = ({
       localStorage.setItem('kids_active_number', activeNumber.toString());
     } catch {}
     setCountedIndices([]);
-    setTraceProgress(0);
-    setTraceCompleted(false);
     setPuzzleSolved(false);
     setPuzzleAnswer(null);
   }, [activeNumber]);
@@ -131,8 +325,7 @@ export const NumbersScreen: React.FC<NumbersScreenProps> = ({
     }
   };
 
-  // Counting Practice tap
-  const handleItemTap = (idx: number) => {
+  const handleItemTap = (idx: number, e?: React.MouseEvent<HTMLElement>) => {
     sounds.playPop();
     if (!countedIndices.includes(idx)) {
       const next = [...countedIndices, idx];
@@ -141,6 +334,12 @@ export const NumbersScreen: React.FC<NumbersScreenProps> = ({
       if (next.length === activeNumber) {
         markCompleted(activeNumber);
         sounds.playFanfare();
+        if (e?.currentTarget) {
+          triggerMagicBurstFromElement(e.currentTarget, 'spell', '#14B8A6', {
+            x: e.clientX,
+            y: e.clientY,
+          });
+        }
         triggerCelebration({
           title: `Counted All ${activeNumber}!`,
           subtitle: `Terrific job counting all ${activeNumber} ${lesson.itemName}s!`,
@@ -152,83 +351,29 @@ export const NumbersScreen: React.FC<NumbersScreenProps> = ({
     }
   };
 
-  // Tracing Canvas logic
-  useEffect(() => {
-    if (activeTab !== 'trace') return;
-    const canvas = traceCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    // Light dashed guide outline
-    ctx.font = 'bold 160px comic sans ms, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.strokeStyle = '#CBD5E1';
-    ctx.lineWidth = 14;
-    ctx.setLineDash([12, 12]);
-    ctx.strokeText(activeNumber.toString(), canvas.width / 2, canvas.height / 2);
-    ctx.setLineDash([]);
-
-    // Start prompt dot
-    ctx.beginPath();
-    ctx.arc(canvas.width / 2 - 30, canvas.height / 2 - 60, 10, 0, Math.PI * 2);
-    ctx.fillStyle = '#10B981';
-    ctx.fill();
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = 'bold 12px sans-serif';
-    ctx.fillText('1', canvas.width / 2 - 30, canvas.height / 2 - 60);
-  }, [activeTab, activeNumber]);
-
-  const handleTraceDraw = (e: React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>) => {
-    if (!isTracing && e.type !== 'touchstart' && e.type !== 'mousedown') return;
-    const canvas = traceCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const rect = canvas.getBoundingClientRect();
-    const clientX = 'touches' in e ? e.touches[0].clientX : e.clientX;
-    const clientY = 'touches' in e ? e.touches[0].clientY : e.clientY;
-    const x = ((clientX - rect.left) / rect.width) * canvas.width;
-    const y = ((clientY - rect.top) / rect.height) * canvas.height;
-
-    ctx.beginPath();
-    ctx.arc(x, y, 14, 0, Math.PI * 2);
-    ctx.fillStyle = '#3B82F6';
-    ctx.fill();
-
-    const nextProgress = Math.min(100, traceProgress + 4);
-    setTraceProgress(nextProgress);
-
-    if (nextProgress >= 90 && !traceCompleted) {
-      setTraceCompleted(true);
-      markCompleted(activeNumber);
-      sounds.playFanfare();
-      speakText(`Magnificent tracing! You traced number ${activeNumber}!`);
-    }
-  };
-
-  // Puzzles calculation
-  const getMissingNumberChoices = () => {
+  const puzzleData = React.useMemo(() => {
     const missing = activeNumber;
     const prev = Math.max(1, missing - 1);
     const next = missing + 1;
-    const options = [missing, Math.max(1, missing - 2), missing + 2].sort(() => Math.random() - 0.5);
+    const alt1 = Math.max(1, missing - 2 === missing ? missing + 3 : missing - 2);
+    const alt2 = missing + 2;
+    const options = Array.from(new Set([missing, alt1, alt2])).sort((a, b) => a - b);
     return { prev, next, missing, options };
-  };
+  }, [activeNumber]);
 
-  const puzzleData = getMissingNumberChoices();
-
-  const handlePuzzleSelect = (choice: number) => {
+  const handlePuzzleSelect = (choice: number, e?: React.MouseEvent<HTMLElement>) => {
     sounds.playTap();
     setPuzzleAnswer(choice);
     if (choice === activeNumber) {
       setPuzzleSolved(true);
       sounds.playFanfare();
       markCompleted(activeNumber);
+      if (e?.currentTarget) {
+        triggerMagicBurstFromElement(e.currentTarget, 'spell', '#8B5CF6', {
+          x: e.clientX,
+          y: e.clientY,
+        });
+      }
       triggerCelebration({
         title: `Number Mystery Solved!`,
         subtitle: `Great math! You found missing number ${activeNumber}!`,
@@ -243,258 +388,435 @@ export const NumbersScreen: React.FC<NumbersScreenProps> = ({
   };
 
   return (
-    <div className="flex-1 w-full bg-[#FFFBEB] text-[#1E293B] flex flex-col justify-between overflow-hidden select-none">
-      {/* 1. Header with Yellow Bar matching A-Z style */}
-      <div className="bg-[#FFD65A] px-3 py-2 border-b-4 border-amber-400 flex items-center justify-between shadow-sm shrink-0">
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => {
-              sounds.playPop();
-              onBack();
-            }}
-            className="cartoon-btn-3d w-10 h-10 rounded-2xl bg-white border-2 border-amber-500 shadow-xs flex items-center justify-center font-bold text-slate-700 cursor-pointer"
-            aria-label="Back to Home"
-          >
-            <ChevronLeft className="w-6 h-6" />
-          </button>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-xl">🔢</span>
-              <h1 className="text-base sm:text-lg font-black text-amber-950 tracking-tight">
-                Numbers Learning 1 to 100
-              </h1>
-            </div>
-            <p className="text-[11px] font-bold text-amber-900/80">
-              Master numbers, counting & tracing!
-            </p>
-          </div>
-        </div>
+    <div className="flex-1 w-full text-[#1A2B49] flex flex-col overflow-y-auto select-none">
+      <RewardedAdModal
+        isOpen={isRewardedAdOpen}
+        onClose={() => setIsRewardedAdOpen(false)}
+        onRewardEarned={(stars) => {
+          onStarEarned(stars);
+          speakText(`Yay! You earned ${stars} bonus stars and 10 minutes of 2x stars!`);
+        }}
+        rewardTitle="50 Bonus Stars + 10m 2× Stars"
+        rewardStars={50}
+        boostMinutes={10}
+      />
 
-        {/* Stars / Mastered Badge */}
-        <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1 bg-white/90 px-3 py-1 rounded-full border-2 border-amber-400 shadow-xs">
-            <Trophy className="w-4 h-4 text-amber-600" />
-            <span className="text-xs font-black text-amber-950">
-              {completedNumbers.length} / 100
+      {/* Ultra-HD Pro Max Numbers Hero Banner */}
+      <div className="px-3.5 sm:px-6 pt-3.5 sm:pt-5 shrink-0">
+        <div className="max-w-6xl mx-auto">
+          <GameHeroBanner
+            compact
+            imageSrc={numbersWorldHeroClean}
+            imageAlt="3D baby blue elephant counting glossy 1 2 3 toy blocks beside a rainbow abacus"
+            kicker="COUNTING & MATH WORLD"
+            title="Numbers 1–100 Studio"
+            subtitle="Count aloud, pop fruit bubbles, trace digits, color & solve fun puzzles!"
+            voiceGuide={`Let's count! Tap the Speak button to hear number ${activeNumber}!`}
+            borderClassName="border-emerald-200"
+            bgClassName="bg-gradient-to-br from-emerald-100 to-sky-100"
+            rightSlot={
+              <motion.button
+                type="button"
+                whileHover={{ scale: 1.04 }}
+                whileTap={{ scale: 0.94 }}
+                transition={BOUNCY_TAP_SPRING}
+                onClick={speakCurrentNumber}
+                className="min-h-[44px] px-4 rounded-[16px] bg-gradient-to-b from-[#4C91E8] to-[#3A7FD6] text-white border-b-[3px] border-b-[#2B64B0] font-extrabold text-xs sm:text-sm inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 shadow-md"
+                title="Hear Pronunciation"
+              >
+                <Volume2 className="w-4 h-4 shrink-0" />
+                <span>#{activeNumber}</span>
+              </motion.button>
+            }
+          />
+        </div>
+      </div>
+
+      {/* 1. Always-Visible 6-Mode Navigation & Mastery Header */}
+      <div className="px-3.5 sm:px-6 pt-3.5 pb-1 shrink-0">
+        <div className="max-w-6xl mx-auto ks-home-section-glass rounded-[26px] p-3.5 sm:p-4.5 space-y-3">
+          {/* Top Row: Clean Mastery Status + Progress Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-[#1A2B49] tabular-nums whitespace-nowrap">
+                <Trophy className="w-4 h-4 text-[#DDA027] shrink-0" />
+                <span>{completedNumbers.length}/100 Mastered</span>
+              </span>
+              <span className="hidden sm:inline text-[#CBD9F0]" aria-hidden="true">·</span>
+              <span className="hidden sm:inline text-xs font-semibold text-[#5C6F8C] truncate">
+                Choose any activity below — all 6 modes open here!
+              </span>
+            </div>
+            <span className="text-xs font-extrabold text-[#2459A6] tabular-nums">
+              Active #{activeNumber}
             </span>
           </div>
-          <button
-            onClick={speakCurrentNumber}
-            className="cartoon-btn-3d w-10 h-10 rounded-2xl bg-white hover:bg-amber-50 border-2 border-amber-500 text-amber-800 shadow-xs flex items-center justify-center cursor-pointer"
-            title="Hear Pronunciation"
+
+          {/* Slim 1–100 Mastery Progress Bar */}
+          <div className="w-full h-2.5 rounded-full bg-[#EAF1FC] border border-[#DCE6F7] overflow-hidden">
+            <div
+              className="h-full rounded-full bg-gradient-to-r from-[#4C91E8] via-[#9274E8] to-[#34A853] transition-all duration-500"
+              style={{ width: `${Math.max(3, Math.min(100, completedNumbers.length))}%` }}
+            />
+          </div>
+
+          {/* All 6 Learning Modes Visible Together: 3x2 on Mobile, 6-in-a-row on Tablet & Desktop */}
+          <div
+            role="tablist"
+            aria-label="Numbers 1 to 100 Activities"
+            className="grid grid-cols-3 sm:grid-cols-6 gap-2 sm:gap-2.5 w-full"
           >
-            <Volume2 className="w-5 h-5 text-amber-800" />
-          </button>
+            {[
+              {
+                id: 'learn',
+                label: 'Learn',
+                sub: 'Words',
+                icon: BookOpen,
+                activeCls: 'from-amber-400 to-orange-500 border-orange-600 text-white shadow-[0_8px_18px_-5px_rgba(245,158,11,0.5)]',
+                idleCls: 'bg-white/85 hover:bg-amber-50/90 text-amber-950 border-white',
+                iconIdleCls: 'text-amber-600',
+              },
+              {
+                id: 'count',
+                label: 'Count',
+                sub: `${countedIndices.length}/${activeNumber}`,
+                icon: CheckCircle2,
+                activeCls: 'from-teal-400 to-emerald-600 border-emerald-700 text-white shadow-[0_8px_18px_-5px_rgba(16,185,129,0.5)]',
+                idleCls: 'bg-white/85 hover:bg-teal-50/90 text-teal-950 border-white',
+                iconIdleCls: 'text-teal-600',
+              },
+              {
+                id: 'bubbles',
+                label: 'Fruits',
+                sub: 'Bubbles',
+                emoji: '🍎',
+                activeCls: 'from-cyan-400 to-sky-600 border-sky-700 text-white shadow-[0_8px_18px_-5px_rgba(14,165,233,0.5)]',
+                idleCls: 'bg-white/85 hover:bg-sky-50/90 text-sky-950 border-white',
+                iconIdleCls: 'text-sky-600',
+              },
+              {
+                id: 'trace',
+                label: 'Trace',
+                sub: 'Write',
+                icon: Sparkles,
+                activeCls: 'from-blue-400 to-indigo-600 border-indigo-700 text-white shadow-[0_8px_18px_-5px_rgba(99,102,241,0.5)]',
+                idleCls: 'bg-white/85 hover:bg-indigo-50/90 text-indigo-950 border-white',
+                iconIdleCls: 'text-indigo-600',
+              },
+              {
+                id: 'color',
+                label: 'Color',
+                sub: 'Paint',
+                icon: Paintbrush,
+                activeCls: 'from-pink-400 to-rose-600 border-rose-700 text-white shadow-[0_8px_18px_-5px_rgba(244,63,94,0.5)]',
+                idleCls: 'bg-white/85 hover:bg-rose-50/90 text-rose-950 border-white',
+                iconIdleCls: 'text-rose-600',
+              },
+              {
+                id: 'puzzle',
+                label: 'Puzzle',
+                sub: 'Quiz',
+                icon: HelpCircle,
+                activeCls: 'from-purple-400 to-violet-600 border-violet-700 text-white shadow-[0_8px_18px_-5px_rgba(139,92,246,0.5)]',
+                idleCls: 'bg-white/85 hover:bg-purple-50/90 text-purple-950 border-white',
+                iconIdleCls: 'text-purple-600',
+              },
+            ].map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <motion.button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  whileHover={{ y: -2, scale: 1.015 }}
+                  whileTap={{ scale: 0.96 }}
+                  transition={BOUNCY_TAP_SPRING}
+                  onClick={() => {
+                    sounds.playTap();
+                    setActiveTab(tab.id as NumberTab);
+                  }}
+                  className={`min-h-[60px] px-2.5 py-2 rounded-[18px] border border-b-[3px] flex flex-col items-center justify-center gap-0.5 text-center cursor-pointer transition-colors ${
+                    isActive
+                      ? `bg-gradient-to-b ${tab.activeCls}`
+                      : tab.idleCls
+                  }`}
+                >
+                  {Icon ? (
+                    <Icon
+                      className={`w-5 h-5 shrink-0 ${
+                        isActive ? 'text-white stroke-[2.5]' : tab.iconIdleCls
+                      }`}
+                    />
+                  ) : (
+                    <span className="text-lg leading-none" aria-hidden="true">
+                      {tab.emoji}
+                    </span>
+                  )}
+                  <span className="text-xs sm:text-sm font-extrabold leading-tight whitespace-nowrap">
+                    {tab.label}
+                  </span>
+                  <span
+                    className={`text-[10.5px] font-bold leading-none tabular-nums whitespace-nowrap ${
+                      isActive ? 'text-white/90' : 'text-[#5C6F8C]'
+                    }`}
+                  >
+                    {tab.sub}
+                  </span>
+                </motion.button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
-      {/* 2. Sub-mode Navigation Tabs */}
-      <div className="bg-white/80 px-3 py-1.5 border-b border-amber-200 flex items-center justify-center gap-1.5 overflow-x-auto shrink-0 shadow-xs">
-        <button
-          onClick={() => {
-            sounds.playTap();
-            setActiveTab('learn');
-          }}
-          className={`flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer transition-all ${
-            activeTab === 'learn'
-              ? 'bg-amber-500 text-white shadow-xs scale-105'
-              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-          }`}
-        >
-          <BookOpen className="w-3.5 h-3.5" />
-          <span>Learn</span>
-        </button>
-        <button
-          onClick={() => {
-            sounds.playTap();
-            setActiveTab('count');
-          }}
-          className={`flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer transition-all ${
-            activeTab === 'count'
-              ? 'bg-teal-500 text-white shadow-xs scale-105'
-              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-          }`}
-        >
-          <CheckCircle2 className="w-3.5 h-3.5" />
-          <span>Count ({countedIndices.length}/{activeNumber})</span>
-        </button>
-        <button
-          onClick={() => {
-            sounds.playTap();
-            setActiveTab('trace');
-          }}
-          className={`flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer transition-all ${
-            activeTab === 'trace'
-              ? 'bg-blue-500 text-white shadow-xs scale-105'
-              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-          }`}
-        >
-          <Sparkles className="w-3.5 h-3.5" />
-          <span>Trace</span>
-        </button>
-        <button
-          onClick={() => {
-            sounds.playTap();
-            setActiveTab('color');
-          }}
-          className={`flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer transition-all ${
-            activeTab === 'color'
-              ? 'bg-pink-500 text-white shadow-xs scale-105'
-              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-          }`}
-        >
-          <Paintbrush className="w-3.5 h-3.5" />
-          <span>Color</span>
-        </button>
-        <button
-          onClick={() => {
-            sounds.playTap();
-            setActiveTab('puzzle');
-          }}
-          className={`flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer transition-all ${
-            activeTab === 'puzzle'
-              ? 'bg-purple-500 text-white shadow-xs scale-105'
-              : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
-          }`}
-        >
-          <HelpCircle className="w-3.5 h-3.5" />
-          <span>Puzzle</span>
-        </button>
-      </div>
-
-      {/* 3. Main Center Display Content */}
-      <div className="flex-1 p-2 sm:p-4 overflow-y-auto flex flex-col items-center justify-center">
-        {/* TAB 1: LEARN (Large number + Exact Objects matching count) */}
-        {activeTab === 'learn' && (
-          <div className="w-full max-w-2xl bg-white rounded-3xl p-4 sm:p-6 border-3 border-amber-300 shadow-md flex flex-col items-center">
-            <div className="flex flex-col sm:flex-row items-center justify-between w-full gap-4 mb-4">
-              {/* Huge Number Badge */}
-              <div
-                className="w-28 h-28 sm:w-36 sm:h-36 rounded-3xl flex items-center justify-center shadow-lg border-4 border-white cursor-pointer hover:scale-105 transition-transform"
-                style={{ backgroundColor: lesson.color }}
-                onClick={speakCurrentNumber}
-              >
-                <span className="text-5xl sm:text-6xl font-black text-white filter drop-shadow-md">
-                  {lesson.number}
-                </span>
-              </div>
-
-              {/* Number Words and Details */}
-              <div className="flex-1 text-center sm:text-left">
-                <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-                  Number Word
-                </span>
-                <h2 className="text-2xl sm:text-3xl font-black text-slate-800">
-                  {lesson.words[language] || lesson.words.en}
-                </h2>
-                <p className="text-sm font-bold text-amber-700 mt-1">
-                  "{lesson.sentence}"
-                </p>
-                <div className="mt-2 flex flex-wrap gap-1.5 justify-center sm:justify-start">
-                  <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 text-xs font-bold border border-amber-200">
-                    Category: {lesson.groupType.toUpperCase()}
+      {/* 2. Balanced Two-Column Numbers Studio */}
+      <div className="flex-1 w-full max-w-6xl mx-auto px-3.5 sm:px-6 py-4 grid grid-cols-1 md:grid-cols-12 gap-4 sm:gap-5 items-start">
+        {/* LEFT COLUMN: Active Number Learning Stage */}
+        <div className="md:col-span-7 flex flex-col items-center w-full">
+          {activeTab === 'learn' && (
+            <div className="ui-8d-card-spring w-full rounded-[26px] p-4 sm:p-6 border border-white/95 flex flex-col items-center">
+              <div className="flex flex-col sm:flex-row items-center justify-between w-full gap-4 mb-4">
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.05, rotate: -2 }}
+                  whileTap={{ scale: 0.94 }}
+                  transition={BOUNCY_CARD_SPRING}
+                  className="w-28 h-28 sm:w-36 sm:h-36 rounded-[24px] flex items-center justify-center shadow-lg border-4 border-white cursor-pointer shrink-0"
+                  style={{ backgroundColor: lesson.color }}
+                  onClick={speakCurrentNumber}
+                >
+                  <span className="font-['Fredoka','Nunito',sans-serif] text-5xl sm:text-6xl font-bold text-white filter drop-shadow-md tabular-nums">
+                    {lesson.number}
                   </span>
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-xs font-bold border border-emerald-200">
-                    Exact Count: {activeNumber}
-                  </span>
+                </motion.button>
+
+                <div className="flex-1 text-center sm:text-left min-w-0">
+                  <div className="text-xs font-bold text-[#5C6F8C]">
+                    Number {activeNumber} · {lesson.groupType} · Exact Count {activeNumber}
+                  </div>
+                  <h2 className="font-['Fredoka','Nunito','Noto_Sans_Devanagari',sans-serif] text-2xl sm:text-3xl font-bold text-[#1A2B49] mt-0.5">
+                    {lesson.words[language] || lesson.words.en}
+                  </h2>
+                  <p className="text-sm font-bold text-amber-700 mt-1">
+                    &quot;{lesson.sentence}&quot;
+                  </p>
+                  <p className="text-xs font-semibold text-[#5C6F8C] mt-1">
+                    Chalo gino aur suno! Tap any {lesson.itemName} below.
+                  </p>
                 </div>
               </div>
-            </div>
 
-            {/* Exact Quantity Illustration Area */}
-            <div className="w-full bg-amber-50/70 p-3 rounded-2xl border-2 border-amber-200">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-xs font-black text-amber-950 flex items-center gap-1">
-                  <span>Count the {lesson.itemName}s:</span>
-                  <span className="text-amber-600">({activeNumber} total)</span>
-                </span>
-                <button
-                  onClick={() => {
-                    sounds.playPop();
-                    setActiveTab('count');
-                  }}
-                  className="text-xs font-black text-teal-700 bg-white px-2.5 py-1 rounded-xl border border-teal-300 hover:bg-teal-50 cursor-pointer"
-                >
-                  Interactive Tap Mode 👉
-                </button>
-              </div>
+              {/* Exact Quantity Illustration Area */}
+              <div className="w-full bg-[#FFF9E6]/85 p-3.5 rounded-[20px] border border-amber-200/80">
+                <div className="flex items-center justify-between mb-2.5 gap-2">
+                  <span className="text-xs font-black text-amber-950 flex items-center gap-1">
+                    <span>Count the {lesson.itemName}s:</span>
+                    <span className="text-amber-700 tabular-nums">({activeNumber} total)</span>
+                  </span>
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.94 }}
+                    transition={BOUNCY_TAP_SPRING}
+                    onClick={() => {
+                      sounds.playPop();
+                      setActiveTab('count');
+                    }}
+                    className="min-h-[34px] text-xs font-extrabold text-teal-800 bg-white px-3 py-1 rounded-[12px] border border-teal-200 hover:bg-teal-50 cursor-pointer"
+                  >
+                    Tap &amp; Count Mode
+                  </motion.button>
+                </div>
 
               {/* Grid of Exact Items */}
               <div
-                className="max-h-48 overflow-y-auto p-2 bg-white rounded-xl border border-amber-200 flex flex-wrap gap-2 items-center justify-center"
+                className="max-h-48 overflow-y-auto p-2.5 bg-white/95 rounded-[16px] border border-amber-200/70 flex flex-wrap gap-2 items-center justify-center"
               >
                 {Array.from({ length: activeNumber }, (_, i) => (
-                  <div
+                  <motion.button
                     key={i}
-                    onClick={() => handleItemTap(i)}
-                    className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 flex items-center justify-center text-lg sm:text-xl cursor-pointer hover:scale-125 transition-transform"
+                    type="button"
+                    whileHover={{ scale: 1.15 }}
+                    whileTap={{ scale: 0.9 }}
+                    transition={BOUNCY_TAP_SPRING}
+                    onClick={(e) => handleItemTap(i, e)}
+                    className="w-9 h-9 sm:w-10 sm:h-10 rounded-[12px] bg-amber-50 hover:bg-amber-100 border border-amber-200/80 flex items-center justify-center text-lg sm:text-xl cursor-pointer"
                     title={`Item #${i + 1}`}
                   >
                     {lesson.itemEmoji}
-                  </div>
+                  </motion.button>
                 ))}
               </div>
             </div>
 
+            {/* Voice Recording & Pronunciation Comparison Studio */}
+            <div className="w-full mt-3.5">
+              <VoicePracticeRecorder
+                promptLabel={`${activeNumber} (${lesson.words[language] || lesson.words.en || ''})`}
+                guideSpeechText={`${activeNumber}! ${lesson.words[language] || lesson.words.en || ''}! ${lesson.sentence}`}
+                expectedKeywords={[
+                  activeNumber.toString(),
+                  lesson.words.en || '',
+                  lesson.words[language] || '',
+                ].filter(Boolean)}
+                onBonusStars={(stars) => onStarEarned(stars)}
+                accentTheme="amber"
+              />
+            </div>
+
             {/* Direct Page Flip Navigation inside Learn Card */}
-            <div className="flex items-center justify-between w-full mt-4 pt-3 border-t border-amber-200 gap-2">
-              <button
+            <div className="flex items-center justify-between w-full mt-4 pt-3.5 border-t border-[#E6EEF9] gap-2.5">
+              <motion.button
+                type="button"
+                whileHover={activeNumber > 1 ? { scale: 1.03 } : undefined}
+                whileTap={activeNumber > 1 ? { scale: 0.95 } : undefined}
+                transition={BOUNCY_TAP_SPRING}
                 onClick={handlePrevNumber}
                 disabled={activeNumber <= 1}
-                className="cartoon-btn-3d flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-white hover:bg-amber-50 disabled:opacity-30 text-amber-950 font-black text-xs sm:text-sm border-2 border-amber-300 shadow-xs cursor-pointer"
+                className="min-h-[44px] flex items-center gap-1.5 px-4 py-2 rounded-[15px] bg-[#EFF4FC] hover:bg-[#E1EAF9] disabled:opacity-40 text-[#1A2B49] font-extrabold text-xs sm:text-sm border border-[#DCE6F7] shadow-xs cursor-pointer"
               >
                 <ChevronLeft className="w-4 h-4" />
-                <span>⬅️ Prev</span>
-              </button>
+                <span>Prev</span>
+              </motion.button>
 
-              <button
+              <motion.button
+                type="button"
+                whileHover={activeNumber < 100 ? { scale: 1.03 } : undefined}
+                whileTap={activeNumber < 100 ? { scale: 0.95 } : undefined}
+                transition={BOUNCY_TAP_SPRING}
                 onClick={handleNextNumber}
                 disabled={activeNumber >= 100}
-                className="cartoon-btn-3d flex items-center gap-1.5 px-4 py-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-600 hover:to-teal-600 disabled:opacity-30 text-white font-black text-xs sm:text-sm shadow-md border-2 border-emerald-400 cursor-pointer"
+                className="min-h-[44px] flex items-center gap-1.5 px-5 py-2 rounded-[15px] bg-gradient-to-b from-emerald-400 to-emerald-600 hover:from-emerald-500 hover:to-emerald-700 disabled:opacity-40 text-white font-extrabold text-xs sm:text-sm shadow-sm border-b-[3px] border-emerald-700 cursor-pointer"
               >
-                <span>Next Page ➡️</span>
+                <span>Next Number</span>
                 <ChevronRight className="w-4 h-4" />
-              </button>
+              </motion.button>
             </div>
+          </div>
+        )}
+
+        {/* TAB 2.5: FRUIT BUBBLE COUNTING MINI-GAME */}
+        {activeTab === 'bubbles' && (
+          <div className="ui-8d-card-spring w-full max-w-2xl rounded-[26px] p-4 sm:p-5 border border-white/95 flex flex-col items-center space-y-3.5">
+            <div className="w-full flex items-center justify-between gap-2">
+              <div>
+                <h3 className="font-['Fredoka','Nunito',sans-serif] text-base sm:text-lg font-bold text-cyan-950 flex items-center gap-1.5">
+                  <span>🫧</span>
+                  <span>Fruit Bubble Counting!</span>
+                </h3>
+                <p className="text-xs font-bold text-[#5C6F8C]">
+                  Pop every floating bubble with exactly{' '}
+                  <span className="text-cyan-700 font-black text-sm">{targetBubbleCount}</span> fruits!
+                </p>
+              </div>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.94 }}
+                transition={BOUNCY_TAP_SPRING}
+                onClick={() => {
+                  sounds.playPop();
+                  buildFruitBubblesRound(targetBubbleCount);
+                }}
+                className="min-h-[40px] px-3.5 py-1.5 rounded-[14px] bg-cyan-100 hover:bg-cyan-200 text-cyan-900 font-extrabold text-xs flex items-center gap-1.5 border border-cyan-300 cursor-pointer"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>New Bubbles</span>
+              </motion.button>
+            </div>
+
+            {/* Floating Fruit Bubbles Stage */}
+            <div className="relative w-full h-72 sm:h-80 rounded-[22px] bg-gradient-to-b from-sky-100 via-cyan-50 to-emerald-50 border-2 border-cyan-200/80 shadow-inner overflow-hidden">
+              {fruitBubbles.map((bubble) =>
+                bubble.popped ? null : (
+                  <button
+                    key={bubble.id}
+                    type="button"
+                    data-magic-fx="custom"
+                    onClick={(e) => handlePopFruitBubble(bubble, e)}
+                    style={{
+                      left: `${bubble.xPct}%`,
+                      top: `${bubble.yPct}%`,
+                    }}
+                    className={`absolute -translate-x-1/2 -translate-y-1/2 w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-br ${bubble.tint} border-2 shadow-lg flex flex-wrap items-center justify-center p-2.5 gap-0.5 cursor-pointer hover:scale-110 active:scale-90 transition-transform`}
+                  >
+                    <div className="absolute top-2 left-3 w-4 h-2.5 rounded-full bg-white/70 rotate-[-25deg] pointer-events-none" />
+                    {Array.from({ length: bubble.count }, (_, idx) => (
+                      <span
+                        key={idx}
+                        className={`${bubble.count > 6 ? 'text-sm' : 'text-base sm:text-lg'} leading-none drop-shadow-2xs select-none`}
+                      >
+                        {bubble.fruit}
+                      </span>
+                    ))}
+                  </button>
+                )
+              )}
+
+              {/* Bubble Splash Burst Feedback */}
+              {bubbleBursts.map((burst) => (
+                <div
+                  key={burst.id}
+                  style={{ left: `${burst.xPct}%`, top: `${burst.yPct}%` }}
+                  className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-none z-20"
+                >
+                  <div className="bg-amber-300 text-amber-950 font-black text-xs px-2.5 py-0.5 rounded-full border border-white shadow-md animate-bounce whitespace-nowrap">
+                    {burst.label}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {bubbleFeedback && (
+              <div className="w-full rounded-[16px] bg-cyan-50 border border-cyan-200 px-3.5 py-2.5 text-center text-xs font-black text-cyan-950">
+                {bubbleFeedback}
+              </div>
+            )}
           </div>
         )}
 
         {/* TAB 2: INTERACTIVE COUNTING (Tap each item to count) */}
         {activeTab === 'count' && (
-          <div className="w-full max-w-2xl bg-white rounded-3xl p-4 sm:p-5 border-3 border-teal-300 shadow-md flex flex-col items-center">
-            <div className="w-full flex items-center justify-between mb-3">
+          <div className="ui-8d-card-spring w-full max-w-2xl rounded-[26px] p-4 sm:p-5 border border-white/95 flex flex-col items-center">
+            <div className="w-full flex items-center justify-between mb-3.5 gap-2">
               <div>
-                <h3 className="text-base sm:text-lg font-black text-teal-950">
+                <h3 className="font-['Fredoka','Nunito',sans-serif] text-base sm:text-lg font-bold text-teal-950">
                   Tap each {lesson.itemName} to count!
                 </h3>
-                <p className="text-xs font-bold text-slate-500">
+                <p className="text-xs font-bold text-[#5C6F8C]">
                   Counted: {countedIndices.length} of {activeNumber}
                 </p>
               </div>
-              <button
+              <motion.button
+                whileTap={{ scale: 0.94 }}
+                transition={BOUNCY_TAP_SPRING}
                 onClick={() => {
                   sounds.playPop();
                   setCountedIndices([]);
                 }}
-                className="flex items-center gap-1 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black cursor-pointer border border-slate-300"
+                className="min-h-[40px] flex items-center gap-1.5 px-3.5 py-1.5 rounded-[14px] bg-[#EFF4FC] hover:bg-[#E1EAF9] text-[#425573] text-xs font-extrabold cursor-pointer border border-[#DCE6F7]"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span>Reset</span>
-              </button>
+              </motion.button>
             </div>
 
             {/* Interactive Tap Items */}
-            <div className="w-full max-h-60 overflow-y-auto p-3 bg-teal-50/60 rounded-2xl border-2 border-teal-200 flex flex-wrap gap-2.5 items-center justify-center">
+            <div className="w-full max-h-60 overflow-y-auto p-3.5 bg-teal-50/70 rounded-[20px] border border-teal-200/80 flex flex-wrap gap-2.5 items-center justify-center">
               {Array.from({ length: activeNumber }, (_, i) => {
                 const isCounted = countedIndices.includes(i);
                 return (
-                  <button
+                  <motion.button
                     key={i}
-                    onClick={() => handleItemTap(i)}
-                    className={`relative w-11 h-11 sm:w-12 sm:h-12 rounded-2xl flex items-center justify-center text-2xl transition-all cursor-pointer ${
+                    data-magic-fx="custom"
+                    whileHover={{ scale: 1.08 }}
+                    whileTap={{ scale: 0.9 }}
+                    transition={BOUNCY_TAP_SPRING}
+                    onClick={(e) => handleItemTap(i, e)}
+                    className={`relative w-12 h-12 rounded-[16px] flex items-center justify-center text-2xl transition-colors cursor-pointer ${
                       isCounted
-                        ? 'bg-teal-500 text-white scale-110 shadow-md ring-2 ring-teal-300'
-                        : 'bg-white border-2 border-teal-200 shadow-xs hover:scale-115 active:scale-95'
+                        ? 'bg-teal-500 text-white scale-105 shadow-md ring-2 ring-teal-300'
+                        : 'bg-white border border-teal-200 shadow-xs'
                     }`}
                   >
                     <span>{lesson.itemEmoji}</span>
@@ -503,13 +825,13 @@ export const NumbersScreen: React.FC<NumbersScreenProps> = ({
                         {countedIndices.indexOf(i) + 1}
                       </span>
                     )}
-                  </button>
+                  </motion.button>
                 );
               })}
             </div>
 
             {countedIndices.length === activeNumber && (
-              <div className="mt-3 flex items-center gap-2 bg-emerald-100 text-emerald-900 px-4 py-2 rounded-2xl border-2 border-emerald-300 animate-bounce">
+              <div className="mt-3.5 flex items-center gap-2 bg-emerald-100 text-emerald-900 px-4 py-2.5 rounded-[16px] border border-emerald-300 animate-bounce">
                 <Star className="w-5 h-5 fill-amber-400 text-amber-600" />
                 <span className="text-sm font-black">
                   Fantastic! You counted all {activeNumber} {lesson.itemName}s!
@@ -519,53 +841,32 @@ export const NumbersScreen: React.FC<NumbersScreenProps> = ({
           </div>
         )}
 
-        {/* TAB 3: TRACING CANVAS */}
+        {/* TAB 3: GUIDED NUMBER TRACING */}
         {activeTab === 'trace' && (
-          <div className="w-full max-w-md bg-white rounded-3xl p-4 border-3 border-blue-300 shadow-md flex flex-col items-center">
-            <div className="w-full flex items-center justify-between mb-2">
-              <span className="text-xs font-black text-blue-900">
-                Trace Number {activeNumber} with your finger:
+          <div className="ui-8d-card-spring w-full max-w-lg rounded-[26px] p-4 sm:p-5 border border-white/95 flex flex-col items-center gap-3.5">
+            <div className="w-full flex items-center justify-between gap-2">
+              <h3 className="font-['Fredoka','Nunito',sans-serif] text-base sm:text-lg font-bold text-[#1A2B49]">
+                Trace Number {activeNumber} ({lesson.words[language] || lesson.words.en})
+              </h3>
+              <span className="text-xs font-bold text-[#5C6F8C]">
+                Start at green 1
               </span>
-              <button
-                onClick={() => {
-                  sounds.playPop();
-                  setTraceProgress(0);
-                  setTraceCompleted(false);
-                  const canvas = traceCanvasRef.current;
-                  if (canvas) {
-                    const ctx = canvas.getContext('2d');
-                    if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
-                  }
-                }}
-                className="p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 cursor-pointer"
-                title="Clear Trace"
-              >
-                <RotateCcw className="w-4 h-4" />
-              </button>
             </div>
 
-            <canvas
-              ref={traceCanvasRef}
-              width={320}
-              height={260}
-              onMouseDown={() => setIsTracing(true)}
-              onMouseUp={() => setIsTracing(false)}
-              onMouseMove={handleTraceDraw}
-              onTouchStart={() => setIsTracing(true)}
-              onTouchEnd={() => setIsTracing(false)}
-              onTouchMove={handleTraceDraw}
-              className="w-full max-w-[320px] h-[260px] bg-slate-50 rounded-2xl border-2 border-blue-200 touch-none cursor-crosshair shadow-inner"
+            <GuidedTracingPad
+              glyph={activeNumber.toString()}
+              accentColor={lesson.color || '#3B82F6'}
+              promptHint={`Dotted line par ungli chalao aur ${activeNumber} likho!`}
+              praiseSpeech={`Shabash! Bahut sundar number ${activeNumber} trace kiya! ${lesson.words[language] || lesson.words.en}!`}
+              phonicsSpeech={`Number ${activeNumber}! ${lesson.words[language] || lesson.words.en}! ${lesson.sentence}`}
+              rewardStars={3}
+              onComplete={(stars) => {
+                markCompleted(activeNumber);
+                onStarEarned(stars);
+              }}
+              onNextAction={activeNumber < 100 ? handleNextNumber : undefined}
+              nextButtonLabel={activeNumber < 100 ? `Next #${activeNumber + 1}` : undefined}
             />
-
-            <div className="w-full mt-3 flex items-center gap-2">
-              <div className="flex-1 h-3 rounded-full bg-slate-200 overflow-hidden">
-                <div
-                  className="h-full bg-gradient-to-r from-blue-400 to-indigo-500 transition-all duration-300"
-                  style={{ width: `${traceProgress}%` }}
-                />
-              </div>
-              <span className="text-xs font-black text-blue-900">{traceProgress}%</span>
-            </div>
           </div>
         )}
 
@@ -584,113 +885,171 @@ export const NumbersScreen: React.FC<NumbersScreenProps> = ({
 
         {/* TAB 5: NUMBER PUZZLE */}
         {activeTab === 'puzzle' && (
-          <div className="w-full max-w-md bg-white rounded-3xl p-5 border-3 border-purple-300 shadow-md flex flex-col items-center text-center">
-            <h3 className="text-lg font-black text-purple-950 mb-1">
+          <div className="ui-8d-card-spring w-full max-w-xl rounded-[26px] p-5 border border-white/95 flex flex-col items-center text-center">
+            <h3 className="font-['Fredoka','Nunito',sans-serif] text-lg sm:text-xl font-bold text-[#1A2B49] mb-1">
               Missing Number Mystery!
             </h3>
-            <p className="text-xs font-bold text-slate-500 mb-4">
+            <p className="text-xs font-bold text-[#5C6F8C] mb-4">
               Find the number that fits in the sequence:
             </p>
 
-            <div className="flex items-center justify-center gap-2 sm:gap-3 mb-6">
-              <div className="w-14 h-16 rounded-2xl bg-purple-100 border-2 border-purple-300 flex items-center justify-center text-2xl font-black text-purple-900 shadow-xs">
+            <div className="flex items-center justify-center gap-2.5 sm:gap-3.5 mb-6">
+              <div className="w-15 h-16 rounded-[18px] bg-purple-100 border border-purple-300 flex items-center justify-center text-2xl font-black text-purple-900 shadow-xs">
                 {puzzleData.prev}
               </div>
-              <div className="w-14 h-16 rounded-2xl bg-amber-200 border-3 border-dashed border-amber-500 flex items-center justify-center text-2xl font-black text-amber-950 shadow-sm animate-pulse">
+              <div className="w-15 h-16 rounded-[18px] bg-amber-100 border-2 border-dashed border-amber-500 flex items-center justify-center text-2xl font-black text-amber-950 shadow-sm animate-pulse">
                 {puzzleSolved ? puzzleData.missing : '?'}
               </div>
-              <div className="w-14 h-16 rounded-2xl bg-purple-100 border-2 border-purple-300 flex items-center justify-center text-2xl font-black text-purple-900 shadow-xs">
+              <div className="w-15 h-16 rounded-[18px] bg-purple-100 border border-purple-300 flex items-center justify-center text-2xl font-black text-purple-900 shadow-xs">
                 {puzzleData.next}
               </div>
             </div>
 
             <div className="grid grid-cols-3 gap-3 w-full">
               {puzzleData.options.map((option, idx) => (
-                <button
+                <motion.button
                   key={idx}
-                  onClick={() => handlePuzzleSelect(option)}
+                  data-magic-fx="custom"
+                  whileHover={!puzzleSolved ? { y: -2, scale: 1.03 } : undefined}
+                  whileTap={!puzzleSolved ? { scale: 0.94 } : undefined}
+                  transition={BOUNCY_TAP_SPRING}
+                  onClick={(e) => handlePuzzleSelect(option, e)}
                   disabled={puzzleSolved}
-                  className={`p-3 rounded-2xl text-xl font-black transition-all cursor-pointer shadow-md ${
+                  className={`min-h-[54px] p-3 rounded-[18px] text-xl font-black transition-colors cursor-pointer shadow-sm border-b-[3px] ${
                     puzzleSolved && option === activeNumber
-                      ? 'bg-emerald-500 text-white scale-105 border-2 border-emerald-600'
+                      ? 'bg-emerald-500 text-white border-emerald-700'
                       : puzzleAnswer === option && option !== activeNumber
-                      ? 'bg-red-200 text-red-900 border-2 border-red-400 opacity-60'
-                      : 'bg-purple-50 hover:bg-purple-100 text-purple-950 border-2 border-purple-300'
+                      ? 'bg-rose-100 text-rose-900 border-rose-300 opacity-65'
+                      : 'bg-[#F3EEFF] hover:bg-[#E9E0FF] text-purple-950 border-purple-300'
                   }`}
                 >
                   {option}
-                </button>
+                </motion.button>
               ))}
             </div>
 
             {/* Dedicated Previous & Next Puzzle Navigation */}
-            <div className="flex items-center justify-between w-full mt-4 pt-3 border-t border-purple-200 gap-2">
-              <button
+            <div className="flex items-center justify-between w-full mt-5 pt-3.5 border-t border-[#E6EEF9] gap-2">
+              <motion.button
+                whileTap={{ scale: 0.95 }}
+                transition={BOUNCY_TAP_SPRING}
                 onClick={handlePrevNumber}
                 disabled={activeNumber <= 1}
-                className="flex-1 py-2 px-3 rounded-2xl bg-purple-100 hover:bg-purple-200 text-purple-950 font-black text-xs disabled:opacity-40 flex items-center justify-center gap-1 cursor-pointer transition-all"
+                className="flex-1 min-h-[42px] py-2 px-3 rounded-[15px] bg-[#EFF4FC] hover:bg-[#E1EAF9] text-[#1A2B49] font-extrabold text-xs disabled:opacity-40 flex items-center justify-center gap-1 cursor-pointer border border-[#DCE6F7]"
               >
                 <ChevronLeft className="w-4 h-4" />
-                <span>Previous Puzzle</span>
-              </button>
-              <span className="text-xs font-black text-purple-900 px-1">
-                Puzzle #{activeNumber} of 100
+                <span>Previous</span>
+              </motion.button>
+              <span className="text-xs font-extrabold text-purple-900 px-1.5 tabular-nums whitespace-nowrap">
+                #{activeNumber} of 100
               </span>
-              <button
+              <motion.button
+                whileTap={{ scale: 0.95 }}
+                transition={BOUNCY_TAP_SPRING}
                 onClick={handleNextNumber}
                 disabled={activeNumber >= 100}
-                className="flex-1 py-2 px-3 rounded-2xl bg-purple-600 hover:bg-purple-700 text-white font-black text-xs disabled:opacity-40 flex items-center justify-center gap-1 cursor-pointer transition-all"
+                className="flex-1 min-h-[42px] py-2 px-3 rounded-[15px] bg-gradient-to-b from-purple-500 to-violet-600 hover:from-purple-600 hover:to-violet-700 text-white font-extrabold text-xs disabled:opacity-40 flex items-center justify-center gap-1 cursor-pointer border-b-[3px] border-violet-800"
               >
-                <span>Next Puzzle</span>
+                <span>Next</span>
                 <ChevronRight className="w-4 h-4" />
-              </button>
+              </motion.button>
             </div>
           </div>
         )}
-      </div>
-
-      {/* 4. Bottom 1 to 100 Quick Range Selector & Controls */}
-      <div className="bg-white/95 border-t-2 border-amber-200 p-2 sm:p-2.5 shadow-md shrink-0 flex flex-col gap-1.5">
-        {/* Range Jump Filter (1-10, 11-20, ..., 91-100) */}
-        <div className="flex items-center gap-1 overflow-x-auto pb-1 scrollbar-none">
-          {Array.from({ length: 10 }, (_, i) => {
-            const start = i * 10 + 1;
-            const end = (i + 1) * 10;
-            const isCurrentGroup = rangeFilter === i;
-            return (
-              <button
-                key={i}
-                onClick={() => {
-                  sounds.playTap();
-                  setRangeFilter(i);
-                  setActiveNumber(start);
-                }}
-                className={`px-2.5 py-1 rounded-xl text-xs font-black whitespace-nowrap cursor-pointer transition-all ${
-                  isCurrentGroup
-                    ? 'bg-amber-500 text-white shadow-xs scale-105 border border-amber-600'
-                    : 'bg-amber-50 text-amber-900 hover:bg-amber-100 border border-amber-200'
-                }`}
-              >
-                {start}–{end}
-              </button>
-            );
-          })}
         </div>
 
-        {/* 10 Numbers in the current active range */}
-        <div className="flex items-center justify-between gap-1">
-          <button
-            onClick={() => {
-              sounds.playPop();
-              setActiveNumber((prev) => Math.max(1, prev - 1));
-            }}
-            disabled={activeNumber <= 1}
-            className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-40 flex items-center justify-center font-bold text-slate-700 cursor-pointer border border-slate-300"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
+        {/* RIGHT COLUMN: Always-Ready 1–100 Number Pad & Range Explorer */}
+        <aside className="ui-8d-card-spring md:col-span-5 rounded-[26px] p-4 sm:p-5 border border-white/95 flex flex-col gap-3.5 w-full">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-['Fredoka','Nunito',sans-serif] text-base sm:text-lg font-bold text-[#1A2B49]">
+                1–100 Number Pad
+              </h3>
+              <p className="text-xs font-semibold text-[#5C6F8C]">
+                Koi bhi number chuno aur ginti suno!
+              </p>
+            </div>
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.95 }}
+              transition={BOUNCY_TAP_SPRING}
+              onClick={handleToggleCountAloud}
+              className={`min-h-[40px] px-3.5 py-1.5 rounded-[14px] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap border-b-[3px] ${
+                isCountingAloud
+                  ? 'bg-rose-500 text-white border-rose-700'
+                  : 'bg-sky-500 hover:bg-sky-600 text-white border-sky-700'
+              }`}
+            >
+              {isCountingAloud ? (
+                <>
+                  <Square className="w-3 h-3 fill-current" />
+                  <span>Stop</span>
+                </>
+              ) : (
+                <>
+                  <Play className="w-3 h-3 fill-current" />
+                  <span>Count {rangeFilter * 10 + 1}–{(rangeFilter + 1) * 10}</span>
+                </>
+              )}
+            </motion.button>
+          </div>
 
-          <div className="flex-1 flex items-center justify-center gap-1 sm:gap-1.5 overflow-x-auto">
+          {/* Skip-Counting Step Selector */}
+          <div className="flex items-center justify-between gap-2 bg-[#FFF9E6]/90 rounded-[16px] px-3 py-2 border border-amber-200/80">
+            <span className="text-[11.5px] font-black text-amber-950 whitespace-nowrap">
+              Skip Step:
+            </span>
+            <div className="flex items-center gap-1.5">
+              {([1, 2, 5, 10] as const).map((step) => (
+                <button
+                  key={step}
+                  type="button"
+                  onClick={() => {
+                    sounds.playTap();
+                    setSkipStep(step);
+                  }}
+                  className={`min-h-[34px] px-2.5 rounded-[10px] text-xs font-black cursor-pointer tabular-nums transition-colors ${
+                    skipStep === step
+                      ? 'bg-amber-500 text-white shadow-xs'
+                      : 'bg-white text-amber-900 border border-amber-200 hover:bg-amber-100'
+                  }`}
+                >
+                  +{step}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 10 Range Group Buttons */}
+          <div className="grid grid-cols-5 gap-1.5">
+            {Array.from({ length: 10 }, (_, i) => {
+              const start = i * 10 + 1;
+              const end = (i + 1) * 10;
+              const isCurrentGroup = rangeFilter === i;
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  onClick={() => {
+                    sounds.playTap();
+                    setRangeFilter(i);
+                    setActiveNumber(start);
+                  }}
+                  className={`min-h-[38px] px-1.5 py-1 rounded-[12px] text-[11px] font-black whitespace-nowrap cursor-pointer transition-colors tabular-nums ${
+                    isCurrentGroup
+                      ? 'bg-amber-500 text-white shadow-xs border border-amber-600'
+                      : 'bg-amber-50 text-amber-900 hover:bg-amber-100 border border-amber-200/80'
+                  }`}
+                >
+                  {start}–{end}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* 10 Tactile Number Tiles in Active Decade */}
+          <div className="grid grid-cols-5 gap-2">
             {Array.from({ length: 10 }, (_, idx) => {
               const num = rangeFilter * 10 + idx + 1;
               if (num > 100) return null;
@@ -698,40 +1057,89 @@ export const NumbersScreen: React.FC<NumbersScreenProps> = ({
               const isDone = completedNumbers.includes(num);
 
               return (
-                <button
+                <motion.button
                   key={num}
+                  type="button"
+                  whileHover={{ y: -2, scale: 1.05 }}
+                  whileTap={{ scale: 0.92 }}
+                  transition={BOUNCY_TAP_SPRING}
                   onClick={() => {
                     sounds.playPop();
                     setActiveNumber(num);
+                    speakText(`${num}!`);
                   }}
-                  className={`relative w-8 h-8 sm:w-9 sm:h-9 rounded-xl text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center justify-center ${
+                  className={`relative min-h-[48px] rounded-[15px] text-sm sm:text-base font-black transition-colors cursor-pointer flex items-center justify-center tabular-nums ${
                     isSelected
-                      ? 'bg-amber-500 text-white scale-110 shadow-md ring-2 ring-amber-400'
+                      ? 'bg-gradient-to-b from-amber-400 to-amber-500 text-white scale-105 shadow-md ring-2 ring-amber-300 border-b-[3px] border-amber-700'
                       : isDone
-                      ? 'bg-emerald-100 text-emerald-900 border border-emerald-300'
-                      : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
+                      ? 'bg-emerald-50 text-emerald-900 border border-emerald-300 hover:bg-emerald-100'
+                      : 'bg-[#F4F8FF] text-[#1A2B49] border border-[#DCE6F7] hover:bg-amber-50'
                   }`}
                 >
-                  {num}
-                  {isDone && (
-                    <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-500" />
+                  <span>{num}</span>
+                  {isDone && !isSelected && (
+                    <span className="absolute -top-1 -right-1 w-2.5 h-2.5 rounded-full bg-emerald-500 border border-white" />
                   )}
-                </button>
+                </motion.button>
               );
             })}
           </div>
 
-          <button
+          {/* Quick Prev / Next Stepper */}
+          <div className="flex items-center justify-between gap-2 pt-2.5 border-t border-[#E6EEF9]">
+            <motion.button
+              type="button"
+              whileTap={activeNumber > 1 ? { scale: 0.95 } : undefined}
+              transition={BOUNCY_TAP_SPRING}
+              onClick={handlePrevNumber}
+              disabled={activeNumber <= 1}
+              className="flex-1 min-h-[42px] rounded-[15px] bg-[#EFF4FC] hover:bg-[#E1EAF9] disabled:opacity-40 flex items-center justify-center gap-1 font-extrabold text-xs text-[#1A2B49] cursor-pointer border border-[#DCE6F7]"
+            >
+              <ChevronLeft className="w-4 h-4" />
+              <span>Prev (#{Math.max(1, activeNumber - 1)})</span>
+            </motion.button>
+            <motion.button
+              type="button"
+              whileTap={activeNumber < 100 ? { scale: 0.95 } : undefined}
+              transition={BOUNCY_TAP_SPRING}
+              onClick={handleNextNumber}
+              disabled={activeNumber >= 100}
+              className="flex-1 min-h-[42px] rounded-[15px] bg-amber-400 hover:bg-amber-500 disabled:opacity-40 flex items-center justify-center gap-1 font-extrabold text-xs text-amber-950 cursor-pointer border-b-[3px] border-amber-600"
+            >
+              <span>Next (#{Math.min(100, activeNumber + skipStep)})</span>
+              <ChevronRight className="w-4 h-4" />
+            </motion.button>
+          </div>
+        </aside>
+      </div>
+
+      {/* Bottom Family-Safe Ad & Bonus Stars Strip */}
+      <div className="max-w-6xl w-full mx-auto px-3.5 sm:px-6 pt-1 pb-20 lg:pb-8 space-y-3">
+        <div className="ks-home-section-glass rounded-[22px] p-3.5 sm:px-5 flex flex-wrap items-center justify-between gap-2.5">
+          <div>
+            <p className="text-xs sm:text-sm font-black text-[#1A2B49]">
+              Earn +50 Bonus Stars
+            </p>
+            <p className="text-[11px] font-semibold text-[#5C6F8C]">
+              Watch a short 5s family-safe kids clip
+            </p>
+          </div>
+          <motion.button
+            type="button"
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.95 }}
+            transition={BOUNCY_TAP_SPRING}
             onClick={() => {
               sounds.playPop();
-              setActiveNumber((prev) => Math.min(100, prev + 1));
+              setIsRewardedAdOpen(true);
             }}
-            disabled={activeNumber >= 100}
-            className="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 disabled:opacity-40 flex items-center justify-center font-bold text-slate-700 cursor-pointer border border-slate-300"
+            className="min-h-[42px] px-4 py-1.5 rounded-[14px] bg-amber-400 hover:bg-amber-300 text-amber-950 font-black text-xs border-b-[3px] border-amber-600 cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap"
           >
-            <ChevronRight className="w-5 h-5" />
-          </button>
+            <Play className="w-3.5 h-3.5 fill-amber-950" />
+            <span>Watch Clip</span>
+          </motion.button>
         </div>
+        <AdMobBanner />
       </div>
     </div>
   );

@@ -1,4 +1,7 @@
 import React, { useState } from 'react';
+import { AdMobBanner } from '../components/AdMobBanner';
+import { GameHeroBanner } from '../components/GameHeroBanner';
+import partyDecorHero from '../assets/images/party_decor_studio_hero_1797685375063.jpg';
 import {
   ChevronLeft,
   RotateCcw,
@@ -13,6 +16,7 @@ import {
 } from 'lucide-react';
 import { PartyThemeId, PartyDecorItem, SavedPartyScene } from '../types';
 import { sounds, speakText } from '../services/soundEffects';
+import { SpringModalOverlay, SpringModalPanel } from '../components/SpringMotion';
 
 interface PartyDecorScreenProps {
   onBack: () => void;
@@ -148,69 +152,72 @@ export const PartyDecorScreen: React.FC<PartyDecorScreenProps> = ({
 
   return (
     <div className="flex-1 w-full bg-[#FFFBEB] text-[#29354A] flex flex-col justify-between overflow-hidden select-none">
-      {/* 1. Header */}
-      <div className="bg-gradient-to-r from-purple-400 via-pink-400 to-amber-300 px-3 py-2 border-b-4 border-purple-400 flex items-center justify-between shadow-sm shrink-0">
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => {
-              sounds.playPop();
-              onBack();
-            }}
-            className="cartoon-btn-3d w-10 h-10 rounded-2xl bg-white border-2 border-purple-500 shadow-xs flex items-center justify-center font-bold text-slate-700 cursor-pointer"
-            aria-label="Back"
-          >
-            <ChevronLeft className="w-6 h-6" />
-          </button>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-xl">🎉</span>
-              <h1 className="text-base sm:text-lg font-black text-purple-950 tracking-tight">
-                Party Decor Studio
-              </h1>
+      {/* 1. 3D Cartoon Hero Banner */}
+      <div className="px-3 pt-2.5 pb-1.5 shrink-0 bg-[#FFFBEB]">
+        <GameHeroBanner
+          compact
+          imageSrc={partyDecorHero}
+          imageAlt="Joyful 3D cartoon birthday party scene with balloons, bunting, and cake"
+          kicker="DECORATE & CELEBRATE"
+          title="Party Decor Studio"
+          subtitle="Design birthdays, balloon arches, and festive scenes with fun props!"
+          voiceGuide="Welcome to Party Decor Studio! Pick a theme, add balloons and cake, then save your party!"
+          borderClassName="border-purple-200"
+          bgClassName="bg-gradient-to-br from-purple-200 via-pink-100 to-amber-100"
+          rightSlot={
+            <div className="flex items-center gap-1.5 sm:gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  sounds.playPop();
+                  onBack();
+                }}
+                className="min-h-[44px] min-w-[44px] rounded-[16px] bg-white/92 hover:bg-white border-b-[3px] border-purple-300 shadow-md flex items-center justify-center font-bold text-purple-900 cursor-pointer shrink-0"
+                aria-label="Back"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  sounds.playTap();
+                  setViewSaved(true);
+                }}
+                className="min-h-[44px] px-3 rounded-[16px] bg-amber-400 hover:bg-amber-300 text-amber-950 text-xs font-black flex items-center gap-1 shadow-md border-b-[3px] border-amber-600 cursor-pointer whitespace-nowrap"
+              >
+                <span className="hidden sm:inline">Saved</span>
+                <span>({savedScenes.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveScene}
+                className="min-h-[44px] px-3 rounded-[16px] bg-emerald-500 hover:bg-emerald-400 text-white text-xs font-black flex items-center gap-1 shadow-md border-b-[3px] border-emerald-700 cursor-pointer whitespace-nowrap"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Save</span>
+              </button>
             </div>
-            <p className="text-[11px] font-bold text-purple-900/80">
-              Design Birthdays, Balloons & Festive Scenes!
-            </p>
-          </div>
-        </div>
-
-        {/* Action Buttons: Gallery & Save */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => {
-              sounds.playTap();
-              setViewSaved(true);
-            }}
-            className="cartoon-btn-3d px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-amber-950 text-xs font-black flex items-center gap-1 shadow-xs border border-amber-500 cursor-pointer"
-          >
-            <span>Saved Parties ({savedScenes.length})</span>
-          </button>
-          <button
-            onClick={handleSaveScene}
-            className="cartoon-btn-3d px-3 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-black flex items-center gap-1 shadow-sm border border-emerald-600 cursor-pointer"
-          >
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Save Party</span>
-          </button>
-        </div>
+          }
+        />
       </div>
 
-      {/* 2. Theme Selector Tabs (10 Themes) */}
-      <div className="bg-white/90 border-b border-purple-200 px-2 py-1.5 flex items-center gap-1.5 overflow-x-auto shrink-0 shadow-xs">
+      {/* 2. All 10 Theme Options Visible Together */}
+      <div className="bg-white/95 border-b border-purple-200 px-3 py-2 flex flex-wrap items-center justify-center gap-1.5 shrink-0 shadow-xs">
         {PARTY_THEMES.map((theme) => (
           <button
             key={theme.id}
+            type="button"
             onClick={() => {
               sounds.playTap();
               setSelectedTheme(theme.id);
             }}
-            className={`flex items-center gap-1 px-3 py-1 rounded-xl text-xs font-black whitespace-nowrap cursor-pointer transition-all ${
+            className={`ui-option-tile min-h-[38px] flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-black whitespace-nowrap cursor-pointer border-b-2 ${
               selectedTheme === theme.id
-                ? 'bg-purple-500 text-white shadow-xs scale-105'
-                : 'bg-purple-50 text-purple-900 hover:bg-purple-100'
+                ? 'ui-option-tile-active bg-gradient-to-b from-purple-400 to-violet-600 text-white border-violet-800 shadow-xs'
+                : 'bg-purple-50 text-purple-900 border-purple-200 hover:bg-purple-100'
             }`}
           >
-            <span>{theme.emoji}</span>
+            <span className="ui-option-icon">{theme.emoji}</span>
             <span>{theme.name}</span>
           </button>
         ))}
@@ -378,53 +385,52 @@ export const PartyDecorScreen: React.FC<PartyDecorScreenProps> = ({
       </div>
 
       {/* Saved Parties Modal */}
-      {viewSaved && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div className="bg-white w-full max-w-lg rounded-3xl p-5 border-4 border-purple-400 shadow-2xl flex flex-col max-h-[85vh]">
-            <div className="flex items-center justify-between mb-3">
-              <h2 className="text-lg font-black text-purple-950 flex items-center gap-2">
-                <span>🎉</span>
-                <span>My Saved Party Rooms</span>
-              </h2>
-              <button
-                onClick={() => setViewSaved(false)}
-                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 font-bold"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto space-y-2.5">
-              {savedScenes.length === 0 ? (
-                <div className="text-center py-8 text-slate-400">
-                  <p className="text-sm font-bold">No saved party rooms yet!</p>
-                  <p className="text-xs">Decorate a party and tap "Save Party" to view it here.</p>
-                </div>
-              ) : (
-                savedScenes.map((scene) => (
-                  <div
-                    key={scene.id}
-                    className="p-3 rounded-2xl bg-purple-50 border-2 border-purple-200 flex items-center justify-between gap-3"
-                  >
-                    <div>
-                      <h4 className="text-sm font-black text-purple-950">{scene.title}</h4>
-                      <p className="text-xs text-slate-500">
-                        Theme: {scene.themeId} • {scene.items.length} props placed
-                      </p>
-                    </div>
-                    <button
-                      onClick={() => handleLoadScene(scene)}
-                      className="px-3 py-1 bg-purple-500 text-white rounded-xl text-xs font-bold hover:bg-purple-600"
-                    >
-                      Open
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
+      <SpringModalOverlay isOpen={viewSaved} onBackdropClick={() => setViewSaved(false)}>
+        <SpringModalPanel className="bg-white w-full max-w-lg rounded-3xl p-5 border-4 border-purple-400 shadow-2xl flex flex-col max-h-[85vh]">
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-lg font-black text-purple-950 flex items-center gap-2">
+              <span>🎉</span>
+              <span>My Saved Party Rooms</span>
+            </h2>
+            <button
+              onClick={() => setViewSaved(false)}
+              className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700 font-bold cursor-pointer"
+            >
+              ✕
+            </button>
           </div>
-        </div>
-      )}
+
+          <div className="flex-1 overflow-y-auto space-y-2.5">
+            {savedScenes.length === 0 ? (
+              <div className="text-center py-8 text-slate-400">
+                <p className="text-sm font-bold">No saved party rooms yet!</p>
+                <p className="text-xs">Decorate a party and tap &quot;Save Party&quot; to view it here.</p>
+              </div>
+            ) : (
+              savedScenes.map((scene) => (
+                <div
+                  key={scene.id}
+                  className="p-3 rounded-2xl bg-purple-50 border-2 border-purple-200 flex items-center justify-between gap-3"
+                >
+                  <div>
+                    <h4 className="text-sm font-black text-purple-950">{scene.title}</h4>
+                    <p className="text-xs text-slate-500">
+                      Theme: {scene.themeId} • {scene.items.length} props placed
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => handleLoadScene(scene)}
+                    className="px-3 py-1 bg-purple-500 text-white rounded-xl text-xs font-bold hover:bg-purple-600 cursor-pointer"
+                  >
+                    Open
+                  </button>
+                </div>
+              ))
+            )}
+          </div>
+        </SpringModalPanel>
+      </SpringModalOverlay>
+      <AdMobBanner className="mt-2" />
     </div>
   );
 };

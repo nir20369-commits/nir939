@@ -1,17 +1,25 @@
 {
-  "name": "Kids Coloring & Learning Games",
-  "short_name": "Kids Coloring",
-  "description": "3D Cartoon Educational Android App for Children Aged 2–8: 265 Coloring Pages, ABC Learning, Numbers 1–100, Shapes & Colors, Puzzles, Matching & Memory Games.",
-  "start_url": "/",
-  "display": "standalone",
-  "background_color": "#FFF9F0",
-  "theme_color": "#FFD65A",
-  "orientation": "portrait",
+  "name": "Kids Studio – Ultra-HD Coloring & Learning Games",
+  "short_name": "Kids Studio",
+  "description": "Ultra-HD 3D Cartoon Play, Color & Learn World for Kids Aged 2–8: 265 Coloring Pages, ABC Learning, Numbers 1–100, Hindi Barakhadi, Stories, Music Band, Soundboard, Voice Studio, Puzzles & Memory Games.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "background_color": "#DCEEFF",
+  "theme_color": "#4C91E8",
+  "orientation": "any",
   "icons": [
     {
-      "src": "/favicon.ico",
-      "sizes": "64x64 32x32 24x24 16x16",
-      "type": "image/x-icon"
+      "src": "./assets/playstore/app_icon_512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/playstore/app_icon_512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

@@ -15,7 +15,7 @@ const DEFAULT_MASCOT_MESSAGES = [
   "You are such a fantastic artist! Keep shining bright! 🌟",
   "Tap me anytime for a cheerful high-five! 🖐️",
   "Did you know? Numbers and colors are magical friends! 🎨",
-  "Let's bake a giant rainbow cake today in Cake Studio! 🎂",
+  "Let's play a cheerful melody on the Animal Piano! 🎹",
   "Every masterpiece starts with one happy color! 🌈",
   "Great job practicing! You make me smile so big! 😊",
   "Woohoo! You have super creative superpowers! 🚀"
@@ -47,14 +47,28 @@ export const Mascot: React.FC<MascotProps> = ({ onTap, className = '', progress,
 
     switch (currentScreen) {
       case 'coloring':
-      case 'cake_studio':
-      case 'creative_hub':
         return {
           mood: 'artist',
           emoji: '🎨',
           title: 'Sparky Artist',
           badgeEmoji: '🖌️',
           badgeBg: 'bg-pink-500',
+        };
+      case 'music_piano':
+        return {
+          mood: 'cheering',
+          emoji: '🎹',
+          title: 'Sparky Musician',
+          badgeEmoji: '🎵',
+          badgeBg: 'bg-fuchsia-500',
+        };
+      case 'space_dino':
+        return {
+          mood: 'excited',
+          emoji: '🚀',
+          title: 'Sparky Astronaut',
+          badgeEmoji: '🦕',
+          badgeBg: 'bg-cyan-500',
         };
 
       case 'jigsaw':
@@ -120,8 +134,12 @@ export const Mascot: React.FC<MascotProps> = ({ onTap, className = '', progress,
     if (currentScreen === 'jigsaw' || currentScreen === 'memory' || currentScreen === 'matching') {
       tips.push("Thinking mode on! Take your time to find matching cards or puzzle pieces! 🧩");
       tips.push("Hmm... where does this piece go? I know you can solve it! 🤔");
-    } else if (currentScreen === 'coloring' || currentScreen === 'cake_studio') {
+    } else if (currentScreen === 'coloring') {
       tips.push("Artist mode activated! Mix bright pastel colors to make a masterpiece! 🎨");
+    } else if (currentScreen === 'music_piano') {
+      tips.push("Follow the glowing rainbow keys to play a song and earn stars! 🎹");
+    } else if (currentScreen === 'space_dino') {
+      tips.push("Explore planets and friendly dinosaurs to win bonus stars! 🚀");
     } else if (currentScreen === 'rewards') {
       tips.push("Woohoo! Look at all your shiny stars, badges and trophies! 🏆");
     } else if (currentScreen === 'abc') {

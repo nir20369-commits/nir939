@@ -24,6 +24,9 @@ fun AppNavigation(
 ) {
     val progress by mainViewModel.userProgress.collectAsState()
     val isMuted by mainViewModel.isMuted.collectAsState()
+    val loginDates by mainViewModel.loginCalendarDates.collectAsState()
+    val claimedDates by mainViewModel.claimedCalendarDates.collectAsState()
+    val claimedMilestones by mainViewModel.claimedStreakMilestones.collectAsState()
     val strings = remember(progress.languageCode) {
         LocalizationManager.getStrings(progress.languageCode)
     }
@@ -50,12 +53,21 @@ fun AppNavigation(
         ScreenType.MEMORY.route -> strings.memory
         ScreenType.MINIGAMES.route -> strings.miniGames
         ScreenType.MY_ARTWORK.route -> strings.myArtwork
-        ScreenType.CAKE_STUDIO.route -> strings.cakeStudio
-        ScreenType.CREATIVE_HUB.route -> strings.creativeStudios
+        ScreenType.MUSIC_PIANO.route -> strings.musicPiano
+        ScreenType.SPACE_DINO.route -> strings.spaceDino
+        ScreenType.SOUNDBOARD.route -> strings.soundboard
+        ScreenType.QUIZ_MODE.route -> strings.quizMode
+        ScreenType.WORD_BUILDER.route -> strings.wordBuilder
+        ScreenType.PATTERN_TRAIN.route -> strings.patternTrain
+        ScreenType.CLOCK_GAME.route -> strings.clockGame
+        ScreenType.SCIENCE_LAB.route -> strings.scienceLab
         ScreenType.REWARDS.route -> strings.rewards
         ScreenType.DAILY_REWARDS.route -> strings.dailyRewards
         ScreenType.STICKER_ALBUM.route -> strings.stickerAlbum
         ScreenType.STICKER_STORE.route -> strings.stickerStore
+        ScreenType.STICKER_DESIGNER.route -> strings.stickerDesigner
+        ScreenType.BALLOON_COUNTING.route -> strings.balloonCounting
+        ScreenType.TROPHY_ROOM.route -> strings.trophyRoom
         ScreenType.PROGRESS.route, "learning_progress" -> strings.learningProgress
         ScreenType.PARENT_DASHBOARD.route, ScreenType.SETTINGS.route -> strings.parentsZone
         else -> null
@@ -186,6 +198,10 @@ fun AppNavigation(
                     onReward = { mainViewModel.addStars(it) },
                     initialPageId = activeColoringPageId,
                     showTopBar = false,
+                    unlockedStickers = progress.unlockedStickers,
+                    onOpenStickerDesigner = {
+                        navController.navigate(ScreenType.STICKER_DESIGNER.route) { launchSingleTop = true }
+                    },
                     onSaveArtwork = { title, category, templateId, dataUrl ->
                         mainViewModel.saveArtwork(title, category, templateId, dataUrl)
                     }
@@ -271,13 +287,16 @@ fun AppNavigation(
                     streakDays = progress.dailyStreak,
                     starsCount = progress.stars,
                     onReward = { mainViewModel.addStars(it) },
-                    showTopBar = false
+                    showTopBar = false,
+                    onOpenBalloonCounting = {
+                        navController.navigate(ScreenType.BALLOON_COUNTING.route) { launchSingleTop = true }
+                    }
                 )
             }
 
-            // 11. Cake Decor Studio
-            composable(route = ScreenType.CAKE_STUDIO.route) {
-                CakeStudioScreen(
+            // 11. Animal Piano & Music Band
+            composable(route = ScreenType.MUSIC_PIANO.route) {
+                MusicPianoScreen(
                     onBack = { navController.popBackStack() },
                     onReward = { mainViewModel.addStars(it) },
                     showTopBar = false
@@ -310,16 +329,107 @@ fun AppNavigation(
                     onReward = { mainViewModel.addStars(it) },
                     progress = progress,
                     onClaimCheckIn = { mainViewModel.claimDailyCheckIn(it) },
+                    loginDates = loginDates,
+                    claimedDates = claimedDates,
+                    claimedMilestones = claimedMilestones,
+                    onClaimMilestone = { days, stars ->
+                        mainViewModel.claimStreakMilestoneBonus(days, stars)
+                    },
                     showTopBar = false
                 )
             }
 
-            // 14. Creative Hub
-            composable(route = ScreenType.CREATIVE_HUB.route) {
-                CreativeHubScreen(
+            // 14. Space & Dino Explorer
+            composable(route = ScreenType.SPACE_DINO.route) {
+                SpaceDinoScreen(
                     onBack = { navController.popBackStack() },
                     onReward = { mainViewModel.addStars(it) },
                     showTopBar = false
+                )
+            }
+
+            // 14b. Toddler Soundboard Studio
+            composable(route = ScreenType.SOUNDBOARD.route) {
+                SoundboardScreen(
+                    onBack = { navController.popBackStack() },
+                    onReward = { mainViewModel.addStars(it) }
+                )
+            }
+
+            // 14c. Voice Quiz Mode
+            composable(route = ScreenType.QUIZ_MODE.route) {
+                QuizModeScreen(
+                    onBack = { navController.popBackStack() },
+                    onReward = { mainViewModel.addStars(it) }
+                )
+            }
+
+            // 14d. Word Builder Spelling Lab
+            composable(route = ScreenType.WORD_BUILDER.route) {
+                WordBuilderScreen(
+                    onBack = { navController.popBackStack() },
+                    onReward = { mainViewModel.addStars(it) }
+                )
+            }
+
+            // 14e. Pattern & Logic Train
+            composable(route = ScreenType.PATTERN_TRAIN.route) {
+                PatternTrainScreen(
+                    onBack = { navController.popBackStack() },
+                    onReward = { mainViewModel.addStars(it) }
+                )
+            }
+
+            // 14f. Clock & Time Hero
+            composable(route = ScreenType.CLOCK_GAME.route) {
+                ClockGameScreen(
+                    onBack = { navController.popBackStack() },
+                    onReward = { mainViewModel.addStars(it) }
+                )
+            }
+
+            // 14g. Nature & Science Lab
+            composable(route = ScreenType.SCIENCE_LAB.route) {
+                ScienceLabScreen(
+                    onBack = { navController.popBackStack() },
+                    onReward = { mainViewModel.addStars(it) }
+                )
+            }
+
+            // 14h. Custom Sticker Studio
+            composable(route = ScreenType.STICKER_DESIGNER.route) {
+                StickerDesignerScreen(
+                    onBack = { navController.popBackStack() },
+                    onReward = { mainViewModel.addStars(it) },
+                    onOpenAlbum = {
+                        navController.navigate(ScreenType.STICKER_ALBUM.route) { launchSingleTop = true }
+                    }
+                )
+            }
+
+            // 14i. Balloon Pop & Bubble Counting
+            composable(route = ScreenType.BALLOON_COUNTING.route) {
+                BalloonBubbleCountingScreen(
+                    onBack = { navController.popBackStack() },
+                    onReward = { mainViewModel.addStars(it) }
+                )
+            }
+
+            // 14j. Sticker Badge Trophy Room
+            composable(route = ScreenType.TROPHY_ROOM.route) {
+                RewardsScreen(
+                    onBack = { navController.popBackStack() },
+                    onReward = { mainViewModel.addStars(it) },
+                    progress = progress,
+                    onClaimCheckIn = { mainViewModel.claimDailyCheckIn(it) },
+                    loginDates = loginDates,
+                    claimedDates = claimedDates,
+                    claimedMilestones = claimedMilestones,
+                    onClaimMilestone = { days, stars ->
+                        mainViewModel.claimStreakMilestoneBonus(days, stars)
+                    },
+                    showTopBar = false,
+                    initialModule = "abc"
                 )
             }
 
@@ -330,6 +440,13 @@ fun AppNavigation(
                     onReward = { mainViewModel.addStars(it) },
                     progress = progress,
                     onClaimDay = { day, stars -> mainViewModel.claimDailyRewardDay(day, stars) },
+                    loginDates = loginDates,
+                    claimedDates = claimedDates,
+                    claimedMilestones = claimedMilestones,
+                    onClaimCheckIn = { mainViewModel.claimDailyCheckIn(it) },
+                    onClaimMilestone = { days, stars ->
+                        mainViewModel.claimStreakMilestoneBonus(days, stars)
+                    },
                     showTopBar = false
                 )
             }
@@ -340,6 +457,7 @@ fun AppNavigation(
                     onBack = { navController.popBackStack() },
                     progress = progress,
                     onNavigateToStore = { navController.navigate(ScreenType.STICKER_STORE.route) },
+                    onNavigateToDesigner = { navController.navigate(ScreenType.STICKER_DESIGNER.route) { launchSingleTop = true } },
                     showTopBar = false
                 )
             }
@@ -351,6 +469,7 @@ fun AppNavigation(
                     progress = progress,
                     onUpdateProgress = { mainViewModel.updateProgress(it) },
                     onNavigateToAlbum = { navController.navigate(ScreenType.STICKER_ALBUM.route) },
+                    onNavigateToDesigner = { navController.navigate(ScreenType.STICKER_DESIGNER.route) { launchSingleTop = true } },
                     showTopBar = false
                 )
             }

@@ -19,10 +19,29 @@ export type ScreenType =
   | 'sticker_album'
   | 'sticker_store'
   | 'parent_dashboard'
-  | 'cake_studio'
-  | 'creative_hub'
+  | 'music_piano'
+  | 'space_dino'
   | 'progress'
-  | 'daily_missions';
+  | 'daily_missions'
+  | 'soundboard'
+  | 'quiz_mode'
+  | 'word_builder'
+  | 'pattern_train'
+  | 'clock_game'
+  | 'science_lab'
+  | 'sticker_designer'
+  | 'balloon_counting'
+  | 'voice_animal_guess'
+  | 'barakhadi'
+  | 'stories_poems'
+  | 'voice_studio'
+  | 'trophy_room'
+  | 'magical_sticker_book'
+  | 'kid_story_maker'
+  | 'animal_sound_quiz'
+  | 'pet_buddy'
+  | 'party_decor'
+  | 'playstore_kit';
 
 export type AgeGroup = 'toddler' | 'preschool' | 'grade';
 
@@ -58,7 +77,7 @@ export interface AchievementBadge {
   id: string;
   title: string;
   description: string;
-  category: 'general' | 'coloring' | 'learning' | 'games' | 'creative';
+  category: 'general' | 'coloring' | 'learning' | 'abc' | 'math' | 'puzzles' | 'games' | 'music' | 'explorer';
   emoji: string;
   currentProgress: number;
   targetRequirement: number;
@@ -71,7 +90,7 @@ export interface DailyMission {
   id: string;
   title: string;
   description: string;
-  category: 'coloring' | 'abc' | 'numbers' | 'puzzles' | 'games' | 'creative';
+  category: 'coloring' | 'abc' | 'numbers' | 'puzzles' | 'games' | 'music' | 'explorer';
   targetRequirement: number;
   currentProgress: number;
   rewardStars: number;
@@ -112,6 +131,12 @@ export interface UserProgress {
   minutesPlayedToday: number;
   lastPlayedDate: string;
   unlockedStickers: string[];
+  unlockedAudioPacks?: string[];
+  favoriteCardIds?: string[];
+  equippedWandId?: string;
+  equippedWandChimeId?: string;
+  parentUnlockedWands?: boolean;
+  petBuddy?: PetBuddyState;
   dailyCheckIn: DailyCheckInState;
   earnedBadges: {
     id: string;
@@ -123,6 +148,44 @@ export interface UserProgress {
   achievements?: AchievementBadge[];
 }
 
+export type PetCharacterId = 'lion' | 'bunny' | 'dino' | 'unicorn' | 'puppy' | 'panda';
+
+export interface PetBuddyState {
+  petId: PetCharacterId;
+  hunger: number;
+  happiness: number;
+  energy: number;
+  hatId: string | null;
+  outfitId: string | null;
+  glassesId: string | null;
+  unlockedItems: string[];
+  treatsFedCount: number;
+}
+
+export type CelebrationStyle = 'confetti' | 'stars' | 'balloons' | 'magic' | 'off';
+
+export interface CustomStickerDef {
+  id: string;
+  name: string;
+  baseEmoji: string;
+  accessoryEmoji: string;
+  secondaryEmoji?: string;
+  frameShape: 'circle' | 'star' | 'heart' | 'cloud' | 'badge';
+  bgColor: string;
+  borderColor: string;
+  dataUrl: string;
+  createdAt: number;
+}
+
+export interface ChildProfile {
+  id: string;
+  name: string;
+  avatarId: string;
+  ageGroup: AgeGroup;
+  createdAt: number;
+  progress: UserProgress;
+}
+
 export interface AppSettings {
   sfxVolume: number;
   musicVolume: number;
@@ -132,12 +195,23 @@ export interface AppSettings {
   speechRate: number; // 0.7 - 1.2
   language: LanguageCode;
   ageGroup: AgeGroup;
+  childAvatarId?: string;
+  childName?: string;
+  activeProfileId?: string;
   screenTimeLimitMinutes: number; // 0 = unlimited, 15, 30, 45, 60
+  bedtimeLockEnabled?: boolean;
+  bedtimeStartHour?: number; // 0-23, default 20 (8 PM)
+  bedtimeEndHour?: number; // 0-23, default 7 (7 AM)
+  bedtimeForceLocked?: boolean;
   deviceFrameMode: boolean; // toggle Android phone/tablet mockup vs full viewport
   streakAnimationEnabled?: boolean; // toggle star pulsing animation for sensitive children
   showDailyStreak?: boolean; // toggle visibility of Daily Streak component on HomeScreen
   parentPinEnabled?: boolean; // require 4-digit PIN for Parent & Educator Zone
   parentPin?: string; // 4-digit security PIN
+  celebrationStyle?: CelebrationStyle; // confetti, stars, balloons, magic, off
+  celebrationParticlesEnabled?: boolean;
+  adsEnabled?: boolean; // family-safe non-personalized ads toggle (Parent Dashboard)
+  adFrequencyMinutes?: number; // minimum minutes between interstitial breaks
 }
 
 export interface SavedArtwork {

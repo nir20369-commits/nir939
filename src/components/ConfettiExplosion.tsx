@@ -1,7 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
+import { Zap, CheckCircle2 } from 'lucide-react';
 import { sounds, speakText } from '../services/soundEffects';
+import { addPlayerStars, getCelebrationPrefs, getStoredProgress } from '../services/storage';
+import {
+  getActiveWandTheme,
+  getActiveWandChimeId,
+  getWandConfettiColors,
+  MagicianWandTheme,
+} from '../data/magicianWands';
+import { CelebrationStyle } from '../types';
+import { RewardedAdModal } from './RewardedAdModal';
 
 export interface ConfettiPayload {
   title?: string;
@@ -10,6 +20,31 @@ export interface ConfettiPayload {
   stars?: number;
   badgeName?: string;
   duration?: number;
+}
+
+// Reusable wand-themed confetti burst for in-game micro-wins
+export function fireWandConfetti(
+  options: confetti.Options = {},
+  withWandChime = false
+) {
+  try {
+    const progress = getStoredProgress();
+    const wandChimeId = getActiveWandChimeId(progress);
+    const wandColors = getWandConfettiColors(progress);
+    confetti({
+      particleCount: 50,
+      spread: 68,
+      shapes: ['star', 'circle'],
+      origin: { y: 0.62 },
+      colors: wandColors,
+      ...options,
+    });
+    if (withWandChime) {
+      sounds.playWandWinChime(wandChimeId);
+    }
+  } catch {
+    // ignore canvas-confetti fallback errors
+  }
 }
 
 // Global dispatcher helper
@@ -35,42 +70,149 @@ interface Particle {
   delay: number;
 }
 
+interface CelebrationBalloon {
+  id: number;
+  xPct: number;
+  delay: number;
+  duration: number;
+  sway: number;
+  color: string;
+  highlight: string;
+  emoji: string;
+  popped: boolean;
+}
+
+interface PopBurst {
+  id: number;
+  xPct: number;
+  yPx: number;
+  color: string;
+}
+
 const PARTICLE_COLORS = [
   '#FF5964', '#F4D35E', '#35A7FF', '#38B000', '#9D4EDD', '#FF8500', '#FF70A6', '#00F5D4'
 ];
 
+const BALLOON_THEMES = [
+  { color: '#FF5964', highlight: '#FFB3B8', emoji: '⭐' },
+  { color: '#35A7FF', highlight: '#9ED8FF', emoji: '🎉' },
+  { color: '#F59E0B', highlight: '#FDE68A', emoji: '🌟' },
+  { color: '#10B981', highlight: '#6EE7B7', emoji: '🎈' },
+  { color: '#A855F7', highlight: '#D8B4FE', emoji: '💖' },
+  { color: '#EC4899', highlight: '#F9A8D4', emoji: '✨' },
+];
+
 export const ConfettiExplosion: React.FC = () => {
   const [activeCelebration, setActiveCelebration] = useState<ConfettiPayload | null>(null);
+  const [activeWand, setActiveWand] = useState<MagicianWandTheme>(() =>
+    getActiveWandTheme(getStoredProgress())
+  );
   const [particles, setParticles] = useState<Particle[]>([]);
+  const [balloons, setBalloons] = useState<CelebrationBalloon[]>([]);
+  const [popBursts, setPopBursts] = useState<PopBurst[]>([]);
+  const [poppedCount, setPoppedCount] = useState(0);
+  const [isBoostAdOpen, setIsBoostAdOpen] = useState(false);
+  const [boostClaimed, setBoostClaimed] = useState(false);
+  const dismissTimerRef = useRef<number | null>(null);
+
+  const scheduleDismiss = (ms: number) => {
+    if (dismissTimerRef.current) {
+      window.clearTimeout(dismissTimerRef.current);
+    }
+    dismissTimerRef.current = window.setTimeout(() => {
+      setActiveCelebration(null);
+      setParticles([]);
+      setBalloons([]);
+      setPopBursts([]);
+      dismissTimerRef.current = null;
+    }, ms);
+  };
 
   useEffect(() => {
     const handleCelebration = (e: Event) => {
       const detail = (e as CustomEvent<ConfettiPayload>).detail || {};
-      setActiveCelebration(detail);
+      const prefs = getCelebrationPrefs();
+      const progress = getStoredProgress();
+      const currentWand = getActiveWandTheme(progress);
+      const wandColors = getWandConfettiColors(progress);
+      const wandVividColors = currentWand.palette.filter((c) => c.toUpperCase() !== '#FFFFFF');
+      const style: CelebrationStyle = prefs.enabled ? prefs.style : 'off';
 
-      // Play victory audio fanfare & speak
-      sounds.playFanfare();
+      setActiveWand(currentWand);
+      setActiveCelebration(detail);
+      setPoppedCount(0);
+      setPopBursts([]);
+      setIsBoostAdOpen(false);
+      setBoostClaimed(false);
+
+      // Play equipped Magician Wand's selected sparkle chime & speak
+      sounds.playWandWinChime(getActiveWandChimeId(progress));
       if (detail.title) {
-        speakText(`Hooray! ${detail.title}!`);
+        speakText(
+          style === 'off'
+            ? `Hooray! ${detail.title}!`
+            : `Hooray! ${detail.title}! Pop the balloons!`
+        );
       }
 
-      // Trigger canvas-confetti burst from bottom-center
+      if (style === 'off') {
+        setParticles([]);
+        setBalloons([]);
+        scheduleDismiss(detail.duration || 3600);
+        return;
+      }
+
+      // Trigger canvas-confetti burst themed with the player's equipped Magician Wand!
       try {
         confetti({
-          particleCount: 80,
-          spread: 90,
-          origin: { y: 0.65 },
-          colors: PARTICLE_COLORS,
+          particleCount: 140,
+          spread: 180,
+          shapes: ['star', 'circle'],
+          origin: { x: 0.5, y: 0.1 },
+          colors: wandColors,
+          gravity: 0.75,
+          scalar: 1.3,
+          ticks: 300,
         });
+        // Second cascading wave for wand-colored star rain effect
+        setTimeout(() => {
+          confetti({
+            particleCount: 90,
+            spread: 160,
+            shapes: ['star'],
+            origin: { x: 0.3, y: 0.2 },
+            colors: wandColors,
+            gravity: 0.9,
+            scalar: 1.1,
+          });
+          confetti({
+            particleCount: 90,
+            spread: 160,
+            shapes: ['star'],
+            origin: { x: 0.7, y: 0.2 },
+            colors: wandColors,
+            gravity: 0.9,
+            scalar: 1.1,
+          });
+        }, 350);
       } catch {
         // Fallback
       }
 
-      // Generate 48 framer-motion particles radiating outwards in 360 degrees
-      const newParticles: Particle[] = Array.from({ length: 48 }, (_, i) => {
-        const angle = (i / 48) * (Math.PI * 2) + (Math.random() * 0.4 - 0.2);
+      const shapePool: ('star' | 'circle' | 'ribbon' | 'sparkle')[] =
+        style === 'stars'
+          ? ['star', 'sparkle', 'star', 'sparkle']
+          : style === 'magic'
+          ? ['sparkle', 'star', 'circle', 'sparkle']
+          : style === 'balloons'
+          ? ['circle', 'star', 'sparkle', 'circle']
+          : ['star', 'circle', 'ribbon', 'sparkle'];
+
+      const particlePalette = wandVividColors.length > 0 ? wandVividColors : PARTICLE_COLORS;
+      const particleCount = style === 'balloons' ? 24 : 48;
+      const newParticles: Particle[] = Array.from({ length: particleCount }, (_, i) => {
+        const angle = (i / particleCount) * (Math.PI * 2) + (Math.random() * 0.4 - 0.2);
         const distance = 120 + Math.random() * 260;
-        const shapes: ('star' | 'circle' | 'ribbon' | 'sparkle')[] = ['star', 'circle', 'ribbon', 'sparkle'];
 
         return {
           id: i,
@@ -80,30 +222,128 @@ export const ConfettiExplosion: React.FC = () => {
           targetY: Math.sin(angle) * distance - 40,
           rotation: Math.random() * 720 - 360,
           scale: 0.6 + Math.random() * 0.9,
-          color: PARTICLE_COLORS[i % PARTICLE_COLORS.length],
-          shape: shapes[Math.floor(Math.random() * shapes.length)],
+          color: particlePalette[i % particlePalette.length],
+          shape: shapePool[Math.floor(Math.random() * shapePool.length)],
           duration: 1.2 + Math.random() * 0.8,
           delay: Math.random() * 0.15,
         };
       });
-
       setParticles(newParticles);
 
-      // Dismiss automatically
-      const dismissTime = (detail.duration || 3200);
-      const timer = setTimeout(() => {
-        setActiveCelebration(null);
-        setParticles([]);
-      }, dismissTime);
+      const balloonCount = style === 'balloons' ? 12 : style === 'stars' ? 5 : 8;
+      const newBalloons: CelebrationBalloon[] = Array.from({ length: balloonCount }, (_, i) => {
+        const theme = BALLOON_THEMES[i % BALLOON_THEMES.length];
+        const wandTint =
+          wandVividColors.length > 0
+            ? wandVividColors[i % wandVividColors.length]
+            : theme.color;
+        return {
+          id: i,
+          xPct: 6 + (i / Math.max(1, balloonCount - 1)) * 86 + (Math.random() * 4 - 2),
+          delay: (i % 4) * 0.2,
+          duration: 3.8 + Math.random() * 1.4,
+          sway: (i % 2 === 0 ? 1 : -1) * (14 + Math.random() * 14),
+          color: i % 2 === 0 ? wandTint : theme.color,
+          highlight: i % 2 === 0 ? '#FFFFFF' : theme.highlight,
+          emoji:
+            style === 'magic' || i % 3 === 0
+              ? currentWand.wandEmoji
+              : style === 'stars'
+              ? '⭐'
+              : theme.emoji,
+          popped: false,
+        };
+      });
+      setBalloons(newBalloons);
 
-      return () => clearTimeout(timer);
+      scheduleDismiss(detail.duration || 4800);
     };
 
     window.addEventListener('kids-app-celebration', handleCelebration);
     return () => {
       window.removeEventListener('kids-app-celebration', handleCelebration);
+      if (dismissTimerRef.current) {
+        window.clearTimeout(dismissTimerRef.current);
+      }
     };
   }, []);
+
+  const handlePopBalloon = (
+    balloon: CelebrationBalloon,
+    e: React.MouseEvent<HTMLButtonElement>
+  ) => {
+    e.stopPropagation();
+    if (balloon.popped) return;
+
+    const nextPopped = poppedCount + 1;
+    setPoppedCount(nextPopped);
+    setBalloons((prev) =>
+      prev.map((b) => (b.id === balloon.id ? { ...b, popped: true } : b))
+    );
+
+    sounds.playStarPopBurst(0.95 + nextPopped * 0.07);
+    addPlayerStars(1);
+
+    const xNorm = Math.max(0.1, Math.min(0.9, e.clientX / (window.innerWidth || 400)));
+    const yNorm = Math.max(0.1, Math.min(0.9, e.clientY / (window.innerHeight || 700)));
+    try {
+      confetti({
+        particleCount: 24,
+        spread: 60,
+        origin: { x: xNorm, y: yNorm },
+        colors: [balloon.color, ...getWandConfettiColors(getStoredProgress()).slice(0, 3)],
+      });
+    } catch {
+      // ignore confetti errors
+    }
+
+    const burstId = Date.now() + balloon.id;
+    const xPct = xNorm * 100;
+    const yPx = e.clientY;
+    setPopBursts((prev) => [...prev, { id: burstId, xPct, yPx, color: balloon.color }]);
+    window.setTimeout(() => {
+      setPopBursts((prev) => prev.filter((p) => p.id !== burstId));
+    }, 850);
+
+    // Give extra breathing room if child is actively popping balloons
+    scheduleDismiss(3200);
+  };
+
+  const handleClose = () => {
+    sounds.playPop();
+    if (dismissTimerRef.current) {
+      window.clearTimeout(dismissTimerRef.current);
+      dismissTimerRef.current = null;
+    }
+    setIsBoostAdOpen(false);
+    setActiveCelebration(null);
+    setParticles([]);
+    setBalloons([]);
+    setPopBursts([]);
+  };
+
+  const baseStars = activeCelebration?.stars || 10;
+  const boosterBonusStars = Math.max(15, baseStars);
+
+  const handleOpenBoostAd = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.stopPropagation();
+    sounds.playPop();
+    if (dismissTimerRef.current) {
+      window.clearTimeout(dismissTimerRef.current);
+      dismissTimerRef.current = null;
+    }
+    setIsBoostAdOpen(true);
+  };
+
+  const handleBoostAdRewardEarned = (amount: number) => {
+    addPlayerStars(amount, { skipMultiplier: true });
+    setBoostClaimed(true);
+    fireWandConfetti({
+      particleCount: 70,
+      spread: 95,
+      origin: { y: 0.55 },
+    });
+  };
 
   return (
     <AnimatePresence>
@@ -116,6 +356,101 @@ export const ConfettiExplosion: React.FC = () => {
             exit={{ opacity: 0 }}
             className="absolute inset-0 bg-black/35 backdrop-blur-[2px]"
           />
+
+          {/* Interactive Floating Balloons Layer */}
+          <div className="absolute inset-0 pointer-events-none overflow-hidden z-20">
+            {balloons.map((b) =>
+              b.popped ? null : (
+                <motion.button
+                  key={b.id}
+                  type="button"
+                  onClick={(e) => handlePopBalloon(b, e)}
+                  initial={{ y: '105vh', x: 0, scale: 0.75, opacity: 0.95 }}
+                  animate={{
+                    y: '-25vh',
+                    x: [0, b.sway, -b.sway * 0.7, b.sway * 0.4, 0],
+                    scale: [0.9, 1.06, 1],
+                  }}
+                  transition={{
+                    y: { duration: b.duration, delay: b.delay, ease: 'easeOut' },
+                    x: { duration: 2.6, repeat: Infinity, ease: 'easeInOut' },
+                    scale: { duration: 0.4, delay: b.delay },
+                  }}
+                  style={{ left: `${b.xPct}%` }}
+                  aria-label="Pop celebration balloon"
+                  className="pointer-events-auto absolute -translate-x-1/2 cursor-pointer active:scale-125 focus:outline-none group"
+                >
+                  <div className="relative flex flex-col items-center">
+                    {/* Glossy SVG-styled Balloon */}
+                    <div
+                      className="w-14 h-17 sm:w-16 sm:h-20 rounded-[50%_50%_46%_46%] border-2 border-white/80 shadow-xl flex items-center justify-center relative transition-transform group-hover:scale-110"
+                      style={{
+                        background: `radial-gradient(circle at 30% 28%, ${b.highlight}, ${b.color})`,
+                      }}
+                    >
+                      <div className="w-3 h-5 rounded-full bg-white/45 absolute top-2.5 left-2.5 rotate-[-20deg]" />
+                      <span className="text-xl drop-shadow-xs select-none">{b.emoji}</span>
+                    </div>
+                    {/* Balloon knot & wavy string */}
+                    <div
+                      className="w-2.5 h-2 -mt-0.5 rotate-180"
+                      style={{
+                        clipPath: 'polygon(50% 0%, 0% 100%, 100% 100%)',
+                        backgroundColor: b.color,
+                      }}
+                    />
+                    <svg width="16" height="34" viewBox="0 0 16 34" className="opacity-80">
+                      <path
+                        d="M8 0 Q14 9 8 17 T8 34"
+                        fill="none"
+                        stroke="#F8FAFC"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                      />
+                    </svg>
+                  </div>
+                </motion.button>
+              )
+            )}
+          </div>
+
+          {/* Balloon Tap Particle Bursts + +1 Star Popup */}
+          <div className="fixed inset-0 pointer-events-none z-30">
+            {popBursts.map((burst) => (
+              <div
+                key={burst.id}
+                style={{ left: `${burst.xPct}%`, top: `${burst.yPx}px` }}
+                className="absolute -translate-x-1/2 -translate-y-1/2"
+              >
+                <motion.div
+                  initial={{ scale: 0.4, y: 0, opacity: 1 }}
+                  animate={{ scale: 1.35, y: -48, opacity: 0 }}
+                  transition={{ duration: 0.75, ease: 'easeOut' }}
+                  className="px-2.5 py-0.5 rounded-full bg-amber-300 text-amber-950 font-black text-xs shadow-md border border-white whitespace-nowrap"
+                >
+                  POP! +1 ⭐
+                </motion.div>
+                {Array.from({ length: 8 }, (_, idx) => {
+                  const rad = (idx / 8) * Math.PI * 2;
+                  return (
+                    <motion.span
+                      key={idx}
+                      initial={{ x: 0, y: 0, scale: 1, opacity: 1 }}
+                      animate={{
+                        x: Math.cos(rad) * 44,
+                        y: Math.sin(rad) * 44,
+                        scale: 0,
+                        opacity: 0,
+                      }}
+                      transition={{ duration: 0.55, ease: 'easeOut' }}
+                      style={{ backgroundColor: idx % 2 === 0 ? burst.color : '#FACC15' }}
+                      className="absolute top-1/2 left-1/2 w-2.5 h-2.5 rounded-full border border-white/60"
+                    />
+                  );
+                })}
+              </div>
+            ))}
+          </div>
 
           {/* Framer-Motion Particle Burst from Center */}
           <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 pointer-events-none">
@@ -174,8 +509,15 @@ export const ConfettiExplosion: React.FC = () => {
               stiffness: 300,
               damping: 20,
             }}
-            className="pointer-events-auto bg-gradient-to-b from-amber-50 to-white rounded-3xl p-6 sm:p-7 border-4 border-amber-300 shadow-2xl text-center max-w-xs sm:max-w-sm w-full mx-4 flex flex-col items-center relative z-10"
+            className="pointer-events-auto bg-gradient-to-b from-amber-50 to-white rounded-3xl p-6 sm:p-7 border-4 shadow-2xl text-center max-w-xs sm:max-w-sm w-full mx-4 flex flex-col items-center relative z-10"
+            style={{ borderColor: activeWand.ringColor }}
           >
+            {/* Active Magician Wand Flair Pill */}
+            <div className="mb-2 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/90 border border-slate-200 shadow-2xs text-[10.5px] font-black text-slate-700">
+              <span>{activeWand.wandEmoji}</span>
+              <span>{activeWand.name} Magic!</span>
+            </div>
+
             {/* Crown / Big Icon */}
             <motion.div
               animate={{
@@ -188,7 +530,8 @@ export const ConfettiExplosion: React.FC = () => {
                 repeatDelay: 0.5,
                 ease: 'easeInOut',
               }}
-              className="w-20 h-20 rounded-3xl bg-gradient-to-tr from-amber-400 to-yellow-300 border-3 border-amber-500 flex items-center justify-center text-4xl shadow-lg mb-3"
+              style={{ borderColor: activeWand.ringColor }}
+              className="w-20 h-20 rounded-3xl bg-gradient-to-tr from-amber-400 to-yellow-300 border-3 flex items-center justify-center text-4xl shadow-lg mb-3"
             >
               {activeCelebration.icon || '🏆'}
             </motion.div>
@@ -212,21 +555,60 @@ export const ConfettiExplosion: React.FC = () => {
             >
               <span className="text-lg">⭐</span>
               <span className="text-xs font-black text-amber-950">
-                +{activeCelebration.stars || 10} Golden Stars Earned!
+                +{(activeCelebration.stars || 10) + poppedCount} Golden Stars Earned!
               </span>
             </motion.div>
 
+            {/* Interactive Balloon Hint */}
+            <div className="mt-2.5 text-[11px] font-black text-rose-600 bg-rose-50 px-3 py-1 rounded-full border border-rose-200 flex items-center gap-1.5">
+              <span>🎈</span>
+              <span>
+                {poppedCount > 0
+                  ? `Popped ${poppedCount}/${balloons.length || 8} Balloons! (+${poppedCount} bonus ⭐)`
+                  : 'Tap floating balloons for bonus stars!'}
+              </span>
+            </div>
+
+            {/* Optional COPPA-Safe Rewarded Ad Star Booster */}
+            {!boostClaimed ? (
+              <motion.button
+                type="button"
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.96 }}
+                onClick={handleOpenBoostAd}
+                className="mt-3 w-full min-h-[44px] px-4 py-2 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-400 hover:brightness-105 text-amber-950 font-black text-xs border-b-[3px] border-orange-600 shadow-md flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Zap className="w-4 h-4 fill-amber-900 shrink-0" />
+                <span>Ad: +{boosterBonusStars} ★ &amp; 5m 2× Boost!</span>
+              </motion.button>
+            ) : (
+              <div className="mt-3 w-full min-h-[42px] px-4 py-2 rounded-2xl bg-emerald-50 border-2 border-emerald-300 text-emerald-800 font-black text-xs flex items-center justify-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>+{boosterBonusStars} ★ &amp; 5m 2× Boost Claimed!</span>
+              </div>
+            )}
+
             {/* Dismiss Button */}
             <button
-              onClick={() => {
-                sounds.playPop();
-                setActiveCelebration(null);
-              }}
-              className="cartoon-btn-3d mt-4 px-6 py-2 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs border-b-2 border-emerald-700 cursor-pointer shadow-md"
+              type="button"
+              onClick={handleClose}
+              className="cartoon-btn-3d mt-2.5 px-6 py-2 min-h-[42px] rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs border-b-2 border-emerald-700 cursor-pointer shadow-md"
             >
               Awesome! Keep Going!
             </button>
           </motion.div>
+
+          <RewardedAdModal
+            isOpen={isBoostAdOpen}
+            onClose={() => {
+              setIsBoostAdOpen(false);
+              scheduleDismiss(4200);
+            }}
+            onRewardEarned={handleBoostAdRewardEarned}
+            rewardTitle={`+${boosterBonusStars} Win Stars + 5m 2× Boost`}
+            rewardStars={boosterBonusStars}
+            boostMinutes={5}
+          />
         </div>
       )}
     </AnimatePresence>

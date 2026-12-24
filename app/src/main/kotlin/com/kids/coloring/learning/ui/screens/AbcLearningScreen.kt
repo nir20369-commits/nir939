@@ -1,6 +1,12 @@
 package com.kids.coloring.learning.ui.screens
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
+import android.speech.RecognizerIntent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
@@ -41,6 +47,7 @@ import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.kids.coloring.learning.sound.SoundManager
+import com.kids.coloring.learning.ui.components.VoicePracticeRecorderCard
 import com.kids.coloring.learning.voice.VoiceOverManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -62,6 +69,35 @@ data class AbcItem(
     val emoji: String,
     val assetPath: String? = null,
     val canvasType: String = "general"
+)
+
+private val LETTER_PHONETIC_ALIASES: Map<String, List<String>> = mapOf(
+    "A" to listOf("a", "ay", "ah", "eh", "apple"),
+    "B" to listOf("b", "be", "bee", "buh", "ball"),
+    "C" to listOf("c", "see", "sea", "kuh", "cat"),
+    "D" to listOf("d", "dee", "duh", "dog"),
+    "E" to listOf("e", "ee", "eh", "elephant"),
+    "F" to listOf("f", "ef", "fuh", "fish"),
+    "G" to listOf("g", "gee", "guh", "grapes"),
+    "H" to listOf("h", "aitch", "huh", "hat"),
+    "I" to listOf("i", "eye", "ih", "igloo"),
+    "J" to listOf("j", "jay", "juh", "juice"),
+    "K" to listOf("k", "kay", "kuh", "kite"),
+    "L" to listOf("l", "el", "luh", "lion"),
+    "M" to listOf("m", "em", "muh", "monkey"),
+    "N" to listOf("n", "en", "nuh", "nest"),
+    "O" to listOf("o", "oh", "ah", "orange"),
+    "P" to listOf("p", "pee", "puh", "panda"),
+    "Q" to listOf("q", "cue", "queue", "kwuh", "queen"),
+    "R" to listOf("r", "are", "ruh", "rabbit"),
+    "S" to listOf("s", "ess", "suh", "sun"),
+    "T" to listOf("t", "tee", "tuh", "tiger"),
+    "U" to listOf("u", "you", "uh", "umbrella"),
+    "V" to listOf("v", "vee", "vuh", "violin"),
+    "W" to listOf("w", "double you", "wuh", "whale"),
+    "X" to listOf("x", "ex", "xylophone"),
+    "Y" to listOf("y", "why", "yuh", "yoyo"),
+    "Z" to listOf("z", "zee", "zed", "zuh", "zebra")
 )
 
 val FULL_ABC_DATA: List<AbcItem> = listOf(
@@ -259,11 +295,53 @@ fun AbcLearningScreen(
     var learnedLetters by remember { mutableStateOf(setOf("A")) }
     val isCurrentLearned = learnedLetters.contains(currentItem.letter)
 
-    // Audio & Voice Simulation State
+    // Audio & Real Speech Recognition State
     var isSpeaking by remember { mutableStateOf(false) }
     var isListening by remember { mutableStateOf(false) }
     var voiceFeedbackMsg by remember { mutableStateOf<String?>(null) }
     var isVoiceMatch by remember { mutableStateOf(false) }
+
+    val speechLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        isListening = false
+        if (result.resultCode == Activity.RESULT_OK) {
+            val matches = result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS).orEmpty()
+            val normalized = matches.map { it.lowercase().trim() }
+            val aliases = LETTER_PHONETIC_ALIASES[currentItem.letter.uppercase()] ?: listOf(
+                currentItem.letter.lowercase(),
+                currentItem.word.lowercase()
+            )
+            val matched = normalized.any { spoken ->
+                val words = spoken.split(Regex("\\s+"))
+                spoken == currentItem.letter.lowercase() ||
+                    spoken.contains(currentItem.word.lowercase()) ||
+                    words.any { w -> aliases.contains(w) }
+            }
+            if (matched) {
+                isVoiceMatch = true
+                sounds.playGiggleChime()
+                onReward(10)
+                totalStars += 10
+                val heardText = matches.firstOrNull()?.uppercase() ?: currentItem.word.uppercase()
+                voiceFeedbackMsg = "GREAT JOB! Heard \"$heardText\"! +10 ⭐"
+                voiceOver.speak("Hooray! Amazing voice! ${currentItem.letter} is for ${currentItem.word}!")
+            } else {
+                isVoiceMatch = false
+                sounds.playCartoonBoing()
+                val heard = matches.firstOrNull().orEmpty()
+                voiceFeedbackMsg = if (heard.isNotBlank()) {
+                    "Heard \"$heard\" — try saying \"${currentItem.letter}\" or \"${currentItem.word}\"!"
+                } else {
+                    "Didn't catch that — tap the mic and say \"${currentItem.letter}\" or \"${currentItem.word}\"!"
+                }
+                voiceOver.speak("Almost! Try saying ${currentItem.letter} as in ${currentItem.word}!")
+            }
+        } else {
+            isVoiceMatch = false
+            voiceFeedbackMsg = "Listening stopped. Tap the mic to try saying \"${currentItem.word}\"!"
+        }
+    }
 
     // Tracing Mode State
     var traceCase by remember { mutableStateOf("upper") } // "upper" or "lower"
@@ -614,25 +692,31 @@ fun AbcLearningScreen(
                         },
                         onStartListening = {
                             sounds.playPop()
-                            isListening = true
                             voiceFeedbackMsg = null
-                            voiceOver.speak("Say ${currentItem.letter} or ${currentItem.word}!")
-
-                            scope.launch {
-                                delay(1200)
+                            isVoiceMatch = false
+                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                putExtra(RecognizerIntent.EXTRA_PROMPT, "Say \"${currentItem.letter}\" or \"${currentItem.word}\"!")
+                                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+                            }
+                            try {
+                                isListening = true
+                                speechLauncher.launch(intent)
+                            } catch (_: ActivityNotFoundException) {
                                 isListening = false
-                                isVoiceMatch = true
-                                sounds.playFanfare()
-                                onReward(10)
-                                totalStars += 10
-                                voiceFeedbackMsg = "GREAT JOB! You said '${currentItem.word.uppercase()}'! +10 ⭐"
-                                voiceOver.speak("Hooray! That's right! You said ${currentItem.word}!")
+                                isVoiceMatch = false
+                                sounds.playCartoonBoing()
+                                voiceFeedbackMsg = "Speech recognition isn't available on this device — use Voice Studio below to record & listen!"
                             }
                         },
                         onColorPicture = {
                             sounds.playFanfare()
                             voiceOver.speak("Let's color ${currentItem.word}!")
                             onOpenColoring(currentItem.id)
+                        },
+                        onBonusStars = { stars ->
+                            onReward(stars)
+                            totalStars += stars
                         }
                     )
                 }
@@ -726,6 +810,10 @@ fun AbcLearningScreen(
                         onRepeatQuestion = {
                             sounds.playPop()
                             voiceOver.speak("Can you find the letter ${quizTarget.letter} for ${quizTarget.word}?")
+                        },
+                        onPlayPhonicsClue = {
+                            sounds.playSparkle()
+                            voiceOver.speak("Listen! ${quizTarget.phonics}")
                         },
                         onSelectAnswer = { chosen ->
                             if (chosen.id == quizTarget.id) {
@@ -972,7 +1060,8 @@ private fun LearnModeContent(
     onToggleLearned: () -> Unit,
     onPlayAudio: () -> Unit,
     onStartListening: () -> Unit,
-    onColorPicture: () -> Unit
+    onColorPicture: () -> Unit,
+    onBonusStars: (Int) -> Unit = {}
 ) {
     val context = LocalContext.current
 
@@ -1125,7 +1214,7 @@ private fun LearnModeContent(
                 .clickable { onPlayAudio() },
             contentAlignment = Alignment.Center
         ) {
-            var loadFailed by remember { mutableStateOf(false) }
+            var loadFailed by remember(item.id) { mutableStateOf(false) }
 
             if (item.assetPath != null && !loadFailed) {
                 AsyncImage(
@@ -1187,6 +1276,13 @@ private fun LearnModeContent(
                 )
             }
         }
+
+        VoicePracticeRecorderCard(
+            promptLabel = "${item.letter} for ${item.word}",
+            guideSpeechText = "${item.letter}! ${item.letter} says ${item.phonics}. ${item.letter} is for ${item.word}!",
+            onBonusStars = onBonusStars,
+            accentColor = Color(0xFF059669)
+        )
 
         // Interactive Speech Recognition Practice Button
         Button(
@@ -1659,6 +1755,7 @@ private fun QuizModeContent(
     isCorrect: Boolean,
     shakingId: String?,
     onRepeatQuestion: () -> Unit,
+    onPlayPhonicsClue: () -> Unit,
     onSelectAnswer: (AbcItem) -> Unit,
     onSkip: () -> Unit
 ) {
@@ -1681,36 +1778,54 @@ private fun QuizModeContent(
                     .padding(horizontal = 10.dp, vertical = 5.dp)
             ) {
                 Text(
-                    text = "🎯 Quiz Score: $score ⭐",
+                    text = "🎯 Quiz: $score ⭐",
                     fontWeight = FontWeight.Black,
                     fontSize = 11.sp,
                     color = Color(0xFF78350F)
                 )
             }
 
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Color(0xFFFEF3C7))
-                    .clickable { onRepeatQuestion() }
-                    .padding(horizontal = 10.dp, vertical = 5.dp)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFFDBEAFE))
+                        .border(1.dp, Color(0xFF93C5FD), RoundedCornerShape(12.dp))
+                        .clickable { onPlayPhonicsClue() }
+                        .padding(horizontal = 9.dp, vertical = 5.dp)
                 ) {
-                    Icon(
-                        Icons.Default.VolumeUp,
-                        contentDescription = null,
-                        tint = Color(0xFF92400E),
-                        modifier = Modifier.size(14.dp)
-                    )
                     Text(
-                        text = "Repeat Question",
+                        text = "🔊 Phonics Clue",
                         fontWeight = FontWeight.Black,
                         fontSize = 10.sp,
-                        color = Color(0xFF78350F)
+                        color = Color(0xFF1D4ED8)
                     )
+                }
+
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xFFFEF3C7))
+                        .clickable { onRepeatQuestion() }
+                        .padding(horizontal = 9.dp, vertical = 5.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.VolumeUp,
+                            contentDescription = null,
+                            tint = Color(0xFF92400E),
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Repeat",
+                            fontWeight = FontWeight.Black,
+                            fontSize = 10.sp,
+                            color = Color(0xFF78350F)
+                        )
+                    }
                 }
             }
         }
@@ -1953,9 +2068,58 @@ private fun AbcVectorIllustration(
                 }
             }
 
+            "house" -> {
+                Canvas(modifier = Modifier.size(110.dp)) {
+                    // Sky backdrop
+                    drawCircle(color = Color(0xFFE0F2FE), radius = size.width * 0.46f)
+                    // House Wall
+                    drawRoundRect(
+                        color = Color(0xFFFEF3C7),
+                        topLeft = Offset(size.width * 0.24f, size.height * 0.46f),
+                        size = Size(size.width * 0.52f, size.height * 0.38f),
+                        cornerRadius = CornerRadius(10f, 10f)
+                    )
+                    // Roof triangle
+                    val roof = Path().apply {
+                        moveTo(size.width * 0.5f, size.height * 0.16f)
+                        lineTo(size.width * 0.14f, size.height * 0.48f)
+                        lineTo(size.width * 0.86f, size.height * 0.48f)
+                        close()
+                    }
+                    drawPath(roof, color = Color(0xFFEF4444))
+                    // Door
+                    drawRoundRect(
+                        color = Color(0xFF92400E),
+                        topLeft = Offset(size.width * 0.43f, size.height * 0.60f),
+                        size = Size(size.width * 0.14f, size.height * 0.24f),
+                        cornerRadius = CornerRadius(6f, 6f)
+                    )
+                    // Window
+                    drawRoundRect(
+                        color = Color(0xFF38BDF8),
+                        topLeft = Offset(size.width * 0.29f, size.height * 0.54f),
+                        size = Size(size.width * 0.10f, size.height * 0.10f),
+                        cornerRadius = CornerRadius(4f, 4f)
+                    )
+                }
+            }
+
             else -> {
-                // Large High-Quality Emoji Fallback
-                Text(text = emoji, fontSize = 68.sp)
+                // Polished Storybook Radial Emblem + Crisp Emoji Fallback
+                Box(
+                    modifier = Modifier
+                        .size(116.dp)
+                        .clip(CircleShape)
+                        .background(
+                            Brush.radialGradient(
+                                listOf(Color.White, themeColor.copy(alpha = 0.24f))
+                            )
+                        )
+                        .border(3.dp, themeColor.copy(alpha = 0.55f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(text = emoji, fontSize = 62.sp)
+                }
             }
         }
     }

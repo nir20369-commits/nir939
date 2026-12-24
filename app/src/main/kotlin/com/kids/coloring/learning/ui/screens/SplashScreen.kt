@@ -180,7 +180,7 @@ fun SplashScreen(
                         color = Color(0xFF38BDF8)
                     ) {
                         Image(
-                            painter = painterResource(id = R.drawable.mascot_banner),
+                            painter = painterResource(id = R.drawable.kids_hero_mascot_banner),
                             contentDescription = "Kids Coloring & Learning Games Characters",
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop

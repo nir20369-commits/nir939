@@ -464,7 +464,7 @@ fun ProgressScreen(
                 )
             }
 
-            // 9 Module Cards (Matching Screenshot 899)
+            // Activity Module Cards
             val modules = listOf(
                 Triple("A-Z Learning", "$abcDone completed • ${26 - abcDone} remaining", "$abcDone / 26") to (abcDone / 26f),
                 Triple("Numbers 1-100", "$numDone completed • ${100 - numDone} remaining", "$numDone / 100") to (numDone / 100f),
@@ -474,7 +474,8 @@ fun ProgressScreen(
                 Triple("Matching Games", "0 completed • 8 remaining", "0 / 8") to 0f,
                 Triple("Memory Cards", "0 completed • 6 remaining", "0 / 6") to 0f,
                 Triple("Mini Games", "0 completed • 5 remaining", "0 / 5") to 0f,
-                Triple("Cake Decor Studio", "0 completed • 5 remaining", "0 / 5") to 0f
+                Triple("Animal Piano Band", "0 completed • 4 songs", "0 / 4") to 0f,
+                Triple("Space & Dino Explorer", "0 completed • 8 discoveries", "0 / 8") to 0f
             )
 
             modules.forEach { (info, fraction) ->
@@ -592,7 +593,9 @@ fun ModuleProgressCard(
                         title.contains("Matching") -> "🐮"
                         title.contains("Memory") -> "🎴"
                         title.contains("Mini") -> "🎮"
-                        else -> "🎂"
+                        title.contains("Piano") -> "🎹"
+                        title.contains("Space") -> "🦕"
+                        else -> "⭐"
                     }
 
                     Text(emoji, fontSize = 20.sp)

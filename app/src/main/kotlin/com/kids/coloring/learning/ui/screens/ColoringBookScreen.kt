@@ -8,11 +8,15 @@ import android.graphics.RectF
 import android.util.Base64
 import java.io.ByteArrayOutputStream
 import androidx.compose.animation.*
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
@@ -25,6 +29,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -33,20 +39,33 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.kids.coloring.learning.data.ColoringPagesCatalog
+import com.kids.coloring.learning.data.CustomStickerBadgeView
+import com.kids.coloring.learning.data.CustomStickerSpec
+import com.kids.coloring.learning.data.CustomStickerStorage
+import com.kids.coloring.learning.data.StickersCatalog
 import com.kids.coloring.learning.sound.SoundManager
+import com.kids.coloring.learning.ui.components.BalloonCelebrationOverlay
 import com.kids.coloring.learning.ui.components.ParentalGateDialog
 import com.kids.coloring.learning.voice.VoiceOverManager
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.math.cos
+import kotlin.math.roundToInt
+import kotlin.math.sin
 
 /**
  * SCREEN 3: COLORING BOOK STUDIO
@@ -88,7 +107,9 @@ data class StickerStamp(
     val emoji: String,
     val xPercent: Float,
     val yPercent: Float,
-    val sizeDp: Float = 44f
+    val sizeDp: Float = 44f,
+    val rotationDeg: Float = 0f,
+    val customSpec: CustomStickerSpec? = null
 )
 
 val COLORING_CATEGORIES = listOf(
@@ -156,15 +177,24 @@ val PALETTE_SWATCH_NAMES = listOf(
     "Chocolate Brown", "Caramel Brown", "Slate Dark", "Pure White"
 )
 
+private data class ColoringStickerBurst(
+    val id: Long,
+    val xPercent: Float,
+    val yPercent: Float
+)
+
 @Composable
 fun ColoringBookScreen(
     onBack: () -> Unit,
     onReward: (Int) -> Unit = {},
     initialPageId: String? = null,
     showTopBar: Boolean = false,
-    onSaveArtwork: ((title: String, category: String, templateId: String, dataUrl: String) -> Unit)? = null
+    unlockedStickers: List<String> = emptyList(),
+    onSaveArtwork: ((title: String, category: String, templateId: String, dataUrl: String) -> Unit)? = null,
+    onOpenStickerDesigner: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val customStickers = remember { CustomStickerStorage.getAll(context) }
     val soundManager = remember { SoundManager.getInstance(context) }
     val voiceOver = remember { VoiceOverManager.getInstance(context) }
     val coroutineScope = rememberCoroutineScope()
@@ -211,9 +241,13 @@ fun ColoringBookScreen(
     var activeColor by remember { mutableStateOf(PALETTE_SWATCHES[0]) }
     var zoomLevel by remember { mutableFloatStateOf(1.0f) }
 
-    // Live Stickers placed on canvas
+    // Live Stickers placed on canvas with spring physics & drag positioning
     val placedStickers = remember { mutableStateListOf<StickerStamp>() }
+    val stickerBursts = remember { mutableStateListOf<ColoringStickerBurst>() }
     var showStickersDialog by remember { mutableStateOf(false) }
+    var selectedStickerId by remember { mutableStateOf<String?>(null) }
+    var bouncingStickerId by remember { mutableStateOf<String?>(null) }
+    var canvasBoxSize by remember { mutableStateOf(IntSize(1, 1)) }
 
     // Canvas Double-Buffer Bitmaps (Optimized 600x600 for instant flood fill and smooth 60fps rendering)
     val canvasSize = 600
@@ -241,6 +275,9 @@ fun ColoringBookScreen(
             canvasDrawTrigger++
         }
         placedStickers.clear()
+        stickerBursts.clear()
+        selectedStickerId = null
+        bouncingStickerId = null
         // Announce title for children
         voiceOver.speak("${currentItem.title}!")
     }
@@ -405,14 +442,32 @@ fun ColoringBookScreen(
                                     if (oBmp != null) canvas.drawBitmap(oBmp, 0f, 0f, null)
                                     if (stickersSnapshot.isNotEmpty()) {
                                         val stkPaint = AndroidPaint().apply {
-                                            textSize = 56f
                                             textAlign = AndroidPaint.Align.CENTER
                                             isAntiAlias = true
                                         }
                                         stickersSnapshot.forEach { stk ->
                                             val sx = (0.5f + stk.xPercent) * canvasSize
                                             val sy = (0.5f + stk.yPercent) * canvasSize
-                                            canvas.drawText(stk.emoji, sx, sy, stkPaint)
+                                            stkPaint.textSize = (stk.sizeDp * 1.4f).coerceIn(32f, 140f)
+                                            canvas.save()
+                                            canvas.translate(sx, sy)
+                                            canvas.rotate(stk.rotationDeg)
+                                            val cs = stk.customSpec
+                                            if (cs != null) {
+                                                val bgPaint = AndroidPaint().apply {
+                                                    color = try { android.graphics.Color.parseColor(cs.bgHex) } catch (_: Exception) { android.graphics.Color.YELLOW }
+                                                    isAntiAlias = true
+                                                }
+                                                canvas.drawCircle(0f, 0f, stkPaint.textSize * 0.72f, bgPaint)
+                                                canvas.drawText(cs.baseEmoji, 0f, stkPaint.textSize * 0.3f, stkPaint)
+                                                if (cs.accessoryEmoji.isNotBlank() && cs.accessoryPlacement != "none") {
+                                                    stkPaint.textSize *= 0.6f
+                                                    canvas.drawText(cs.accessoryEmoji, 0f, -stkPaint.textSize * 0.55f, stkPaint)
+                                                }
+                                            } else {
+                                                canvas.drawText(stk.emoji, 0f, stkPaint.textSize * 0.35f, stkPaint)
+                                            }
+                                            canvas.restore()
                                         }
                                     }
                                     val scaled = Bitmap.createScaledBitmap(merged, 360, 360, true)
@@ -758,7 +813,8 @@ fun ColoringBookScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .clip(RoundedCornerShape(24.dp))
-                        .graphicsLayer(scaleX = zoomLevel, scaleY = zoomLevel),
+                        .graphicsLayer(scaleX = zoomLevel, scaleY = zoomLevel)
+                        .onSizeChanged { canvasBoxSize = it },
                     contentAlignment = Alignment.Center
                 ) {
                     colorBitmap?.let { colBmp ->
@@ -768,6 +824,7 @@ fun ColoringBookScreen(
                                 .pointerInput(activeTool, activeColor, canvasSize) {
                                     if (activeTool == "bucket") {
                                         detectTapGestures { offset ->
+                                            selectedStickerId = null
                                             val x = (offset.x / size.width * canvasSize).toInt().coerceIn(0, canvasSize - 1)
                                             val y = (offset.y / size.height * canvasSize).toInt().coerceIn(0, canvasSize - 1)
                                             soundManager.playPop()
@@ -782,6 +839,7 @@ fun ColoringBookScreen(
                                         var lastPos: Offset? = null
                                         detectDragGestures(
                                             onDragStart = { offset ->
+                                                selectedStickerId = null
                                                 lastPos = offset
                                             },
                                             onDrag = { change, _ ->
@@ -829,13 +887,211 @@ fun ColoringBookScreen(
                         }
                     }
 
-                    // Render Placed Stickers
+                    // Render Placed Stickers with spring physics + direct drag gestures
                     placedStickers.forEach { sticker ->
+                        val isSelected = selectedStickerId == sticker.id
+                        val isBouncing = bouncingStickerId == sticker.id
+                        var droppedIn by remember(sticker.id) { mutableStateOf(false) }
+                        LaunchedEffect(sticker.id) {
+                            droppedIn = true
+                        }
+
+                        val springScale by animateFloatAsState(
+                            targetValue = when {
+                                isBouncing -> 1.32f
+                                !droppedIn -> 0.2f
+                                else -> 1f
+                            },
+                            animationSpec = spring(
+                                dampingRatio = Spring.DampingRatioMediumBouncy,
+                                stiffness = Spring.StiffnessMediumLow
+                            ),
+                            label = "stickerSpring"
+                        )
+
+                        val boxW = canvasBoxSize.width.coerceAtLeast(1)
+                        val boxH = canvasBoxSize.height.coerceAtLeast(1)
+                        val offsetX = (sticker.xPercent * boxW).roundToInt()
+                        val offsetY = (sticker.yPercent * boxH).roundToInt()
+
                         Box(
                             modifier = Modifier
-                                .offset(x = (sticker.xPercent * 280).dp, y = (sticker.yPercent * 280).dp)
+                                .offset { IntOffset(offsetX, offsetY) }
+                                .scale(springScale)
+                                .rotate(sticker.rotationDeg)
+                                .then(
+                                    if (isSelected) {
+                                        Modifier
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(Color(0xFFFDE68A).copy(alpha = 0.45f))
+                                            .border(2.dp, Color(0xFFF59E0B), RoundedCornerShape(14.dp))
+                                    } else {
+                                        Modifier
+                                    }
+                                )
+                                .pointerInput(sticker.id, boxW, boxH) {
+                                    detectTapGestures {
+                                        selectedStickerId = sticker.id
+                                        bouncingStickerId = sticker.id
+                                        soundManager.playBoing()
+                                        coroutineScope.launch {
+                                            delay(360)
+                                            if (bouncingStickerId == sticker.id) bouncingStickerId = null
+                                        }
+                                    }
+                                }
+                                .pointerInput(sticker.id, boxW, boxH) {
+                                    detectDragGestures(
+                                        onDragStart = {
+                                            selectedStickerId = sticker.id
+                                        },
+                                        onDrag = { change, dragAmount ->
+                                            change.consume()
+                                            val idx = placedStickers.indexOfFirst { it.id == sticker.id }
+                                            if (idx >= 0) {
+                                                val current = placedStickers[idx]
+                                                val nx = (current.xPercent + dragAmount.x / boxW).coerceIn(-0.44f, 0.44f)
+                                                val ny = (current.yPercent + dragAmount.y / boxH).coerceIn(-0.44f, 0.44f)
+                                                placedStickers[idx] = current.copy(xPercent = nx, yPercent = ny)
+                                            }
+                                        },
+                                        onDragEnd = {
+                                            bouncingStickerId = sticker.id
+                                            soundManager.playRandomCartoonStickerSfx()
+                                            val latest = placedStickers.firstOrNull { it.id == sticker.id } ?: sticker
+                                            val burstId = System.currentTimeMillis()
+                                            stickerBursts.add(ColoringStickerBurst(burstId, latest.xPercent, latest.yPercent))
+                                            coroutineScope.launch {
+                                                delay(360)
+                                                if (bouncingStickerId == sticker.id) bouncingStickerId = null
+                                                delay(280)
+                                                stickerBursts.removeAll { it.id == burstId }
+                                            }
+                                        }
+                                    )
+                                }
+                                .padding(4.dp)
                         ) {
-                            Text(sticker.emoji, fontSize = 28.sp)
+                            if (sticker.customSpec != null) {
+                                CustomStickerBadgeView(spec = sticker.customSpec, size = (sticker.sizeDp * 1.15f).dp)
+                            } else {
+                                Text(
+                                    text = sticker.emoji,
+                                    fontSize = (sticker.sizeDp * 0.72f).sp
+                                )
+                            }
+                        }
+                    }
+
+                    // Render bouncy particle bursts on sticker stamp & drop
+                    if (stickerBursts.isNotEmpty()) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val palette = listOf(
+                                Color(0xFFF59E0B), Color(0xFFEC4899),
+                                Color(0xFF10B981), Color(0xFF3B82F6),
+                                Color(0xFFA855F7)
+                            )
+                            stickerBursts.forEach { burst ->
+                                val cx = size.width * (0.5f + burst.xPercent)
+                                val cy = size.height * (0.5f + burst.yPercent)
+                                for (i in 0 until 10) {
+                                    val rad = (i / 10f) * (2f * Math.PI.toFloat())
+                                    val dist = 42f + (i % 2) * 18f
+                                    drawCircle(
+                                        color = palette[i % palette.size],
+                                        radius = if (i % 2 == 0) 7f else 5f,
+                                        center = Offset(cx + cos(rad) * dist, cy + sin(rad) * dist)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Selected Sticker Physics Controls Bar (Size, Rotate, Bounce, Remove)
+        val activeSticker = placedStickers.firstOrNull { it.id == selectedStickerId }
+        if (activeSticker != null) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 2.dp),
+                shape = RoundedCornerShape(16.dp),
+                color = Color(0xFFFFFBEB),
+                border = BorderStroke(1.5.dp, Color(0xFFFCD34D))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("${activeSticker.emoji} Sticker", fontWeight = FontWeight.Black, fontSize = 11.sp, color = Color(0xFF92400E))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color.White,
+                            border = BorderStroke(1.dp, Color(0xFFFDE68A)),
+                            modifier = Modifier.clickable {
+                                val idx = placedStickers.indexOfFirst { it.id == activeSticker.id }
+                                if (idx >= 0) {
+                                    placedStickers[idx] = placedStickers[idx].copy(sizeDp = (placedStickers[idx].sizeDp - 8f).coerceAtLeast(24f))
+                                    soundManager.playPop()
+                                }
+                            }
+                        ) {
+                            Text("➖", fontSize = 11.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color.White,
+                            border = BorderStroke(1.dp, Color(0xFFFDE68A)),
+                            modifier = Modifier.clickable {
+                                val idx = placedStickers.indexOfFirst { it.id == activeSticker.id }
+                                if (idx >= 0) {
+                                    placedStickers[idx] = placedStickers[idx].copy(sizeDp = (placedStickers[idx].sizeDp + 8f).coerceAtMost(96f))
+                                    soundManager.playPop()
+                                }
+                            }
+                        ) {
+                            Text("➕", fontSize = 11.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color.White,
+                            border = BorderStroke(1.dp, Color(0xFFFDE68A)),
+                            modifier = Modifier.clickable {
+                                val idx = placedStickers.indexOfFirst { it.id == activeSticker.id }
+                                if (idx >= 0) {
+                                    placedStickers[idx] = placedStickers[idx].copy(rotationDeg = (placedStickers[idx].rotationDeg + 25f) % 360f)
+                                    soundManager.playPop()
+                                }
+                            }
+                        ) {
+                            Text("🔄", fontSize = 11.sp, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFFF43F5E),
+                            modifier = Modifier.clickable {
+                                placedStickers.removeAll { it.id == activeSticker.id }
+                                selectedStickerId = null
+                                soundManager.playBoing()
+                            }
+                        ) {
+                            Text("🗑", fontSize = 11.sp, color = Color.White, modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp))
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            color = Color(0xFF10B981),
+                            modifier = Modifier.clickable {
+                                selectedStickerId = null
+                                soundManager.playPop()
+                            }
+                        ) {
+                            Text("Done", fontSize = 10.sp, fontWeight = FontWeight.Black, color = Color.White, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
                         }
                     }
                 }
@@ -1034,41 +1290,118 @@ fun ColoringBookScreen(
                         }
                     }
 
-                    val stickerOptions = listOf("⭐", "👑", "🎈", "🌈", "❤️", "🍭", "🦖", "🚀", "🌸", "🧁", "🦁", "🎨")
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceAround
-                    ) {
-                        stickerOptions.take(6).forEach { stk ->
-                            Text(
-                                text = stk,
-                                fontSize = 32.sp,
-                                modifier = Modifier.clickable {
-                                    placedStickers.add(StickerStamp("stk_${System.currentTimeMillis()}", stk, 0f, 0f))
-                                    soundManager.playSparkle()
-                                    voiceOver.speak("Awesome sticker added!")
+                    if (onOpenStickerDesigner != null) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = Color(0xFFFAF5FF),
+                            border = BorderStroke(1.dp, Color(0xFFD8B4FE)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
                                     showStickersDialog = false
+                                    soundManager.playPop()
+                                    onOpenStickerDesigner()
                                 }
+                        ) {
+                            Text(
+                                "🪄 Open Sticker Studio to design custom stickers!",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Black,
+                                color = Color(0xFF7C3AED),
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(vertical = 8.dp, horizontal = 10.dp)
                             )
                         }
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceAround
+
+                    val baseStickers = listOf("⭐", "👑", "🎈", "🌈", "❤️", "🍭", "🦖", "🚀", "🌸", "🧁", "🦁", "🎨")
+                    val unlockedCatalogEmojis = StickersCatalog.getAllStickers()
+                        .filter { unlockedStickers.contains(it.id) }
+                        .map { it.emoji }
+                    val allStickerOptions = (baseStickers + unlockedCatalogEmojis).distinct()
+
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(4),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 220.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        stickerOptions.drop(6).forEach { stk ->
-                            Text(
-                                text = stk,
-                                fontSize = 32.sp,
+                        items(customStickers, key = { it.id }) { cs ->
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color(0xFFFDF2F8),
+                                border = BorderStroke(1.5.dp, Color(0xFFF472B6)),
                                 modifier = Modifier.clickable {
-                                    placedStickers.add(StickerStamp("stk_${System.currentTimeMillis()}", stk, 0f, 0f))
-                                    soundManager.playSparkle()
-                                    voiceOver.speak("Awesome sticker added!")
+                                    val newId = "stk_${System.currentTimeMillis()}_${placedStickers.size}"
+                                    val rx = ((placedStickers.size % 5) - 2) * 0.08f
+                                    val ry = ((placedStickers.size % 3) - 1) * 0.08f
+                                    placedStickers.add(StickerStamp(newId, cs.baseEmoji, rx, ry, customSpec = cs))
+                                    selectedStickerId = newId
+                                    bouncingStickerId = newId
+                                    val burstId = System.currentTimeMillis()
+                                    stickerBursts.add(ColoringStickerBurst(burstId, rx, ry))
+                                    soundManager.playRandomCartoonStickerSfx()
+                                    voiceOver.speak("${cs.name} added!")
                                     showStickersDialog = false
+                                    coroutineScope.launch {
+                                        delay(420)
+                                        if (bouncingStickerId == newId) bouncingStickerId = null
+                                        delay(260)
+                                        stickerBursts.removeAll { it.id == burstId }
+                                    }
                                 }
-                            )
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 6.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    CustomStickerBadgeView(spec = cs, size = 36.dp)
+                                }
+                            }
+                        }
+                        items(allStickerOptions) { stk ->
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = Color(0xFFFFFBEB),
+                                border = BorderStroke(1.dp, Color(0xFFFDE68A)),
+                                modifier = Modifier.clickable {
+                                    val newId = "stk_${System.currentTimeMillis()}_${placedStickers.size}"
+                                    val rx = ((placedStickers.size % 5) - 2) * 0.08f
+                                    val ry = ((placedStickers.size % 3) - 1) * 0.08f
+                                    placedStickers.add(StickerStamp(newId, stk, rx, ry))
+                                    selectedStickerId = newId
+                                    bouncingStickerId = newId
+                                    val burstId = System.currentTimeMillis()
+                                    stickerBursts.add(ColoringStickerBurst(burstId, rx, ry))
+                                    soundManager.playRandomCartoonStickerSfx()
+                                    voiceOver.speak("Awesome sticker added! Drag to move it!")
+                                    showStickersDialog = false
+                                    coroutineScope.launch {
+                                        delay(420)
+                                        if (bouncingStickerId == newId) bouncingStickerId = null
+                                        delay(260)
+                                        stickerBursts.removeAll { it.id == burstId }
+                                    }
+                                }
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(text = stk, fontSize = 28.sp)
+                                }
+                            }
                         }
                     }
+                    Text(
+                        text = "Tip: Drag stickers on your painting to move, resize, or spin!",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF64748B),
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
         }
@@ -1092,71 +1425,87 @@ fun ColoringBookScreen(
     // 11. DONE CELEBRATION REWARD DIALOG
     // =========================================================================
     if (showCelebrationDialog) {
-        Dialog(onDismissRequest = { showCelebrationDialog = false }) {
-            Surface(
-                shape = RoundedCornerShape(28.dp),
-                color = Color.White,
-                border = BorderStroke(2.dp, Color(0xFFFDE68A)),
-                shadowElevation = 20.dp,
-                modifier = Modifier.fillMaxWidth().padding(12.dp)
+        Dialog(
+            onDismissRequest = { showCelebrationDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.45f)),
+                contentAlignment = Alignment.Center
             ) {
-                Column(
-                    modifier = Modifier.padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                Surface(
+                    shape = RoundedCornerShape(28.dp),
+                    color = Color.White,
+                    border = BorderStroke(2.dp, Color(0xFFFDE68A)),
+                    shadowElevation = 20.dp,
+                    modifier = Modifier
+                        .fillMaxWidth(0.88f)
+                        .padding(12.dp)
                 ) {
-                    Text("🎉 Masterpiece Complete!", fontWeight = FontWeight.Black, fontSize = 20.sp, color = Color(0xFF1E293B))
-                    Text(
-                        text = "⭐ +50 Golden Stars Awarded! ⭐",
-                        fontWeight = FontWeight.Black,
-                        fontSize = 15.sp,
-                        color = Color(0xFFEA580C)
-                    )
-                    Text(
-                        text = "${currentItem.title} looks absolutely stunning and colorful!",
-                        fontSize = 13.sp,
-                        color = Color(0xFF64748B),
-                        textAlign = TextAlign.Center
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    Column(
+                        modifier = Modifier.padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        // Keep Coloring Button
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color(0xFFF1F5F9),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable {
-                                    showCelebrationDialog = false
-                                    soundManager.playPop()
-                                }
-                        ) {
-                            Box(modifier = Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                                Text("Keep Coloring", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF475569))
-                            }
-                        }
+                        Text("🎉 Masterpiece Complete!", fontWeight = FontWeight.Black, fontSize = 20.sp, color = Color(0xFF1E293B))
+                        Text(
+                            text = "⭐ +50 Golden Stars Awarded! ⭐",
+                            fontWeight = FontWeight.Black,
+                            fontSize = 15.sp,
+                            color = Color(0xFFEA580C)
+                        )
+                        Text(
+                            text = "${currentItem.title} looks absolutely stunning and colorful! Pop the floating balloons for bonus stars!",
+                            fontSize = 13.sp,
+                            color = Color(0xFF64748B),
+                            textAlign = TextAlign.Center
+                        )
 
-                        // Save & Back Button
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color(0xFF10B981),
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable {
-                                    showCelebrationDialog = false
-                                    soundManager.playPop()
-                                    onBack()
-                                }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Box(modifier = Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
-                                Text("Save & Exit", fontWeight = FontWeight.Black, fontSize = 12.sp, color = Color.White)
+                            // Keep Coloring Button
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = Color(0xFFF1F5F9),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable {
+                                        showCelebrationDialog = false
+                                        soundManager.playPop()
+                                    }
+                            ) {
+                                Box(modifier = Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                                    Text("Keep Coloring", fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color(0xFF475569))
+                                }
+                            }
+
+                            // Save & Back Button
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = Color(0xFF10B981),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clickable {
+                                        showCelebrationDialog = false
+                                        soundManager.playPop()
+                                        onBack()
+                                    }
+                            ) {
+                                Box(modifier = Modifier.padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+                                    Text("Save & Exit", fontWeight = FontWeight.Black, fontSize = 12.sp, color = Color.White)
+                                }
                             }
                         }
                     }
                 }
+
+                BalloonCelebrationOverlay(
+                    onBonusStarEarned = { onReward(1) }
+                )
             }
         }
     }

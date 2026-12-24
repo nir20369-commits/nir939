@@ -31,8 +31,9 @@ fun DailyStreakComponent(
     onClaimReward: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
-    val totalDays = 7
-    val currentDayInCycle = ((streakDays - 1) % totalDays) + 1
+    val totalDays = DAILY_STREAK_CYCLE_REWARDS.size
+    val currentDayInCycle = ((streakDays.coerceAtLeast(1) - 1) % totalDays) + 1
+    val activeDayStars = DAILY_STREAK_CYCLE_REWARDS[currentDayInCycle - 1]
 
     val infiniteTransition = rememberInfiniteTransition(label = "pulse")
     val starScale by if (isAnimated) {
@@ -104,7 +105,7 @@ fun DailyStreakComponent(
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                             Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = Color.Yellow, modifier = Modifier.size(12.dp))
-                            Text("+15 ⭐", fontWeight = FontWeight.Black, fontSize = 11.sp, color = Color.White)
+                            Text("+$activeDayStars ⭐", fontWeight = FontWeight.Black, fontSize = 11.sp, color = Color.White)
                         }
                     }
                 }
@@ -138,7 +139,8 @@ fun DailyStreakComponent(
                                 tint = if (isCompleted) Color.Yellow else if (isCurrentActive) Color(0xFFF59E0B) else Color(0xFF451A03).copy(alpha = 0.3f),
                                 modifier = Modifier.size(14.dp).scale(if (isCurrentActive) starScale else 1f)
                             )
-                            Text(if (isCompleted) "✓" else "+${dayNum * 5}", fontSize = 7.sp, fontWeight = FontWeight.Black, color = if (isCompleted) Color.White else Color(0xFF451A03))
+                            val slotStars = DAILY_STREAK_CYCLE_REWARDS[dayNum - 1]
+                            Text(if (isCompleted) "✓" else "+$slotStars", fontSize = 7.sp, fontWeight = FontWeight.Black, color = if (isCompleted) Color.White else Color(0xFF451A03))
                         }
                     }
                 }

@@ -3,7 +3,8 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
+import { motion, MotionConfig } from 'framer-motion';
 import { ScreenType, AppSettings, UserProgress, SavedArtwork, CanvasSticker } from './types';
 import {
   getStoredProgress,
@@ -12,45 +13,126 @@ import {
   getStoredSettings,
   saveStoredSettings,
 } from './services/storage';
-import { sounds } from './services/soundEffects';
+import { sounds, setGlobalAudioSettings, speakScreenWelcome } from './services/soundEffects';
 import { translations } from './services/localization';
+import { getChildAvatarById } from './data/childAvatars';
+import { isWithinBedtimeWindow, syncActiveProfileSnapshot } from './services/profiles';
 
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { AndroidFrame } from './components/AndroidFrame';
 import { AppHeader } from './components/AppHeader';
 import { ParentalGateModal } from './components/ParentalGateModal';
+import { BedtimeLockOverlay } from './components/BedtimeLockOverlay';
 import { ConfettiExplosion } from './components/ConfettiExplosion';
 import { StarRewardOverlay, triggerStarFlight } from './components/StarRewardOverlay';
 import { AdMobInterstitialModal } from './components/AdMobInterstitialModal';
+import { AppOpenAdModal } from './components/AppOpenAdModal';
+import { AllWorldsModal } from './components/AllWorldsModal';
 import { adMobService } from './services/adMobService';
+import { FirebaseProvider } from './contexts/FirebaseContext';
+import { SpringModalOverlay, SpringModalPanel, BOUNCY_CARD_SPRING, BOUNCY_TAP_SPRING } from './components/SpringMotion';
 
 import { SplashScreen } from './screens/SplashScreen';
 import { HomeScreen } from './screens/HomeScreen';
-import { ColoringBookScreen } from './screens/ColoringBookScreen';
-import { ABCLearningScreen } from './screens/ABCLearningScreen';
-import { NumbersScreen } from './screens/NumbersScreen';
-import { ShapesColorsScreen } from './screens/ShapesColorsScreen';
-import { JigsawPuzzleScreen } from './screens/JigsawPuzzleScreen';
-import { MatchingGameScreen } from './screens/MatchingGameScreen';
-import { MemoryGameScreen } from './screens/MemoryGameScreen';
-import { MiniGamesScreen } from './screens/MiniGamesScreen';
-import { MyArtworkScreen } from './screens/MyArtworkScreen';
-import { RewardsScreen } from './screens/RewardsScreen';
-import { ParentDashboardScreen } from './screens/ParentDashboardScreen';
-import { ProgressScreen } from './screens/ProgressScreen';
-import { CakeStudioScreen } from './screens/CakeStudioScreen';
-import { CreativeHubScreen } from './screens/CreativeHubScreen';
-import { DailyRewardsScreen } from './screens/DailyRewardsScreen';
-import { StickerAlbumScreen } from './screens/StickerAlbumScreen';
-import { StickerStoreScreen } from './screens/StickerStoreScreen';
-import { DailyMissionsScreen } from './screens/DailyMissionsScreen';
-import { FirebaseProvider } from './contexts/FirebaseContext';
+import { MagicSkyBackdrop } from './components/MagicSkyBackdrop';
+import { GlobalMagicTapFX } from './components/MagicSpellBurst';
+
+const ColoringBookScreen = lazy(() => import('./screens/ColoringBookScreen').then((m) => ({ default: m.ColoringBookScreen })));
+const ABCLearningScreen = lazy(() => import('./screens/ABCLearningScreen').then((m) => ({ default: m.ABCLearningScreen })));
+const NumbersScreen = lazy(() => import('./screens/NumbersScreen').then((m) => ({ default: m.NumbersScreen })));
+const ShapesColorsScreen = lazy(() => import('./screens/ShapesColorsScreen').then((m) => ({ default: m.ShapesColorsScreen })));
+const JigsawPuzzleScreen = lazy(() => import('./screens/JigsawPuzzleScreen').then((m) => ({ default: m.JigsawPuzzleScreen })));
+const MatchingGameScreen = lazy(() => import('./screens/MatchingGameScreen').then((m) => ({ default: m.MatchingGameScreen })));
+const MemoryGameScreen = lazy(() => import('./screens/MemoryGameScreen').then((m) => ({ default: m.MemoryGameScreen })));
+const MiniGamesScreen = lazy(() => import('./screens/MiniGamesScreen').then((m) => ({ default: m.MiniGamesScreen })));
+const MyArtworkScreen = lazy(() => import('./screens/MyArtworkScreen').then((m) => ({ default: m.MyArtworkScreen })));
+const RewardsScreen = lazy(() => import('./screens/RewardsScreen').then((m) => ({ default: m.RewardsScreen })));
+const ParentDashboardScreen = lazy(() => import('./screens/ParentDashboardScreen').then((m) => ({ default: m.ParentDashboardScreen })));
+const ProgressScreen = lazy(() => import('./screens/ProgressScreen').then((m) => ({ default: m.ProgressScreen })));
+const MusicPianoScreen = lazy(() => import('./screens/MusicPianoScreen').then((m) => ({ default: m.MusicPianoScreen })));
+const SpaceDinoScreen = lazy(() => import('./screens/SpaceDinoScreen').then((m) => ({ default: m.SpaceDinoScreen })));
+const DailyRewardsScreen = lazy(() => import('./screens/DailyRewardsScreen').then((m) => ({ default: m.DailyRewardsScreen })));
+const StickerAlbumScreen = lazy(() => import('./screens/StickerAlbumScreen').then((m) => ({ default: m.StickerAlbumScreen })));
+const StickerStoreScreen = lazy(() => import('./screens/StickerStoreScreen').then((m) => ({ default: m.StickerStoreScreen })));
+const DailyMissionsScreen = lazy(() => import('./screens/DailyMissionsScreen').then((m) => ({ default: m.DailyMissionsScreen })));
+const SoundboardScreen = lazy(() => import('./screens/SoundboardScreen').then((m) => ({ default: m.SoundboardScreen })));
+const QuizModeScreen = lazy(() => import('./screens/QuizModeScreen').then((m) => ({ default: m.QuizModeScreen })));
+const WordBuilderScreen = lazy(() => import('./screens/WordBuilderScreen').then((m) => ({ default: m.WordBuilderScreen })));
+const PatternTrainScreen = lazy(() => import('./screens/PatternTrainScreen').then((m) => ({ default: m.PatternTrainScreen })));
+const ClockGameScreen = lazy(() => import('./screens/ClockGameScreen').then((m) => ({ default: m.ClockGameScreen })));
+const ScienceLabScreen = lazy(() => import('./screens/ScienceLabScreen').then((m) => ({ default: m.ScienceLabScreen })));
+const StickerDesignerScreen = lazy(() => import('./screens/StickerDesignerScreen').then((m) => ({ default: m.StickerDesignerScreen })));
+const BalloonBubbleCountingScreen = lazy(() => import('./screens/BalloonBubbleCountingScreen').then((m) => ({ default: m.BalloonBubbleCountingScreen })));
+const VoiceAnimalGuessGame = lazy(() => import('./screens/VoiceAnimalGuessGame').then((m) => ({ default: m.VoiceAnimalGuessGame })));
+const BarakhadiScreen = lazy(() => import('./screens/BarakhadiScreen').then((m) => ({ default: m.BarakhadiScreen })));
+const StoriesPoemsScreen = lazy(() => import('./screens/StoriesPoemsScreen').then((m) => ({ default: m.StoriesPoemsScreen })));
+const VoiceRecordingStudioScreen = lazy(() => import('./screens/VoiceRecordingStudioScreen').then((m) => ({ default: m.VoiceRecordingStudioScreen })));
+const MagicalStickerBookScreen = lazy(() => import('./screens/MagicalStickerBookScreen').then((m) => ({ default: m.MagicalStickerBookScreen })));
+const KidStoryMakerScreen = lazy(() => import('./screens/KidStoryMakerScreen').then((m) => ({ default: m.KidStoryMakerScreen })));
+const AnimalSoundQuizScreen = lazy(() => import('./screens/AnimalSoundQuizScreen').then((m) => ({ default: m.AnimalSoundQuizScreen })));
+const PartyDecorScreen = lazy(() => import('./screens/PartyDecorScreen').then((m) => ({ default: m.PartyDecorScreen })));
+const PlayStoreKitScreen = lazy(() => import('./screens/PlayStoreKitScreen').then((m) => ({ default: m.PlayStoreKitScreen })));
+
+const ScreenLoadingFallback: React.FC = () => (
+  <div className="flex-1 w-full flex flex-col items-center justify-center p-8 gap-3 select-none ui-8d-canvas">
+    <div className="w-16 h-16 rounded-[22px] bg-[#DCEEFF] border-2 border-[#B8D8FF] flex items-center justify-center text-3xl shadow-sm animate-float">
+      ✨
+    </div>
+    <p className="text-sm font-extrabold text-[#263650]">Opening Playroom...</p>
+  </div>
+);
 
 export default function App() {
-  const [currentScreen, setCurrentScreen] = useState<ScreenType>('splash');
+  const [currentScreen, setCurrentScreen] = useState<ScreenType>(() => {
+    try {
+      const sp = new URLSearchParams(window.location.search).get('screen');
+      if (sp && ['splash', 'home', 'abc', 'numbers', 'barakhadi', 'coloring', 'stories_poems', 'magical_sticker_book', 'rewards', 'animal_sound_quiz', 'pet_buddy', 'party_decor', 'jigsaw', 'minigames', 'music_piano', 'soundboard', 'voice_studio', 'parent_dashboard', 'playstore_kit'].includes(sp)) {
+        return sp as ScreenType;
+      }
+    } catch {}
+    return 'splash';
+  });
   const [progress, setProgress] = useState<UserProgress>(() => getStoredProgress());
+  const progressRef = useRef<UserProgress>(progress);
   const [settings, setSettings] = useState<AppSettings>(() => getStoredSettings());
   const [isParentGateOpen, setIsParentGateOpen] = useState(false);
+  const [isAllWorldsOpen, setIsAllWorldsOpen] = useState(false);
   const [screenTimeAlert, setScreenTimeAlert] = useState(false);
+  const [bedtimeSnoozeUntil, setBedtimeSnoozeUntil] = useState<number>(0);
+  const [isBedtimeWindowActive, setIsBedtimeWindowActive] = useState<boolean>(false);
+  const [pendingBedtimeUnlock, setPendingBedtimeUnlock] = useState(false);
+  const hasInteractedRef = useRef(false);
+  const lastAnnouncedScreenRef = useRef<ScreenType | null>(null);
+
+  useEffect(() => {
+    progressRef.current = progress;
+    syncActiveProfileSnapshot(progress, settings);
+  }, [progress, settings]);
+
+  useEffect(() => {
+    const checkBedtime = () => {
+      const enabled = Boolean(settings.bedtimeLockEnabled);
+      const forced = Boolean(settings.bedtimeForceLocked);
+      if (forced) {
+        setIsBedtimeWindowActive(true);
+        return;
+      }
+      if (!enabled) {
+        setIsBedtimeWindowActive(false);
+        return;
+      }
+      if (Date.now() < bedtimeSnoozeUntil) {
+        setIsBedtimeWindowActive(false);
+        return;
+      }
+      setIsBedtimeWindowActive(
+        isWithinBedtimeWindow(settings.bedtimeStartHour ?? 20, settings.bedtimeEndHour ?? 7)
+      );
+    };
+    checkBedtime();
+    const interval = window.setInterval(checkBedtime, 30000);
+    return () => window.clearInterval(interval);
+  }, [settings.bedtimeLockEnabled, settings.bedtimeStartHour, settings.bedtimeEndHour, settings.bedtimeForceLocked, bedtimeSnoozeUntil]);
 
   // Re-edit artwork state
   const [reEditArtData, setReEditArtData] = useState<{
@@ -84,8 +166,27 @@ export default function App() {
 
   const t = translations[settings.language] || translations.en;
 
-  // Sync background music state
+  // Stable callbacks so FirebaseProvider snapshot listeners never re-subscribe on renders
+  const handleCloudProgress = useCallback((cloudProgress: UserProgress) => {
+    setProgress(cloudProgress);
+  }, []);
+
+  const handleCloudSettings = useCallback((cloudSettings: AppSettings) => {
+    setSettings(cloudSettings);
+  }, []);
+
+  // Sync background music & global SFX/voice settings
   useEffect(() => {
+    setGlobalAudioSettings({
+      language: settings.language,
+      sfxVolume: settings.sfxVolume,
+      isMuted: settings.isMuted,
+      speechEnabled: settings.speechEnabled,
+      speechPitch: settings.speechPitch,
+      speechRate: settings.speechRate,
+    });
+    adMobService.setAdsEnabled(settings.adsEnabled !== false);
+    adMobService.setMinIntervalMinutes(settings.adFrequencyMinutes ?? 3);
     if (!settings.isMuted) {
       sounds.startBackgroundMusic(settings.musicVolume);
     } else {
@@ -94,26 +195,39 @@ export default function App() {
     return () => {
       sounds.stopBackgroundMusic();
     };
-  }, [settings.isMuted, settings.musicVolume]);
+  }, [settings]);
+
+  // Auto-speak friendly Hinglish & English welcome instruction when child enters a screen
+  useEffect(() => {
+    if (currentScreen === 'splash') return;
+    if (!hasInteractedRef.current) return;
+    if (lastAnnouncedScreenRef.current === currentScreen) return;
+    lastAnnouncedScreenRef.current = currentScreen;
+    if (!settings.speechEnabled || settings.isMuted) return;
+
+    const timer = window.setTimeout(() => {
+      speakScreenWelcome(currentScreen, settings.ageGroup);
+    }, 260);
+    return () => window.clearTimeout(timer);
+  }, [currentScreen, settings.ageGroup, settings.speechEnabled, settings.isMuted]);
 
   // Screen time counter ticker (every minute)
   useEffect(() => {
     const timer = setInterval(() => {
-      setProgress((prev) => {
-        const nextMin = prev.minutesPlayedToday + 1;
-        const updated = { ...prev, minutesPlayedToday: nextMin };
-        saveStoredProgress(updated);
+      const prev = progressRef.current;
+      const nextMin = prev.minutesPlayedToday + 1;
+      const updated = { ...prev, minutesPlayedToday: nextMin };
+      progressRef.current = updated;
+      setProgress(updated);
+      saveStoredProgress(updated);
 
-        // Check if screen time limit is hit
-        if (
-          settings.screenTimeLimitMinutes > 0 &&
-          nextMin >= settings.screenTimeLimitMinutes
-        ) {
-          setScreenTimeAlert(true);
-        }
-
-        return updated;
-      });
+      // Check if screen time limit is hit
+      if (
+        settings.screenTimeLimitMinutes > 0 &&
+        nextMin >= settings.screenTimeLimitMinutes
+      ) {
+        setScreenTimeAlert(true);
+      }
     }, 60000);
 
     return () => clearInterval(timer);
@@ -210,20 +324,59 @@ export default function App() {
         return 'Sticker Album';
       case 'sticker_store':
         return 'Sticker Store';
-      case 'cake_studio':
-        return 'Cake Studio 🎂';
-      case 'creative_hub':
-        return 'Creative Hub ✨';
+      case 'music_piano':
+        return 'Animal Piano Band';
+      case 'space_dino':
+        return 'Space & Dino Explorer';
       case 'daily_missions':
-        return 'Daily Missions 🎯';
+        return 'Daily Missions';
+      case 'soundboard':
+        return 'Soundboard';
+      case 'quiz_mode':
+        return 'Voice Quiz Mode';
+      case 'word_builder':
+        return 'Word Builder';
+      case 'pattern_train':
+        return 'Pattern Train';
+      case 'clock_game':
+        return 'Clock & Time Hero';
+      case 'science_lab':
+        return 'Nature & Science Lab';
+      case 'sticker_designer':
+        return 'Sticker Designer Studio';
+      case 'balloon_counting':
+        return 'Balloon & Bubble Count';
+      case 'voice_animal_guess':
+        return 'Voice Animal Guess';
+      case 'barakhadi':
+        return 'Hindi Barakhadi';
+      case 'stories_poems':
+        return 'Stories & Poems';
+      case 'voice_studio':
+        return 'Voice Recording Studio';
+      case 'trophy_room':
+        return 'Trophy Room';
+      case 'magical_sticker_book':
+        return 'Magical Sticker Book';
+      case 'kid_story_maker':
+        return 'Kid Story Maker';
+      case 'animal_sound_quiz':
+        return 'Animal Sound Quiz';
+      case 'pet_buddy':
+        return 'My Pet Buddy';
+      case 'party_decor':
+        return 'Party Decor Studio';
       case 'parent_dashboard':
         return t.parents;
+      case 'playstore_kit':
+        return 'Play Store Kit';
       default:
         return '';
     }
   };
 
   const handleNavigateWithAd = (targetScreen: ScreenType) => {
+    hasInteractedRef.current = true;
     if (targetScreen !== 'coloring') setReEditArtData(undefined);
     adMobService.triggerInterstitialIfReady(() => {
       setCurrentScreen(targetScreen);
@@ -231,46 +384,80 @@ export default function App() {
   };
 
   return (
-    <FirebaseProvider
-      onCloudProgress={(cloudProgress) => setProgress(cloudProgress)}
-      onCloudSettings={(cloudSettings) => setSettings(cloudSettings)}
-    >
-      <AndroidFrame
-        isFrameActive={settings.deviceFrameMode}
-        onToggleFrame={handleToggleFrame}
-        isMuted={settings.isMuted}
-        onToggleMute={handleToggleMute}
-      >
-        <ConfettiExplosion />
-        <StarRewardOverlay />
-        <AdMobInterstitialModal />
+    <ErrorBoundary>
+      <MotionConfig reducedMotion="user">
+        <FirebaseProvider
+          onCloudProgress={handleCloudProgress}
+          onCloudSettings={handleCloudSettings}
+        >
+        <AndroidFrame
+          isFrameActive={settings.deviceFrameMode}
+          onToggleFrame={handleToggleFrame}
+          isMuted={settings.isMuted}
+          onToggleMute={handleToggleMute}
+        >
+          <ConfettiExplosion />
+          <StarRewardOverlay />
+          <GlobalMagicTapFX currentScreen={currentScreen} />
+          <AdMobInterstitialModal />
+          <AppOpenAdModal />
 
-        {/* Top Header (shown on all screens except splash) */}
-        {currentScreen !== 'splash' && (
-          <AppHeader
+          {/* 8D HD Pro Max Animated Magical Sky World Background */}
+          {currentScreen !== 'splash' && currentScreen !== 'parent_dashboard' && (
+            <MagicSkyBackdrop
+              variant={currentScreen === 'home' ? 'home' : 'soft'}
+              framed={settings.deviceFrameMode}
+            />
+          )}
+
+          {/* Top Header (hidden on splash and full-screen studio play modes) */}
+          {currentScreen !== 'splash' &&
+            currentScreen !== 'music_piano' &&
+            currentScreen !== 'soundboard' &&
+            currentScreen !== 'voice_studio' && (
+            <AppHeader
+              currentScreen={currentScreen}
+              onNavigate={handleNavigateWithAd}
+              stars={progress.totalStars}
+              dailyStreak={progress.dailyStreak || 1}
+              isMuted={settings.isMuted}
+              onToggleMute={handleToggleMute}
+              onOpenParentGate={() => setIsParentGateOpen(true)}
+              onOpenAllWorlds={() => setIsAllWorldsOpen(true)}
+              screenTitle={getScreenTitle()}
+              childAvatarEmoji={getChildAvatarById(settings.childAvatarId).emoji}
+              childName={settings.childName}
+            />
+          )}
+
+          <AllWorldsModal
+            isOpen={isAllWorldsOpen}
+            onClose={() => setIsAllWorldsOpen(false)}
             currentScreen={currentScreen}
-            onNavigate={handleNavigateWithAd}
-            stars={progress.totalStars}
-            dailyStreak={progress.dailyStreak || 1}
-            isMuted={settings.isMuted}
-            onToggleMute={handleToggleMute}
-            onOpenParentGate={() => setIsParentGateOpen(true)}
-            screenTitle={getScreenTitle()}
+            onSelectScreen={handleNavigateWithAd}
+            isToddlerMode={settings.ageGroup === 'toddler'}
           />
-        )}
 
-        {/* Screen Time Rest Reminder Modal */}
-        {screenTimeAlert && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-            <div className="bg-white rounded-3xl p-6 max-w-sm w-full border-4 border-amber-300 shadow-2xl text-center space-y-3">
+          {/* Screen Time Rest Reminder Modal */}
+          <SpringModalOverlay
+            isOpen={screenTimeAlert}
+            onBackdropClick={() => {
+              sounds.playPop();
+              setScreenTimeAlert(false);
+            }}
+          >
+            <SpringModalPanel className="bg-white rounded-3xl p-6 max-w-sm w-full border-4 border-amber-300 shadow-2xl text-center space-y-3">
               <div className="w-16 h-16 rounded-2xl bg-amber-100 mx-auto flex items-center justify-center text-3xl">
                 🎈
               </div>
               <h3 className="text-xl font-black text-slate-800">Time for a Healthy Break!</h3>
               <p className="text-xs text-slate-500">
-                You played for {settings.screenTimeLimitMinutes} minutes today! Let's rest your eyes, stretch your arms, and drink some water!
+                You played for {settings.screenTimeLimitMinutes} minutes today! Let&apos;s rest your eyes, stretch your arms, and drink some water!
               </p>
-              <button
+              <motion.button
+                whileHover={{ scale: 1.03, y: -2 }}
+                whileTap={{ scale: 0.94, y: 2 }}
+                transition={BOUNCY_TAP_SPRING}
                 onClick={() => {
                   sounds.playPop();
                   setScreenTimeAlert(false);
@@ -278,208 +465,408 @@ export default function App() {
                 className="cartoon-btn-3d w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-sm border-b-2 border-emerald-700 cursor-pointer"
               >
                 Okay, Great Job!
-              </button>
-            </div>
-          </div>
-        )}
+              </motion.button>
+            </SpringModalPanel>
+          </SpringModalOverlay>
 
-        {/* Parental Gate Modal */}
-        <ParentalGateModal
-          isOpen={isParentGateOpen}
-          onClose={() => setIsParentGateOpen(false)}
-          onSuccess={() => {
-            setIsParentGateOpen(false);
-            setCurrentScreen('parent_dashboard');
-          }}
-          pinEnabled={Boolean(settings.parentPinEnabled)}
-          configuredPin={settings.parentPin || '1234'}
-        />
+          {/* Friendly Bedtime Lock Overlay */}
+          <BedtimeLockOverlay
+            isOpen={
+              currentScreen !== 'splash' &&
+              currentScreen !== 'parent_dashboard' &&
+              (isBedtimeWindowActive || (settings.screenTimeLimitMinutes > 0 && screenTimeAlert))
+            }
+            childName={settings.childName?.trim() || 'Little Star'}
+            childAvatarEmoji={getChildAvatarById(settings.childAvatarId).emoji}
+            bedtimeEndHour={settings.bedtimeEndHour ?? 7}
+            minutesPlayedToday={progress.minutesPlayedToday || 0}
+            screenTimeLimitMinutes={settings.screenTimeLimitMinutes || 0}
+            reason={isBedtimeWindowActive ? 'bedtime' : 'timer'}
+            onParentUnlock={() => {
+              setPendingBedtimeUnlock(true);
+              setIsParentGateOpen(true);
+            }}
+          />
 
-      {/* Main Screen Router */}
-      {currentScreen === 'splash' && (
-        <SplashScreen onStart={() => setCurrentScreen('home')} />
-      )}
+          {/* Parental Gate Modal */}
+          <ParentalGateModal
+            isOpen={isParentGateOpen}
+            onClose={() => {
+              setIsParentGateOpen(false);
+              setPendingBedtimeUnlock(false);
+            }}
+            onSuccess={() => {
+              setIsParentGateOpen(false);
+              if (pendingBedtimeUnlock) {
+                setPendingBedtimeUnlock(false);
+                setScreenTimeAlert(false);
+                setBedtimeSnoozeUntil(Date.now() + 15 * 60 * 1000);
+                if (settings.bedtimeForceLocked) {
+                  handleUpdateSettings({ ...settings, bedtimeForceLocked: false });
+                }
+                setCurrentScreen('parent_dashboard');
+              } else {
+                setCurrentScreen('parent_dashboard');
+              }
+            }}
+            pinEnabled={Boolean(settings.parentPinEnabled)}
+            configuredPin={settings.parentPin || '1234'}
+          />
 
-      {currentScreen === 'home' && (
-        <HomeScreen
-          onNavigate={handleNavigateWithAd}
-          progress={progress}
-          onOpenParentGate={() => setIsParentGateOpen(true)}
-          language={settings.language}
-          showDailyStreak={settings.showDailyStreak ?? true}
-        />
-      )}
+          {/* Non-Blocking Snappy Screen Router */}
+          <motion.div
+            key={currentScreen}
+            initial={{ opacity: 0.92 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.16, ease: 'easeOut' }}
+            className="relative z-10 flex-1 w-full flex flex-col"
+          >
+            <ErrorBoundary>
+              <Suspense fallback={<ScreenLoadingFallback />}>
+                {currentScreen === 'splash' && (
+                  <SplashScreen
+                    settings={settings}
+                    onUpdateSettings={handleUpdateSettings}
+                    onStart={() => {
+                      hasInteractedRef.current = true;
+                      setCurrentScreen('home');
+                    }}
+                  />
+                )}
 
-      {currentScreen === 'coloring' && (
-        <ColoringBookScreen
-          onBack={() => {
-            const dest = coloringReturnScreen || 'home';
-            setColoringReturnScreen(undefined);
-            setColoringInitialPageId(undefined);
-            handleNavigateWithAd(dest);
-          }}
-          onReturnToScreen={() => {
-            const dest = coloringReturnScreen || 'home';
-            setColoringReturnScreen(undefined);
-            setColoringInitialPageId(undefined);
-            handleNavigateWithAd(dest);
-          }}
-          onNavigateToLearnLesson={(letter) => {
-            handleSetAbcLetter(letter);
-            setColoringInitialPageId(undefined);
-            setColoringReturnScreen(undefined);
-            handleNavigateWithAd('abc');
-          }}
-          onStarEarned={handleStarEarned}
-          reEditArtData={reEditArtData}
-          initialPageId={coloringInitialPageId}
-          returnToScreen={coloringReturnScreen}
-        />
-      )}
+                {currentScreen === 'home' && (
+                  <HomeScreen
+                    onNavigate={handleNavigateWithAd}
+                    progress={progress}
+                    onOpenParentGate={() => setIsParentGateOpen(true)}
+                    onOpenAllWorlds={() => setIsAllWorldsOpen(true)}
+                    language={settings.language}
+                    showDailyStreak={settings.showDailyStreak ?? true}
+                    settings={settings}
+                    onUpdateSettings={handleUpdateSettings}
+                  />
+                )}
 
-      {currentScreen === 'abc' && (
-        <ABCLearningScreen
-          onBack={() => handleNavigateWithAd('home')}
-          onStarEarned={handleStarEarned}
-          initialLetter={activeAbcLetter}
-          onLetterChange={handleSetAbcLetter}
-          onOpenColoring={(pageId) => {
-            setColoringInitialPageId(pageId);
-            setColoringReturnScreen('abc');
-            handleNavigateWithAd('coloring');
-          }}
-          currentLang={settings.language}
-        />
-      )}
+                {currentScreen === 'coloring' && (
+                  <ColoringBookScreen
+                    onBack={() => {
+                      const dest = coloringReturnScreen || 'home';
+                      setColoringReturnScreen(undefined);
+                      setColoringInitialPageId(undefined);
+                      handleNavigateWithAd(dest);
+                    }}
+                    onReturnToScreen={() => {
+                      const dest = coloringReturnScreen || 'home';
+                      setColoringReturnScreen(undefined);
+                      setColoringInitialPageId(undefined);
+                      handleNavigateWithAd(dest);
+                    }}
+                    onNavigateToLearnLesson={(letter) => {
+                      handleSetAbcLetter(letter);
+                      setColoringInitialPageId(undefined);
+                      setColoringReturnScreen(undefined);
+                      handleNavigateWithAd('abc');
+                    }}
+                    onOpenStickerDesigner={() => {
+                      setColoringReturnScreen('coloring');
+                      handleNavigateWithAd('sticker_designer');
+                    }}
+                    onStarEarned={handleStarEarned}
+                    reEditArtData={reEditArtData}
+                    initialPageId={coloringInitialPageId}
+                    returnToScreen={coloringReturnScreen}
+                  />
+                )}
 
-      {currentScreen === 'numbers' && (
-        <NumbersScreen
-          onBack={() => handleNavigateWithAd('home')}
-          onStarEarned={handleStarEarned}
-          language={settings.language}
-        />
-      )}
+                {currentScreen === 'abc' && (
+                  <ABCLearningScreen
+                    onBack={() => handleNavigateWithAd('home')}
+                    onStarEarned={handleStarEarned}
+                    initialLetter={activeAbcLetter}
+                    onLetterChange={handleSetAbcLetter}
+                    onOpenColoring={(pageId) => {
+                      setColoringInitialPageId(pageId);
+                      setColoringReturnScreen('abc');
+                      handleNavigateWithAd('coloring');
+                    }}
+                    currentLang={settings.language}
+                  />
+                )}
 
-      {currentScreen === 'cake_studio' && (
-        <CakeStudioScreen
-          onBack={() => handleNavigateWithAd('home')}
-          onStarEarned={handleStarEarned}
-        />
-      )}
+                {currentScreen === 'numbers' && (
+                  <NumbersScreen
+                    onBack={() => handleNavigateWithAd('home')}
+                    onStarEarned={handleStarEarned}
+                    language={settings.language}
+                  />
+                )}
 
-      {currentScreen === 'creative_hub' && (
-        <CreativeHubScreen
-          onBack={() => handleNavigateWithAd('home')}
-          onStarEarned={handleStarEarned}
-        />
-      )}
+                {currentScreen === 'music_piano' && (
+                  <MusicPianoScreen
+                    onBack={() => handleNavigateWithAd('home')}
+                    onStarEarned={handleStarEarned}
+                  />
+                )}
 
-      {currentScreen === 'shapes' && (
-        <ShapesColorsScreen
-          onBack={() => handleNavigateWithAd('home')}
-          onStarEarned={handleStarEarned}
-        />
-      )}
+                {currentScreen === 'space_dino' && (
+                  <SpaceDinoScreen
+                    onBack={() => handleNavigateWithAd('home')}
+                    onStarEarned={handleStarEarned}
+                  />
+                )}
 
-      {currentScreen === 'jigsaw' && (
-        <JigsawPuzzleScreen
-          onBack={() => handleNavigateWithAd('home')}
-          onStarEarned={handleStarEarned}
-        />
-      )}
+                {currentScreen === 'shapes' && (
+                  <ShapesColorsScreen
+                    onBack={() => handleNavigateWithAd('home')}
+                    onStarEarned={handleStarEarned}
+                  />
+                )}
 
-      {currentScreen === 'matching' && (
-        <MatchingGameScreen
-          onBack={() => handleNavigateWithAd('home')}
-          onStarEarned={handleStarEarned}
-        />
-      )}
+                {currentScreen === 'jigsaw' && (
+                  <JigsawPuzzleScreen
+                    onBack={() => handleNavigateWithAd('home')}
+                    onStarEarned={handleStarEarned}
+                  />
+                )}
 
-      {currentScreen === 'memory' && (
-        <MemoryGameScreen
-          onBack={() => handleNavigateWithAd('home')}
-          onStarEarned={handleStarEarned}
-        />
-      )}
+                {currentScreen === 'matching' && (
+                  <MatchingGameScreen
+                    onBack={() => handleNavigateWithAd('home')}
+                    onStarEarned={handleStarEarned}
+                  />
+                )}
 
-      {currentScreen === 'minigames' && (
-        <MiniGamesScreen
-          onBack={() => handleNavigateWithAd('home')}
-          onStarEarned={handleStarEarned}
-        />
-      )}
+                {currentScreen === 'memory' && (
+                  <MemoryGameScreen
+                    onBack={() => handleNavigateWithAd('home')}
+                    onStarEarned={handleStarEarned}
+                  />
+                )}
 
-      {currentScreen === 'my_artwork' && (
-        <MyArtworkScreen
-          onBack={() => setCurrentScreen('home')}
-          onReEditArtwork={handleReEditArtwork}
-          onNavigateToColoring={() => setCurrentScreen('coloring')}
-        />
-      )}
+                {currentScreen === 'minigames' && (
+                  <MiniGamesScreen
+                    onBack={() => handleNavigateWithAd('home')}
+                    onStarEarned={handleStarEarned}
+                    onOpenBalloonCounting={() => handleNavigateWithAd('balloon_counting')}
+                    onOpenVoiceAnimalGuess={() => handleNavigateWithAd('voice_animal_guess')}
+                    onOpenVoiceStudio={() => handleNavigateWithAd('voice_studio')}
+                  />
+                )}
 
-      {currentScreen === 'progress' && (
-        <ProgressScreen
-          onBack={() => setCurrentScreen('home')}
-          onNavigate={(s) => setCurrentScreen(s)}
-          language={settings.language}
-        />
-      )}
+                {currentScreen === 'my_artwork' && (
+                  <MyArtworkScreen
+                    onBack={() => setCurrentScreen('home')}
+                    onReEditArtwork={handleReEditArtwork}
+                    onNavigateToColoring={() => setCurrentScreen('coloring')}
+                  />
+                )}
 
-      {currentScreen === 'rewards' && (
-        <RewardsScreen
-          onBack={() => setCurrentScreen('home')}
-          progress={progress}
-          onUpdateProgress={(p) => setProgress(p)}
-          onReEditArtwork={handleReEditArtwork}
-        />
-      )}
+                {currentScreen === 'progress' && (
+                  <ProgressScreen
+                    onBack={() => setCurrentScreen('home')}
+                    onNavigate={(s) => setCurrentScreen(s)}
+                    language={settings.language}
+                  />
+                )}
 
-      {currentScreen === 'daily_rewards' && (
-        <DailyRewardsScreen
-          onBack={() => setCurrentScreen('home')}
-          progress={progress}
-          onUpdateProgress={(p) => setProgress(p)}
-          onNavigateToStore={() => setCurrentScreen('sticker_store')}
-        />
-      )}
+                {(currentScreen === 'rewards' || currentScreen === 'trophy_room' || currentScreen === 'pet_buddy') && (
+                  <RewardsScreen
+                    onBack={() => setCurrentScreen('home')}
+                    progress={progress}
+                    onUpdateProgress={(p) => setProgress(p)}
+                    onReEditArtwork={handleReEditArtwork}
+                    initialTab={
+                      currentScreen === 'trophy_room'
+                        ? 'badges'
+                        : currentScreen === 'pet_buddy'
+                        ? 'pet'
+                        : 'streak'
+                    }
+                  />
+                )}
 
-      {currentScreen === 'sticker_album' && (
-        <StickerAlbumScreen
-          onBack={() => setCurrentScreen('home')}
-          progress={progress}
-          onNavigateToStore={() => setCurrentScreen('sticker_store')}
-        />
-      )}
+                {currentScreen === 'daily_rewards' && (
+                  <DailyRewardsScreen
+                    onBack={() => setCurrentScreen('home')}
+                    progress={progress}
+                    onUpdateProgress={(p) => setProgress(p)}
+                    onNavigateToStore={() => setCurrentScreen('sticker_store')}
+                    onNavigateToAlbum={() => setCurrentScreen('sticker_album')}
+                  />
+                )}
 
-      {currentScreen === 'sticker_store' && (
-        <StickerStoreScreen
-          onBack={() => setCurrentScreen('home')}
-          progress={progress}
-          onUpdateProgress={(p) => setProgress(p)}
-          onNavigateToAlbum={() => setCurrentScreen('sticker_album')}
-        />
-      )}
+                {currentScreen === 'sticker_album' && (
+                  <StickerAlbumScreen
+                    onBack={() => setCurrentScreen('home')}
+                    progress={progress}
+                    onNavigateToStore={() => setCurrentScreen('sticker_store')}
+                    onNavigateToDesigner={() => setCurrentScreen('sticker_designer')}
+                    onOpenMagicalBook={() => setCurrentScreen('magical_sticker_book')}
+                  />
+                )}
 
-      {currentScreen === 'daily_missions' && (
-        <DailyMissionsScreen
-          onBack={() => setCurrentScreen('home')}
-          onNavigate={handleNavigateWithAd}
-          progress={progress}
-          onUpdateProgress={(p) => setProgress(p)}
-        />
-      )}
+                {currentScreen === 'sticker_store' && (
+                  <StickerStoreScreen
+                    onBack={() => setCurrentScreen('home')}
+                    progress={progress}
+                    onUpdateProgress={(p) => setProgress(p)}
+                    onNavigateToAlbum={() => setCurrentScreen('sticker_album')}
+                    onNavigateToDesigner={() => setCurrentScreen('sticker_designer')}
+                  />
+                )}
 
-      {currentScreen === 'parent_dashboard' && (
-        <ParentDashboardScreen
-          onBack={() => setCurrentScreen('home')}
-          settings={settings}
-          onUpdateSettings={handleUpdateSettings}
-          progress={progress}
-          onResetProgress={handleResetProgress}
-          onNavigateToColoring={() => setCurrentScreen('coloring')}
-        />
-      )}
-      </AndroidFrame>
-    </FirebaseProvider>
+                {currentScreen === 'sticker_designer' && (
+                  <StickerDesignerScreen
+                    onBack={() => setCurrentScreen('sticker_album')}
+                    onStarEarned={handleStarEarned}
+                    onOpenAlbum={() => setCurrentScreen('sticker_album')}
+                    onOpenColoring={() => setCurrentScreen('coloring')}
+                  />
+                )}
+
+                {currentScreen === 'balloon_counting' && (
+                  <BalloonBubbleCountingScreen
+                    onBack={() => handleNavigateWithAd('home')}
+                    onStarEarned={handleStarEarned}
+                  />
+                )}
+
+                {currentScreen === 'voice_animal_guess' && (
+                  <VoiceAnimalGuessGame
+                    onBack={() => handleNavigateWithAd('home')}
+                    onStarEarned={handleStarEarned}
+                  />
+                )}
+
+                {currentScreen === 'barakhadi' && (
+                  <BarakhadiScreen
+                    onBack={() => handleNavigateWithAd('home')}
+                    onStarEarned={handleStarEarned}
+                  />
+                )}
+
+                {currentScreen === 'stories_poems' && (
+                  <StoriesPoemsScreen
+                    onBack={() => handleNavigateWithAd('home')}
+                    onStarEarned={handleStarEarned}
+                    onOpenVoiceStudio={() => handleNavigateWithAd('voice_studio')}
+                    onOpenStoryMaker={() => handleNavigateWithAd('kid_story_maker')}
+                    language={settings.language}
+                  />
+                )}
+
+                {currentScreen === 'voice_studio' && (
+                  <VoiceRecordingStudioScreen
+                    onBack={() => handleNavigateWithAd('home')}
+                    onStarEarned={handleStarEarned}
+                  />
+                )}
+
+                {currentScreen === 'magical_sticker_book' && (
+                  <MagicalStickerBookScreen
+                    onBack={() => handleNavigateWithAd('home')}
+                    onStarEarned={handleStarEarned}
+                    onOpenStickerDesigner={() => setCurrentScreen('sticker_designer')}
+                  />
+                )}
+
+                {currentScreen === 'kid_story_maker' && (
+                  <KidStoryMakerScreen
+                    onBack={() => handleNavigateWithAd('home')}
+                    onStarEarned={handleStarEarned}
+                  />
+                )}
+
+                {currentScreen === 'animal_sound_quiz' && (
+                  <AnimalSoundQuizScreen
+                    onBack={() => handleNavigateWithAd('home')}
+                    onStarEarned={handleStarEarned}
+                    ageGroup={settings.ageGroup}
+                  />
+                )}
+
+                {currentScreen === 'daily_missions' && (
+                  <DailyMissionsScreen
+                    onBack={() => setCurrentScreen('home')}
+                    onNavigate={handleNavigateWithAd}
+                    progress={progress}
+                    onUpdateProgress={(p) => setProgress(p)}
+                  />
+                )}
+
+                {currentScreen === 'soundboard' && (
+                  <SoundboardScreen
+                    onBack={() => handleNavigateWithAd('home')}
+                    onStarEarned={handleStarEarned}
+                  />
+                )}
+
+                {currentScreen === 'quiz_mode' && (
+                  <QuizModeScreen
+                    onBack={() => handleNavigateWithAd('home')}
+                    onStarEarned={handleStarEarned}
+                  />
+                )}
+
+                {currentScreen === 'word_builder' && (
+                  <WordBuilderScreen
+                    onBack={() => handleNavigateWithAd('home')}
+                    onStarEarned={handleStarEarned}
+                  />
+                )}
+
+                {currentScreen === 'pattern_train' && (
+                  <PatternTrainScreen
+                    onBack={() => handleNavigateWithAd('home')}
+                    onStarEarned={handleStarEarned}
+                  />
+                )}
+
+                {currentScreen === 'clock_game' && (
+                  <ClockGameScreen
+                    onBack={() => handleNavigateWithAd('home')}
+                    onStarEarned={handleStarEarned}
+                  />
+                )}
+
+                {currentScreen === 'science_lab' && (
+                  <ScienceLabScreen
+                    onBack={() => handleNavigateWithAd('home')}
+                    onStarEarned={handleStarEarned}
+                  />
+                )}
+
+                {currentScreen === 'party_decor' && (
+                  <PartyDecorScreen
+                    onBack={() => handleNavigateWithAd('home')}
+                    onStarEarned={handleStarEarned}
+                  />
+                )}
+
+                {currentScreen === 'parent_dashboard' && (
+                  <ParentDashboardScreen
+                    onBack={() => setCurrentScreen('home')}
+                    settings={settings}
+                    onUpdateSettings={handleUpdateSettings}
+                    progress={progress}
+                    onUpdateProgress={(next) => setProgress(next)}
+                    onResetProgress={handleResetProgress}
+                    onNavigateToColoring={() => setCurrentScreen('coloring')}
+                    onOpenPlayStoreKit={() => setCurrentScreen('playstore_kit')}
+                  />
+                )}
+
+                {currentScreen === 'playstore_kit' && (
+                  <PlayStoreKitScreen
+                    onBack={() => setCurrentScreen('parent_dashboard')}
+                  />
+                )}
+              </Suspense>
+            </ErrorBoundary>
+          </motion.div>
+        </AndroidFrame>
+      </FirebaseProvider>
+      </MotionConfig>
+    </ErrorBoundary>
   );
 }

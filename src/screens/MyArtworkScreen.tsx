@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { 
-  ArrowLeft, 
   Trash2, 
   Edit3, 
   Eye, 
@@ -11,12 +10,17 @@ import {
   X,
   Share2,
   Download,
-  AlertCircle
+  AlertCircle,
+  ChevronRight,
 } from 'lucide-react';
 import { SavedArtwork } from '../types';
 import { getSavedArtworks, deleteSavedArtwork } from '../services/storage';
 import { sounds } from '../services/soundEffects';
 import { downloadArtworkImage, shareArtworkImage } from '../utils/downloadHelper';
+import { SpringModalOverlay, SpringModalPanel } from '../components/SpringMotion';
+import { AdMobBanner } from '../components/AdMobBanner';
+import { GameHeroBanner } from '../components/GameHeroBanner';
+import myArtworkHero from '../assets/images/my_artwork_gallery_easel_1797507938144.jpg';
 
 interface MyArtworkScreenProps {
   onBack: () => void;
@@ -25,7 +29,6 @@ interface MyArtworkScreenProps {
 }
 
 export const MyArtworkScreen: React.FC<MyArtworkScreenProps> = ({
-  onBack,
   onReEditArtwork,
   onNavigateToColoring,
 }) => {
@@ -92,7 +95,7 @@ export const MyArtworkScreen: React.FC<MyArtworkScreenProps> = ({
   };
 
   return (
-    <div className="flex-1 flex flex-col p-3 sm:p-5 select-none bg-gradient-to-b from-[#FFF9F0] via-[#FFFDF9] to-[#FEF3C7]/30 min-h-screen text-[#29354A]">
+    <div className="flex-1 flex flex-col p-3 sm:p-5 select-none ui-8d-canvas min-h-screen text-[#263650]">
       {/* Toast Alert */}
       {toastMessage && (
         <div className="fixed top-16 left-1/2 -translate-x-1/2 z-50 bg-slate-900/90 text-white px-4 py-2 rounded-2xl text-xs font-bold shadow-xl animate-in fade-in slide-in-from-top-4">
@@ -100,80 +103,71 @@ export const MyArtworkScreen: React.FC<MyArtworkScreenProps> = ({
         </div>
       )}
 
-      {/* Screen Top Bar */}
-      <div className="flex items-center justify-between mb-4">
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => {
-              sounds.playPop();
-              onBack();
-            }}
-            className="cartoon-btn-3d w-10 h-10 rounded-2xl bg-white hover:bg-amber-50 border-2 border-amber-200 flex items-center justify-center text-slate-700 shadow-sm cursor-pointer transition active:scale-95"
-            aria-label="Back"
-          >
-            <ArrowLeft className="w-5 h-5 stroke-[2.5]" />
-          </button>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-800 flex items-center gap-2">
-              <span>My Artwork Gallery</span>
-              <span className="text-sm bg-rose-500 text-white font-extrabold px-2.5 py-0.5 rounded-full shadow-xs">
-                {artworks.length}
-              </span>
-            </h1>
-            <p className="text-xs text-slate-500 font-bold">
-              All your colored masterpieces in one place!
-            </p>
-          </div>
-        </div>
-
-        {/* Start New Painting Button */}
-        <button
-          onClick={() => {
-            sounds.playPop();
-            onNavigateToColoring();
-          }}
-          className="cartoon-btn-3d flex items-center gap-1.5 bg-[#FF817A] hover:bg-[#ff6f68] text-white font-black text-xs sm:text-sm px-3.5 py-2 rounded-2xl shadow border-b-2 border-[#d9534c] cursor-pointer"
-        >
-          <Palette className="w-4 h-4" />
-          <span className="hidden xs:inline">Paint New</span>
-        </button>
+      {/* 3D Cartoon Hero Banner */}
+      <div className="max-w-6xl w-full mx-auto mb-4">
+        <GameHeroBanner
+          compact
+          imageSrc={myArtworkHero}
+          imageAlt="3D cartoon wooden art easel displaying colorful kids paintings"
+          kicker="YOUR CREATIVE GALLERY"
+          title={`My Artwork (${artworks.length})`}
+          subtitle="Open, share, download, or keep painting all your saved masterpieces!"
+          voiceGuide={`Welcome to your artwork gallery! You have ${artworks.length} saved paintings!`}
+          borderClassName="border-amber-200"
+          bgClassName="bg-gradient-to-br from-amber-100 to-rose-100"
+          rightSlot={
+            <button
+              type="button"
+              onClick={() => {
+                sounds.playPop();
+                onNavigateToColoring();
+              }}
+              className="min-h-[44px] flex items-center gap-1.5 bg-[#FF817A] hover:bg-[#ff6f68] text-white font-black text-xs sm:text-sm px-4 rounded-[16px] shadow-md border-b-[3px] border-[#d9534c] cursor-pointer shrink-0 whitespace-nowrap"
+            >
+              <Palette className="w-4 h-4" />
+              <span>Paint New</span>
+            </button>
+          }
+        />
       </div>
 
-      {/* Filter Chips */}
+      {/* Filter Options Always Visible Together */}
       {artworks.length > 0 && (
-        <div className="flex items-center gap-2 mb-4 overflow-x-auto pb-1">
+        <div className="max-w-6xl w-full mx-auto flex flex-wrap items-center gap-2 mb-4 pb-1">
           <button
+            type="button"
             onClick={() => {
               sounds.playTap();
               setFilter('all');
             }}
-            className={`cartoon-btn-3d text-xs font-black px-3 py-1.5 rounded-xl border-2 transition cursor-pointer ${
+            className={`ui-option-tile min-h-[42px] text-xs font-black px-4 py-2 rounded-2xl border-2 border-b-4 cursor-pointer ${
               filter === 'all'
-                ? 'bg-amber-400 text-amber-950 border-amber-500 shadow-xs'
-                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                ? 'ui-option-tile-active bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950 border-amber-700 shadow-xs'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-amber-50'
             }`}
           >
-            All Paintings ({artworks.length})
+            🎨 All Paintings ({artworks.length})
           </button>
           <button
+            type="button"
             onClick={() => {
               sounds.playTap();
               setFilter('stickers');
             }}
-            className={`cartoon-btn-3d text-xs font-black px-3 py-1.5 rounded-xl border-2 transition cursor-pointer ${
+            className={`ui-option-tile min-h-[42px] text-xs font-black px-4 py-2 rounded-2xl border-2 border-b-4 cursor-pointer ${
               filter === 'stickers'
-                ? 'bg-purple-500 text-white border-purple-600 shadow-xs'
-                : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                ? 'ui-option-tile-active bg-gradient-to-b from-purple-400 to-indigo-600 text-white border-indigo-800 shadow-xs'
+                : 'bg-white text-slate-700 border-slate-200 hover:bg-purple-50'
             }`}
           >
-            With Stickers ✨
+            ✨ With Stickers
           </button>
         </div>
       )}
 
       {/* Main Content: Thumbnail Grid or Empty State */}
       {artworks.length === 0 ? (
-        <div className="flex-1 flex flex-col items-center justify-center p-6 text-center bg-white/70 backdrop-blur-xs rounded-3xl border-3 border-dashed border-amber-300 my-6 shadow-sm">
+        <div className="max-w-6xl w-full mx-auto flex-1 flex flex-col items-center justify-center p-6 text-center bg-white/70 backdrop-blur-xs rounded-3xl border-3 border-dashed border-amber-300 my-6 shadow-sm">
           <div className="w-24 h-24 rounded-3xl bg-amber-100 flex items-center justify-center text-5xl mb-4 shadow-inner animate-bounce">
             🎨
           </div>
@@ -196,7 +190,7 @@ export const MyArtworkScreen: React.FC<MyArtworkScreenProps> = ({
         </div>
       ) : (
         /* Artwork Thumbnail Grid */
-        <div className="grid grid-cols-1 xs:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 pb-20">
+        <div className="max-w-6xl w-full mx-auto grid grid-cols-1 xs:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4 pb-20">
           {filteredArtworks.map((art) => (
             <div
               key={art.id}
@@ -214,6 +208,10 @@ export const MyArtworkScreen: React.FC<MyArtworkScreenProps> = ({
                   <img
                     src={art.dataUrl || art.drawingDataUrl}
                     alt={art.title}
+                    referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                    }}
                     className="w-full h-full object-contain p-1"
                     loading="lazy"
                   />
@@ -286,13 +284,32 @@ export const MyArtworkScreen: React.FC<MyArtworkScreenProps> = ({
         </div>
       )}
 
+      {/* Persistent Bottom Next CTA */}
+      <div className="pt-2 flex justify-center shrink-0">
+        <button
+          type="button"
+          onClick={() => {
+            sounds.playPop();
+            onNavigateToColoring();
+          }}
+          className="cartoon-btn-3d min-h-[44px] w-full sm:w-auto px-6 py-2.5 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-amber-950 text-xs font-black border-b-2 border-orange-700 flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+        >
+          <Palette className="w-4 h-4 shrink-0" />
+          <span>Next: Paint New Artwork</span>
+          <ChevronRight className="w-4 h-4 shrink-0" />
+        </button>
+      </div>
+
       {/* ======================================================== */}
       {/* MODAL: FULLSCREEN ARTWORK INSPECTOR                      */}
       {/* ======================================================== */}
-      {selectedArtForPreview && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 animate-in fade-in duration-150">
-          <div className="bg-white rounded-3xl max-w-xl w-full p-4 sm:p-6 shadow-2xl border-4 border-amber-300 flex flex-col max-h-[90vh] overflow-y-auto">
-            
+      <SpringModalOverlay
+        isOpen={Boolean(selectedArtForPreview)}
+        onBackdropClick={() => setSelectedArtForPreview(null)}
+        backdropClassName="bg-slate-950/75"
+      >
+        {selectedArtForPreview && (
+          <SpringModalPanel className="bg-white rounded-3xl max-w-xl w-full p-4 sm:p-6 shadow-2xl border-4 border-amber-300 flex flex-col max-h-[90vh] overflow-y-auto">
             {/* Header */}
             <div className="flex items-center justify-between pb-3 border-b border-slate-100 mb-3">
               <div>
@@ -311,18 +328,25 @@ export const MyArtworkScreen: React.FC<MyArtworkScreenProps> = ({
               </button>
             </div>
 
-            {/* Canvas Preview Area with Picture Frame Frame */}
+            {/* Canvas Preview Area */}
             <div className="relative w-full aspect-square bg-[#FFF9F0] rounded-2xl p-3 border-4 border-amber-200 shadow-inner flex items-center justify-center overflow-hidden mb-4">
-              <img
-                src={selectedArtForPreview.dataUrl || selectedArtForPreview.drawingDataUrl}
-                alt={selectedArtForPreview.title}
-                className="w-full h-full object-contain rounded-xl"
-              />
+              {selectedArtForPreview.dataUrl || selectedArtForPreview.drawingDataUrl ? (
+                <img
+                  src={selectedArtForPreview.dataUrl || selectedArtForPreview.drawingDataUrl}
+                  alt={selectedArtForPreview.title}
+                  referrerPolicy="no-referrer"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                  }}
+                  className="w-full h-full object-contain rounded-xl"
+                />
+              ) : (
+                <div className="text-5xl">🎨</div>
+              )}
             </div>
 
-            {/* Action Bar inside Fullscreen view */}
+            {/* Action Bar */}
             <div className="grid grid-cols-3 gap-2">
-              {/* Edit / Color Button */}
               <button
                 onClick={() => {
                   const art = selectedArtForPreview;
@@ -335,7 +359,6 @@ export const MyArtworkScreen: React.FC<MyArtworkScreenProps> = ({
                 <span>Open for Editing</span>
               </button>
 
-              {/* Download PNG */}
               <button
                 onClick={() => {
                   sounds.playPop();
@@ -351,7 +374,6 @@ export const MyArtworkScreen: React.FC<MyArtworkScreenProps> = ({
                 <span>Save PNG</span>
               </button>
 
-              {/* Delete Button */}
               <button
                 onClick={() => {
                   setArtToDelete(selectedArtForPreview);
@@ -362,26 +384,28 @@ export const MyArtworkScreen: React.FC<MyArtworkScreenProps> = ({
                 <span>Delete</span>
               </button>
             </div>
-
-          </div>
-        </div>
-      )}
+          </SpringModalPanel>
+        )}
+      </SpringModalOverlay>
 
       {/* ======================================================== */}
       {/* MODAL: CHILD-FRIENDLY DELETE CONFIRMATION                */}
       {/* ======================================================== */}
-      {artToDelete && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl border-4 border-rose-300 text-center text-slate-800 animate-in zoom-in-95">
+      <SpringModalOverlay
+        isOpen={Boolean(artToDelete)}
+        onBackdropClick={() => setArtToDelete(null)}
+      >
+        {artToDelete && (
+          <SpringModalPanel className="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl border-4 border-rose-300 text-center text-slate-800">
             <div className="w-14 h-14 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-3 shadow-inner">
               <Trash2 className="w-7 h-7" />
             </div>
-            
+
             <h4 className="text-lg font-black text-slate-800 mb-1">
               Delete This Artwork?
             </h4>
             <p className="text-xs text-slate-500 mb-4 font-semibold">
-              Are you sure you want to remove <strong>"{artToDelete.title}"</strong> from your gallery?
+              Are you sure you want to remove <strong>&quot;{artToDelete.title}&quot;</strong> from your gallery?
             </p>
 
             <div className="flex items-center gap-2">
@@ -398,9 +422,10 @@ export const MyArtworkScreen: React.FC<MyArtworkScreenProps> = ({
                 Yes, Delete 🗑️
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </SpringModalPanel>
+        )}
+      </SpringModalOverlay>
+      <AdMobBanner className="mt-2" />
     </div>
   );
 };

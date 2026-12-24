@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -39,7 +40,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.kids.coloring.learning.sound.SoundManager
+import com.kids.coloring.learning.ui.components.BalloonCelebrationOverlay
 import com.kids.coloring.learning.voice.VoiceOverManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -112,6 +115,7 @@ fun JigsawPuzzleScreen(
     var isCatalogOpen by remember { mutableStateOf(false) }
     var showVictoryDialog by remember { mutableStateOf(false) }
     var hintSlotToHighlight by remember { mutableStateOf<Int?>(null) }
+    var recentlySnappedSlot by remember { mutableStateOf<Int?>(null) }
 
     // Header Stars & Streak
     var totalStars by remember { mutableIntStateOf(80) }
@@ -137,7 +141,7 @@ fun JigsawPuzzleScreen(
     // Check Victory Condition
     LaunchedEffect(placedSlots) {
         if (placedSlots.isNotEmpty() && placedSlots.all { it != null }) {
-            sounds.playFanfare()
+            sounds.playMissionCompleteCheer()
             totalStars += 10
             onReward(10)
             showVictoryDialog = true
@@ -450,7 +454,12 @@ fun JigsawPuzzleScreen(
                                             val pieceToPlace = selectedTrayPiece
                                             if (pieceToPlace != null && !isSlotFilled) {
                                                 if (pieceToPlace == slotIndex) {
-                                                    sounds.playFanfare()
+                                                    sounds.playPuzzleSnapCheer()
+                                                    recentlySnappedSlot = slotIndex
+                                                    scope.launch {
+                                                        delay(420)
+                                                        if (recentlySnappedSlot == slotIndex) recentlySnappedSlot = null
+                                                    }
                                                     placedSlots = placedSlots.toMutableList().apply {
                                                         set(slotIndex, pieceToPlace)
                                                     }
@@ -458,31 +467,52 @@ fun JigsawPuzzleScreen(
                                                     selectedTrayPiece = null
                                                     hintSlotToHighlight = null
                                                 } else {
-                                                    sounds.playBoing()
+                                                    sounds.playCartoonBoing()
                                                     voiceOver.speak("Oops! Try another slot!")
                                                 }
                                             }
                                         },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    // If slot is filled, draw the full-color placed piece slice!
+                                    // If slot is filled, draw the full-color placed piece slice with spring bounce!
                                     if (isSlotFilled) {
-                                        Canvas(modifier = Modifier.fillMaxSize()) {
-                                            val pieceRow = placedPieceIndex / gridSize
-                                            val pieceCol = placedPieceIndex % gridSize
-                                            val cellW = size.width
-                                            val cellH = size.height
+                                        val isJustSnapped = recentlySnappedSlot == slotIndex
+                                        val snapScale by animateFloatAsState(
+                                            targetValue = if (isJustSnapped) 1.12f else 1f,
+                                            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+                                            label = "puzzleTileSnap"
+                                        )
+                                        Box(modifier = Modifier.fillMaxSize().scale(snapScale)) {
+                                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                                val pieceRow = placedPieceIndex / gridSize
+                                                val pieceCol = placedPieceIndex % gridSize
+                                                val cellW = size.width
+                                                val cellH = size.height
 
-                                            clipRect(0f, 0f, cellW, cellH) {
-                                                translate(
-                                                    left = -pieceCol * cellW,
-                                                    top = -pieceRow * cellH
-                                                ) {
-                                                    drawPuzzleScene(
-                                                        sceneType = currentPuzzle.sceneType,
-                                                        size = Size(cellW * gridSize, cellH * gridSize),
-                                                        alpha = 1.0f
-                                                    )
+                                                clipRect(0f, 0f, cellW, cellH) {
+                                                    translate(
+                                                        left = -pieceCol * cellW,
+                                                        top = -pieceRow * cellH
+                                                    ) {
+                                                        drawPuzzleScene(
+                                                            sceneType = currentPuzzle.sceneType,
+                                                            size = Size(cellW * gridSize, cellH * gridSize),
+                                                            alpha = 1.0f
+                                                        )
+                                                    }
+                                                }
+                                                if (isJustSnapped) {
+                                                    for (i in 0 until 8) {
+                                                        val rad = (i / 8f) * (2f * Math.PI.toFloat())
+                                                        drawCircle(
+                                                            color = if (i % 2 == 0) Color(0xFFFACC15) else Color(0xFFEC4899),
+                                                            radius = 6f,
+                                                            center = Offset(
+                                                                size.width / 2f + kotlin.math.cos(rad) * (size.width * 0.36f),
+                                                                size.height / 2f + kotlin.math.sin(rad) * (size.height * 0.36f)
+                                                            )
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
@@ -630,14 +660,18 @@ fun JigsawPuzzleScreen(
                                     )
                                     .shadow(if (isSelected) 4.dp else 1.dp, RoundedCornerShape(14.dp))
                                     .clickable {
-                                        sounds.playPop()
+                                        sounds.playPuzzleSnapCheer()
+                                        recentlySnappedSlot = pieceIndex
+                                        scope.launch {
+                                            delay(420)
+                                            if (recentlySnappedSlot == pieceIndex) recentlySnappedSlot = null
+                                        }
                                         // Tap piece: auto-snap into its matching slot directly for smooth kid play!
                                         placedSlots = placedSlots.toMutableList().apply {
                                             set(pieceIndex, pieceIndex)
                                         }
                                         trayPieces = trayPieces - pieceIndex
                                         selectedTrayPiece = null
-                                        sounds.playFanfare()
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -909,89 +943,106 @@ fun JigsawPuzzleScreen(
     // 6. VICTORY CELEBRATION MODAL
     // -------------------------------------------------------------------------
     if (showVictoryDialog) {
-        Dialog(onDismissRequest = { showVictoryDialog = false }) {
+        Dialog(
+            onDismissRequest = { showVictoryDialog = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(0.9f)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(Color.White)
-                    .border(3.dp, Color(0xFF10B981), RoundedCornerShape(28.dp))
-                    .padding(20.dp),
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.45f)),
                 contentAlignment = Alignment.Center
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.88f)
+                        .clip(RoundedCornerShape(28.dp))
+                        .background(Color.White)
+                        .border(3.dp, Color(0xFF10B981), RoundedCornerShape(28.dp))
+                        .padding(20.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(text = "🎉", fontSize = 48.sp)
-                    Text(
-                        text = "Puzzle Completed!",
-                        fontWeight = FontWeight.Black,
-                        fontSize = 20.sp,
-                        color = Color(0xFF065F46)
-                    )
-                    Text(
-                        text = "You assembled all $totalPieces pieces of ${currentPuzzle.name}!",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFF64748B),
-                        textAlign = TextAlign.Center
-                    )
-
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFFFEF3C7))
-                            .padding(horizontal = 14.dp, vertical = 6.dp)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        Text(text = "🎉", fontSize = 48.sp)
                         Text(
-                            text = "Reward: +10 Stars ⭐",
+                            text = "Puzzle Completed!",
                             fontWeight = FontWeight.Black,
-                            fontSize = 14.sp,
-                            color = Color(0xFF78350F)
+                            fontSize = 20.sp,
+                            color = Color(0xFF065F46)
                         )
-                    }
+                        Text(
+                            text = "You assembled all $totalPieces pieces of ${currentPuzzle.name}! Pop the floating balloons for bonus stars!",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF64748B),
+                            textAlign = TextAlign.Center
+                        )
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                sounds.playPop()
-                                restartPuzzle()
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFFF1F5F9),
-                                contentColor = Color(0xFF475569)
-                            ),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1f)
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xFFFEF3C7))
+                                .padding(horizontal = 14.dp, vertical = 6.dp)
                         ) {
-                            Text(text = "Play Again 🔄", fontWeight = FontWeight.Bold)
+                            Text(
+                                text = "Reward: +10 Stars ⭐",
+                                fontWeight = FontWeight.Black,
+                                fontSize = 14.sp,
+                                color = Color(0xFF78350F)
+                            )
                         }
 
-                        Button(
-                            onClick = {
-                                sounds.playFanfare()
-                                showVictoryDialog = false
-                                if (puzzleIndex < PUZZLE_CATALOG.size - 1) {
-                                    puzzleIndex++
-                                } else {
-                                    puzzleIndex = 0
-                                }
-                            },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF10B981),
-                                contentColor = Color.White
-                            ),
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier.weight(1f)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text(text = "Next Puzzle ▶️", fontWeight = FontWeight.Black)
+                            Button(
+                                onClick = {
+                                    sounds.playPop()
+                                    restartPuzzle()
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFFF1F5F9),
+                                    contentColor = Color(0xFF475569)
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(text = "Play Again 🔄", fontWeight = FontWeight.Bold)
+                            }
+
+                            Button(
+                                onClick = {
+                                    sounds.playFanfare()
+                                    showVictoryDialog = false
+                                    if (puzzleIndex < PUZZLE_CATALOG.size - 1) {
+                                        puzzleIndex++
+                                    } else {
+                                        puzzleIndex = 0
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF10B981),
+                                    contentColor = Color.White
+                                ),
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(text = "Next Puzzle ▶️", fontWeight = FontWeight.Black)
+                            }
                         }
                     }
                 }
+
+                BalloonCelebrationOverlay(
+                    onBonusStarEarned = {
+                        totalStars += 1
+                        onReward(1)
+                    }
+                )
             }
         }
     }

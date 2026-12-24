@@ -1,95 +1,202 @@
-import React from 'react';
-import { Play, Sparkles, Shield, WifiOff, Heart } from 'lucide-react';
-import { sounds } from '../services/soundEffects';
+import React, { useState } from 'react';
+import { motion } from 'framer-motion';
+import { Play, Shield, WifiOff, Heart } from 'lucide-react';
+import { sounds, speakText } from '../services/soundEffects';
+import { AppSettings } from '../types';
+import { getChildAvatarById } from '../data/childAvatars';
+import splash8dHero from '../assets/images/ui_8d_splash_hero_1797424018653.jpg';
+import { BOUNCY_CARD_SPRING, BOUNCY_TAP_SPRING } from '../components/SpringMotion';
+import { AdMobBanner } from '../components/AdMobBanner';
 
 interface SplashScreenProps {
   onStart: () => void;
+  settings?: AppSettings;
+  onUpdateSettings?: (updated: AppSettings) => void;
 }
 
-export const SplashScreen: React.FC<SplashScreenProps> = ({ onStart }) => {
+export const SplashScreen: React.FC<SplashScreenProps> = ({
+  onStart,
+  settings,
+  onUpdateSettings,
+}) => {
+  const [imgFailed, setImgFailed] = useState(false);
+  const activeAge = settings?.ageGroup || 'preschool';
+  const isToddler = activeAge === 'toddler';
+  const avatar = getChildAvatarById(settings?.childAvatarId);
+
+  const handleSelectAge = (targetAge: 'toddler' | 'preschool') => {
+    sounds.playPop();
+    if (settings && onUpdateSettings) {
+      onUpdateSettings({
+        ...settings,
+        ageGroup: targetAge,
+        speechRate: targetAge === 'toddler' ? 0.88 : 0.96,
+      });
+    }
+    speakText(
+      targetAge === 'toddler'
+        ? 'Ages 2 to 4 Easy Mode selected!'
+        : 'Ages 5 to 8 Explorer Mode selected!',
+      { rate: targetAge === 'toddler' ? 0.88 : 0.98 }
+    );
+  };
+
   return (
-    <div className="flex-1 w-full flex flex-col items-center justify-between p-4 sm:p-6 bg-gradient-to-b from-sky-300 via-amber-100 to-emerald-200 select-none overflow-hidden text-center relative">
-      {/* Decorative Cloud elements */}
-      <div className="absolute top-4 left-6 w-20 h-10 bg-white/70 rounded-full blur-[1px] animate-pulse" />
-      <div className="absolute top-12 right-8 w-24 h-12 bg-white/70 rounded-full blur-[1px] animate-pulse delay-700" />
-      <div className="absolute top-28 left-4 w-16 h-8 bg-white/50 rounded-full blur-[1px]" />
+    <div className="flex-1 min-h-[100dvh] w-full flex flex-col items-center justify-center px-4 py-6 sm:p-8 bg-gradient-to-b from-[#DCEEFF] via-[#F5F8FF] to-[#EFE9FF] select-none overflow-hidden text-center relative">
+      {/* Soft Ambient Background Shapes */}
+      <div className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 rounded-full bg-[#4C91E8]/15" />
+      <div className="pointer-events-none absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-[#9274E8]/15" />
 
-      {/* Top Badge */}
-      <div className="pt-2 z-10">
-        <span className="inline-flex items-center gap-1.5 bg-white/90 text-amber-800 font-extrabold text-xs sm:text-sm px-4 py-1.5 rounded-full shadow-sm border border-amber-200">
-          <Sparkles className="w-4 h-4 text-amber-500 fill-amber-400" />
-          Ages 2–8 • Early Learning Adventure
-        </span>
-      </div>
-
-      {/* Center Hero Mascot & Logo Lockup */}
-      <div className="flex-1 flex flex-col items-center justify-center my-4 z-10 max-w-md w-full">
-        {/* Mascot Banner from user provided asset */}
-        <div className="relative mb-3 group">
-          <div className="w-64 sm:w-72 md:w-80 h-44 sm:h-48 rounded-3xl overflow-hidden shadow-2xl border-4 border-white bg-gradient-to-tr from-sky-400 to-indigo-500 flex items-center justify-center relative">
-            <img
-              src="/assets/aistudio/Kids_Coloring_and_Learning_Games_Icon_Sheet_56bb7825.png"
-              alt="Kids Coloring and Learning Games Characters"
-              className="w-full h-full object-cover object-top scale-105 transition-transform duration-500 group-hover:scale-110"
-              onError={(e) => {
-                // If local image fails, show SVG mascot
-                (e.target as HTMLElement).style.display = 'none';
-              }}
-            />
-          </div>
-          {/* 3D floating stars */}
-          <div className="absolute -top-3 -right-3 w-10 h-10 bg-amber-400 rounded-full border-2 border-white shadow-lg flex items-center justify-center text-lg animate-bounce">
-            ⭐
-          </div>
-          <div className="absolute -bottom-2 -left-2 w-9 h-9 bg-rose-400 rounded-full border-2 border-white shadow-lg flex items-center justify-center text-lg animate-pulse">
-            🎨
-          </div>
-        </div>
-
-        {/* 3D App Title */}
-        <div className="space-y-1 mb-2">
-          <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-indigo-900 tracking-tight drop-shadow-md">
-            Kids Coloring
-          </h1>
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-rose-500 tracking-tight drop-shadow-sm">
-            & Learning Games
-          </h2>
-          <p className="text-sm sm:text-base font-bold text-amber-800 flex items-center justify-center gap-2 pt-1">
-            <span>Play</span> • <span>Learn</span> • <span>Grow</span>
-          </p>
-        </div>
-      </div>
-
-      {/* Start Button & Safety Indicators */}
-      <div className="w-full max-w-xs space-y-4 pb-2 z-10">
-        <button
-          onClick={() => {
-            sounds.playFanfare();
-            onStart();
-          }}
-          className="cartoon-btn-3d w-full py-4 px-6 rounded-3xl bg-gradient-to-r from-emerald-400 via-green-500 to-emerald-500 hover:from-emerald-500 hover:to-green-600 text-white font-black text-xl sm:text-2xl shadow-[0_8px_0_#15803d,0_15px_20px_rgba(0,0,0,0.2)] active:translate-y-2 active:shadow-[0_2px_0_#15803d] border-2 border-green-300 flex items-center justify-center gap-3 cursor-pointer transition-all"
+      <div className="relative z-10 w-full max-w-lg mx-auto flex flex-col items-center gap-5 sm:gap-6">
+        {/* Clean Eyebrow */}
+        <motion.div
+          initial={{ opacity: 0, y: -12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={BOUNCY_CARD_SPRING}
+          className="inline-flex items-center gap-2 bg-white text-[#263650] font-bold text-xs sm:text-sm px-4 py-2 rounded-full shadow-xs border border-[#DCE6F7]"
         >
-          <div className="w-10 h-10 rounded-full bg-white text-emerald-600 flex items-center justify-center shadow-inner">
-            <Play className="w-6 h-6 fill-emerald-600 ml-0.5" />
-          </div>
-          <span className="tracking-wide">START PLAYING!</span>
-        </button>
+          <span className="text-base">{avatar.emoji}</span>
+          <span>Ages 2–8 · Ultra-HD 3D Cartoon World</span>
+        </motion.div>
 
-        {/* Safety trust markers */}
-        <div className="flex items-center justify-center gap-4 text-[11px] font-bold text-slate-600">
-          <span className="flex items-center gap-1 bg-white/70 px-2.5 py-1 rounded-full shadow-xs">
-            <Shield className="w-3.5 h-3.5 text-emerald-600" />
-            Kid-Safe & Ad-Free
-          </span>
-          <span className="flex items-center gap-1 bg-white/70 px-2.5 py-1 rounded-full shadow-xs">
-            <WifiOff className="w-3.5 h-3.5 text-sky-600" />
-            Works Offline
-          </span>
-          <span className="flex items-center gap-1 bg-white/70 px-2.5 py-1 rounded-full shadow-xs">
-            <Heart className="w-3.5 h-3.5 text-rose-500 fill-rose-500" />
-            Ages 2–8
-          </span>
-        </div>
+        {/* Crisp 3D Cartoon Hero Showcase */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.92, y: 16 }}
+          animate={{ opacity: 1, scale: 1, y: 0 }}
+          transition={{ ...BOUNCY_CARD_SPRING, delay: 0.05 }}
+          className="relative w-full group"
+        >
+          <div className="w-full max-w-[440px] mx-auto aspect-[16/10] rounded-[28px] overflow-hidden shadow-[0_20px_44px_-12px_rgba(38,54,80,0.22),0_6px_0_rgba(255,255,255,0.9)] border-4 border-white bg-gradient-to-tr from-[#4C91E8] to-[#9274E8] flex items-center justify-center relative">
+            {!imgFailed ? (
+              <img
+                src={splash8dHero}
+                alt="3D cartoon lion cub, baby dinosaur holding a golden star, and bunny painting a rainbow"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+                onError={() => setImgFailed(true)}
+              />
+            ) : (
+              <div className="flex flex-col items-center justify-center gap-2 text-white p-4">
+                <div className="flex items-center gap-3 text-4xl">
+                  <span>🦁</span>
+                  <span>🎨</span>
+                  <span>🦕</span>
+                </div>
+                <span className="text-xs font-bold tracking-wide uppercase">
+                  Play · Color · Learn
+                </span>
+              </div>
+            )}
+            <div className="ui-8d-gloss absolute inset-0 pointer-events-none" />
+          </div>
+
+          <motion.div
+            animate={{ y: [0, -6, 0] }}
+            transition={{ repeat: Infinity, duration: 3, ease: 'easeInOut' }}
+            className="absolute -top-3 right-2 sm:right-5 w-12 h-12 bg-gradient-to-b from-[#FFE5A5] to-[#F59E0B] rounded-[16px] border-2 border-white shadow-[0_6px_14px_rgba(38,54,80,0.2)] flex items-center justify-center text-xl"
+          >
+            ⭐
+          </motion.div>
+          <motion.div
+            animate={{ y: [0, 6, 0] }}
+            transition={{ repeat: Infinity, duration: 3.3, ease: 'easeInOut' }}
+            className="absolute -bottom-3 left-2 sm:left-5 w-12 h-12 bg-gradient-to-b from-[#FCE8DE] to-[#E57B52] rounded-[16px] border-2 border-white shadow-[0_6px_14px_rgba(38,54,80,0.2)] flex items-center justify-center text-xl"
+          >
+            🎨
+          </motion.div>
+        </motion.div>
+
+        {/* Studio Title */}
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ ...BOUNCY_CARD_SPRING, delay: 0.12 }}
+          className="space-y-2"
+        >
+          <h1 className="text-3xl sm:text-5xl font-extrabold text-[#263650] tracking-tight leading-[1.1] [text-wrap:balance]">
+            Kids Studio
+            <span className="block text-[#4C91E8] mt-1">Play, Color &amp; Learn</span>
+          </h1>
+          <p className="text-sm sm:text-base font-semibold text-[#77859A] pt-1">
+            265 Coloring Pages · ABC · Numbers · Hindi · Puzzles
+          </p>
+        </motion.div>
+
+        {/* Quick Age Mode Selector */}
+        {settings && onUpdateSettings && (
+          <div className="w-full max-w-sm bg-white p-1.5 rounded-[22px] border-2 border-[#DCE6F7] shadow-xs grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => handleSelectAge('toddler')}
+              className={`min-h-[48px] px-3 py-2 rounded-[16px] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                isToddler
+                  ? 'bg-[#4C91E8] text-white shadow-xs'
+                  : 'text-[#77859A] hover:bg-[#DCEEFF]/50 hover:text-[#263650]'
+              }`}
+            >
+              <span>🐣</span>
+              <span>Ages 2–4 Easy</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectAge('preschool')}
+              className={`min-h-[48px] px-3 py-2 rounded-[16px] text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+                !isToddler
+                  ? 'bg-[#9274E8] text-white shadow-xs'
+                  : 'text-[#77859A] hover:bg-[#EFE9FF]/50 hover:text-[#263650]'
+              }`}
+            >
+              <span>🚀</span>
+              <span>Ages 5–8 Explorer</span>
+            </button>
+          </div>
+        )}
+
+        {/* Primary CTA */}
+        <motion.div
+          initial={{ opacity: 0, y: 14, scale: 0.94 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ ...BOUNCY_CARD_SPRING, delay: 0.18 }}
+          className="w-full max-w-xs space-y-3"
+        >
+          <motion.button
+            whileHover={{ scale: 1.02, y: -2 }}
+            whileTap={{ scale: 0.96, y: 2 }}
+            transition={BOUNCY_TAP_SPRING}
+            onClick={() => {
+              sounds.playFanfare();
+              onStart();
+            }}
+            className="cartoon-btn-3d ui-hero-shine w-full min-h-[58px] py-3.5 px-6 rounded-[22px] bg-gradient-to-b from-[#4C91E8] to-[#3A7FD6] text-white font-extrabold text-lg sm:text-xl shadow-[0_7px_0_#2B64B0,0_18px_28px_-6px_rgba(76,145,232,0.42),inset_0_2px_0_rgba(255,255,255,0.5)] border-2 border-[#B8D8FF] flex items-center justify-center gap-3 cursor-pointer whitespace-nowrap"
+          >
+            <span className="w-10 h-10 rounded-[14px] bg-white text-[#4C91E8] flex items-center justify-center shadow-inner shrink-0">
+              <Play className="w-5 h-5 fill-[#4C91E8] ml-0.5" />
+            </span>
+            <span className="tracking-wide">START LEARNING</span>
+          </motion.button>
+
+          <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs font-semibold text-[#77859A]">
+            <span className="inline-flex items-center gap-1">
+              <Shield className="w-3.5 h-3.5 text-[#4C91E8]" />
+              Kid-Safe
+            </span>
+            <span className="text-[#C7D5EB]">·</span>
+            <span className="inline-flex items-center gap-1">
+              <WifiOff className="w-3.5 h-3.5 text-[#9274E8]" />
+              Works Offline
+            </span>
+            <span className="text-[#C7D5EB]">·</span>
+            <span className="inline-flex items-center gap-1">
+              <Heart className="w-3.5 h-3.5 text-[#E57B52] fill-[#E57B52]" />
+              Bilingual Voice
+            </span>
+          </div>
+        </motion.div>
+      </div>
+
+      {/* Clearly separated COPPA-safe Google Play Families bottom banner */}
+      <div className="relative z-10 w-full max-w-lg mx-auto mt-6">
+        <AdMobBanner format="banner" />
       </div>
     </div>
   );

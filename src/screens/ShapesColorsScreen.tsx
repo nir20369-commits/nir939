@@ -1,5 +1,11 @@
 import React, { useState, useRef, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
+import {
+  BOUNCY_CARD_SPRING,
+  BOUNCY_TAP_SPRING,
+} from '../components/SpringMotion';
+import { triggerMagicBurstFromElement } from '../components/MagicSpellBurst';
 import {
   Volume2,
   Sparkles,
@@ -18,6 +24,9 @@ import {
 import { markActivityCompleted } from '../services/progressDatabase';
 import { sounds, speakText } from '../services/soundEffects';
 import { triggerCelebration } from '../components/ConfettiExplosion';
+import { AdMobBanner } from '../components/AdMobBanner';
+import { GameHeroBanner } from '../components/GameHeroBanner';
+import shapesColorsHeroPromax from '../assets/images/shapes_colors_hero_promax_1798030792209.jpg';
 
 interface ShapesColorsScreenProps {
   onBack: () => void;
@@ -408,10 +417,16 @@ export const ShapesColorsScreen: React.FC<ShapesColorsScreenProps> = ({
     speakText(`${item.name}! ${item.description}`);
   };
 
-  const handleColorFillTap = (colorHex: string) => {
+  const handleColorFillTap = (colorHex: string, e?: React.MouseEvent<HTMLElement>) => {
     sounds.playBloop();
     setCustomShapeColor(colorHex);
     onStarEarned(1);
+    if (e?.currentTarget) {
+      triggerMagicBurstFromElement(e.currentTarget, 'card', colorHex, {
+        x: e.clientX,
+        y: e.clientY,
+      });
+    }
   };
 
   // Tracing
@@ -475,92 +490,81 @@ export const ShapesColorsScreen: React.FC<ShapesColorsScreenProps> = ({
   };
 
   return (
-    <div className="flex-1 w-full bg-[#FFF9F0] text-[#29354A] p-2 sm:p-4 flex flex-col justify-between overflow-y-auto select-none">
+    <div className="flex-1 w-full text-[#1A2B49] p-3.5 sm:p-6 flex flex-col justify-between overflow-y-auto select-none gap-4">
+      <div className="max-w-5xl w-full mx-auto">
+        <GameHeroBanner
+          imageSrc={shapesColorsHeroPromax}
+          imageAlt="3D smiling geometric shape characters painting a pastel rainbow on clouds"
+          kicker="17 Shapes & Color Mixing"
+          title="Shapes & Colors World"
+          subtitle="Aakar aur sundar rang pehchano, trace karo aur mix karo!"
+          voiceGuide="Shapes and Colors World! Circle, Square, Triangle aur rang mix karna seekho!"
+          borderClassName="border-[#F4D885]"
+          compact
+        />
+      </div>
+
       {/* Mode Navigation Tabs */}
-      <div className="flex items-center justify-center gap-1.5 max-w-sm sm:max-w-md w-full mx-auto mb-2">
-        <button
-          onClick={() => {
-            sounds.playTap();
-            setScreenMode('shapes');
-          }}
-          className={`cartoon-btn-3d px-3 py-1.5 rounded-2xl font-black text-xs transition-all cursor-pointer flex items-center gap-1 border ${
-            screenMode === 'shapes'
-              ? 'bg-[#B9A2FF] text-white shadow-[0_3px_0_#5e3ec4] border-[#8a68f0]'
-              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          <Shapes className="w-3.5 h-3.5" />
-          <span>17 Shapes</span>
-        </button>
-
-        <button
-          onClick={() => {
-            sounds.playTap();
-            setScreenMode('colors');
-          }}
-          className={`cartoon-btn-3d px-3 py-1.5 rounded-2xl font-black text-xs transition-all cursor-pointer flex items-center gap-1 border ${
-            screenMode === 'colors'
-              ? 'bg-[#B9A2FF] text-white shadow-[0_3px_0_#5e3ec4] border-[#8a68f0]'
-              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          <Palette className="w-3.5 h-3.5" />
-          <span>Learn Colors</span>
-        </button>
-
-        <button
-          onClick={() => {
-            sounds.playTap();
-            setScreenMode('mix');
-          }}
-          className={`cartoon-btn-3d px-3 py-1.5 rounded-2xl font-black text-xs transition-all cursor-pointer flex items-center gap-1 border ${
-            screenMode === 'mix'
-              ? 'bg-[#B9A2FF] text-white shadow-[0_3px_0_#5e3ec4] border-[#8a68f0]'
-              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          <FlaskConical className="w-3.5 h-3.5" />
-          <span>Mix Colors</span>
-        </button>
-
-        <button
-          onClick={() => {
-            sounds.playTap();
-            setScreenMode('quiz');
-          }}
-          className={`cartoon-btn-3d px-3 py-1.5 rounded-2xl font-black text-xs transition-all cursor-pointer flex items-center gap-1 border ${
-            screenMode === 'quiz'
-              ? 'bg-[#B9A2FF] text-white shadow-[0_3px_0_#5e3ec4] border-[#8a68f0]'
-              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-          }`}
-        >
-          <HelpCircle className="w-3.5 h-3.5" />
-          <span>Find Shape</span>
-        </button>
+      <div className="max-w-5xl w-full mx-auto ks-home-section-glass rounded-[22px] p-1.5 sm:p-2.5 grid grid-cols-4 gap-1.5 sm:gap-2">
+        {[
+          { id: 'shapes' as const, label: '17 Shapes', icon: Shapes },
+          { id: 'colors' as const, label: 'Colors', icon: Palette },
+          { id: 'mix' as const, label: 'Mix Lab', icon: FlaskConical },
+          { id: 'quiz' as const, label: 'Find', icon: HelpCircle },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const isActive = screenMode === tab.id;
+          return (
+            <motion.button
+              key={tab.id}
+              type="button"
+              whileHover={{ y: -1.5 }}
+              whileTap={{ scale: 0.96 }}
+              transition={BOUNCY_TAP_SPRING}
+              onClick={() => {
+                sounds.playTap();
+                setScreenMode(tab.id);
+              }}
+              className={`min-h-[44px] px-1.5 sm:px-3.5 py-2 rounded-[14px] sm:rounded-[16px] font-extrabold text-[11px] sm:text-sm cursor-pointer flex items-center justify-center gap-1 sm:gap-1.5 border transition-colors whitespace-nowrap ${
+                isActive
+                  ? 'bg-gradient-to-b from-[#A88BFF] to-[#7B59DC] text-white shadow-[0_6px_14px_-4px_rgba(123,89,220,0.45)] border-[#9778F6]'
+                  : 'bg-white/85 text-[#1A2B49] border-white hover:bg-purple-50'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span className="truncate">{tab.label}</span>
+            </motion.button>
+          );
+        })}
       </div>
 
       {/* 1. SHAPES LEARNING & TRACING */}
       {screenMode === 'shapes' && (
-        <div className="flex-1 max-w-sm sm:max-w-md w-full mx-auto flex flex-col items-center justify-center my-0.5">
-          <div className="w-full bg-white rounded-3xl p-4 sm:p-5 border-4 border-purple-300 shadow-xl flex flex-col items-center text-center relative">
+        <div className="flex-1 max-w-5xl w-full mx-auto flex flex-col items-center justify-center">
+          <div className="ui-8d-card-spring w-full max-w-3xl rounded-[28px] p-5 sm:p-6 border border-white/95 flex flex-col items-center text-center relative">
             {/* Audio Pronunciation Button */}
-            <button
+            <motion.button
+              type="button"
+              whileHover={{ scale: 1.06 }}
+              whileTap={{ scale: 0.92 }}
+              transition={BOUNCY_TAP_SPRING}
               onClick={() => {
                 sounds.playTap();
                 speakText(`${currentShape.name}! It is a ${currentShape.category} shape. ${currentShape.description}`);
               }}
-              className="cartoon-btn-3d absolute top-3.5 right-3.5 w-10 h-10 rounded-2xl bg-amber-400 hover:bg-amber-500 text-amber-950 flex items-center justify-center shadow-xs border-b-2 border-amber-600 cursor-pointer"
+              aria-label={`Hear ${currentShape.name}`}
+              className="absolute top-4 right-4 w-11 h-11 rounded-[15px] bg-amber-400 hover:bg-amber-500 text-amber-950 flex items-center justify-center shadow-xs border-b-[3px] border-amber-600 cursor-pointer"
             >
               <Volume2 className="w-5 h-5 stroke-[2.5]" />
-            </button>
+            </motion.button>
 
             {/* Shape Category Tag */}
-            <div className="bg-purple-100 text-purple-900 px-3 py-0.5 rounded-full text-xs font-black mb-1">
-              {currentShape.category} Shape ({selectedShapeIndex + 1} of 17)
+            <div className="text-xs font-extrabold text-[#7B59DC] uppercase tracking-wider mb-2">
+              {currentShape.category} Shape · {selectedShapeIndex + 1} of 17
             </div>
 
             {/* Interactive Shape Display with Finger Tracing Layer */}
-            <div className="relative w-44 h-44 rounded-3xl bg-purple-50/70 border-3 border-purple-200 flex items-center justify-center overflow-hidden my-1 shadow-inner">
+            <div className="relative w-44 h-44 sm:w-48 sm:h-48 rounded-[24px] bg-gradient-to-b from-purple-50/90 to-sky-50/70 border-2 border-white flex items-center justify-center overflow-hidden my-1 shadow-inner">
               {/* Visual SVG render */}
               <div className="pointer-events-none drop-shadow-md">
                 {currentShape.renderVisual(customShapeColor || currentShape.colorHex)}
@@ -581,69 +585,87 @@ export const ShapesColorsScreen: React.FC<ShapesColorsScreenProps> = ({
               />
             </div>
 
-            <h3 className="text-2xl font-black text-slate-800 tracking-wide mt-1">
+            <h3 className="font-['Fredoka','Nunito',sans-serif] text-2xl sm:text-3xl font-bold text-[#1A2B49] tracking-wide mt-2">
               {currentShape.name}
             </h3>
 
-            <p className="text-xs font-semibold text-slate-600 mt-1 max-w-xs">
+            <p className="text-xs sm:text-sm font-semibold text-[#5C6F8C] mt-1 max-w-sm">
               {currentShape.description}
             </p>
 
-            {/* Real World Example Badge */}
-            <div className="mt-2 bg-amber-50 text-amber-950 px-3 py-1.5 rounded-2xl border border-amber-200 text-xs font-bold flex items-center gap-2">
+            {/* Real World Example */}
+            <div className="mt-2.5 bg-[#FFF9E6] text-amber-950 px-3.5 py-2 rounded-[16px] border border-amber-200/80 text-xs font-bold flex items-center gap-2">
               <span className="text-xl">{currentShape.exampleIcon}</span>
               <span>Real World: {currentShape.realWorldExample}</span>
             </div>
 
             {/* Tap To Color Palette */}
-            <div className="mt-3 w-full pt-2 border-t border-slate-100">
-              <span className="text-[11px] font-black text-slate-500 mb-1 block">
-                Tap a color to fill this shape:
+            <div className="mt-3.5 w-full pt-3 border-t border-[#E6EEF9]">
+              <span className="text-xs font-extrabold text-[#5C6F8C] mb-2 block">
+                Tap a color to fill or trace {currentShape.name}:
               </span>
-              <div className="flex items-center justify-center gap-1.5 flex-wrap">
+              <div className="flex items-center justify-center gap-2 flex-wrap">
                 {['#ef4444', '#3b82f6', '#22c55e', '#eab308', '#f97316', '#a855f7', '#ec4899', '#06b6d4'].map((hex) => (
-                  <button
+                  <motion.button
                     key={hex}
-                    onClick={() => handleColorFillTap(hex)}
+                    type="button"
+                    data-magic-fx="custom"
+                    whileHover={{ scale: 1.15, y: -2 }}
+                    whileTap={{ scale: 0.9 }}
+                    transition={BOUNCY_TAP_SPRING}
+                    onClick={(e) => handleColorFillTap(hex, e)}
                     style={{ backgroundColor: hex }}
-                    className="w-7 h-7 rounded-full border-2 border-white shadow-xs hover:scale-125 transition-transform cursor-pointer"
+                    aria-label={`Color ${hex}`}
+                    className={`w-9 h-9 sm:w-10 sm:h-10 rounded-full border-2 border-white shadow-sm cursor-pointer ${
+                      customShapeColor === hex ? 'ring-2 ring-[#4C91E8] scale-110' : ''
+                    }`}
                   />
                 ))}
-                <button
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.92 }}
+                  transition={BOUNCY_TAP_SPRING}
                   onClick={clearTraceCanvas}
-                  className="p-1.5 rounded-xl bg-slate-100 text-slate-600 cursor-pointer ml-1"
+                  className="h-10 px-3 rounded-[14px] bg-[#EFF4FC] hover:bg-[#E1EAF9] text-[#425573] cursor-pointer ml-1 inline-flex items-center gap-1 text-xs font-extrabold border border-[#DCE6F7]"
                   title="Clear tracing"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                </button>
+                  <span>Clear</span>
+                </motion.button>
               </div>
             </div>
 
             {/* Dedicated Previous & Next Shape Navigation Bar */}
-            <div className="w-full mt-3 pt-2.5 border-t border-purple-100 flex items-center justify-between gap-2">
-              <button
+            <div className="w-full mt-4 pt-3 border-t border-[#E6EEF9] flex items-center justify-between gap-2.5">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.95 }}
+                transition={BOUNCY_TAP_SPRING}
                 onClick={() => {
                   const prev = selectedShapeIndex > 0 ? selectedShapeIndex - 1 : ALL_17_SHAPES.length - 1;
                   handleSelectShape(prev);
                 }}
-                className="flex-1 py-1.5 px-3 rounded-2xl bg-purple-100 hover:bg-purple-200 text-purple-950 font-black text-xs flex items-center justify-center gap-1 cursor-pointer transition-all"
+                className="flex-1 min-h-[42px] py-2 px-3 rounded-[15px] bg-[#EFF4FC] hover:bg-[#E1EAF9] text-[#1A2B49] font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer border border-[#DCE6F7]"
               >
                 <ChevronLeft className="w-4 h-4" />
-                <span>◀ Previous Shape</span>
-              </button>
-              <span className="text-[11px] font-black text-purple-900 px-1">
+                <span>Previous Shape</span>
+              </motion.button>
+              <span className="text-xs font-extrabold text-[#7B59DC] px-1.5 tabular-nums whitespace-nowrap">
                 {selectedShapeIndex + 1} / 17
               </span>
-              <button
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.95 }}
+                transition={BOUNCY_TAP_SPRING}
                 onClick={() => {
                   const next = (selectedShapeIndex + 1) % ALL_17_SHAPES.length;
                   handleSelectShape(next);
                 }}
-                className="flex-1 py-1.5 px-3 rounded-2xl bg-purple-600 hover:bg-purple-700 text-white font-black text-xs flex items-center justify-center gap-1 cursor-pointer transition-all"
+                className="flex-1 min-h-[42px] py-2 px-3 rounded-[15px] bg-gradient-to-b from-[#9878F8] to-[#7B59DC] text-white font-extrabold text-xs flex items-center justify-center gap-1 cursor-pointer border-b-[3px] border-[#5436B0]"
               >
-                <span>Next Shape ▶</span>
+                <span>Next Shape</span>
                 <ChevronRight className="w-4 h-4" />
-              </button>
+              </motion.button>
             </div>
           </div>
         </div>
@@ -651,32 +673,43 @@ export const ShapesColorsScreen: React.FC<ShapesColorsScreenProps> = ({
 
       {/* 2. COLORS LEARNING */}
       {screenMode === 'colors' && (
-        <div className="flex-1 max-w-sm sm:max-w-md w-full mx-auto flex flex-col justify-center my-0.5">
-          <div className="bg-white rounded-3xl p-4 border-4 border-purple-300 shadow-xl space-y-3">
-            <h3 className="text-base font-black text-slate-800 text-center">
-              Explore 11 Beautiful Colors
+        <div className="flex-1 max-w-5xl w-full mx-auto flex flex-col justify-center">
+          <div className="ui-8d-card-spring rounded-[28px] p-5 sm:p-6 border border-white/95 space-y-4">
+            <h3 className="font-['Fredoka','Nunito',sans-serif] text-xl font-bold text-[#1A2B49] text-center">
+              Explore 11 Beautiful Colors · Rang pehchano!
             </h3>
-            <div className="grid grid-cols-2 gap-2 max-h-72 overflow-y-auto p-1">
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 p-0.5">
               {COLORS_DATA.map((col) => (
-                <button
+                <motion.button
                   key={col.name}
-                  onClick={() => {
+                  type="button"
+                  data-magic-fx="custom"
+                  whileHover={{ y: -3, scale: 1.02 }}
+                  whileTap={{ scale: 0.95 }}
+                  transition={BOUNCY_CARD_SPRING}
+                  onClick={(e) => {
                     sounds.playPop();
+                    triggerMagicBurstFromElement(e.currentTarget, 'card', col.hex, {
+                      x: e.clientX,
+                      y: e.clientY,
+                    });
                     speakText(`${col.name}! Objects that are ${col.name}: ${col.objects.join(', ')}`);
                   }}
-                  className="cartoon-btn-3d p-2.5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col items-start text-left cursor-pointer hover:border-purple-300 transition-all"
+                  className="p-3.5 rounded-[20px] bg-[#F6F9FF] hover:bg-white border border-[#DCE6F7] flex flex-col items-start text-left cursor-pointer shadow-xs transition-colors"
                 >
-                  <div className="flex items-center gap-2 mb-1 w-full">
+                  <div className="flex items-center gap-2.5 mb-1.5 w-full">
                     <div
                       style={{ backgroundColor: col.hex }}
-                      className="w-6 h-6 rounded-full border border-slate-300 shrink-0 shadow-xs"
+                      className="w-8 h-8 rounded-full border-2 border-white shrink-0 shadow-sm"
                     />
-                    <span className="font-black text-xs text-slate-800">{col.name}</span>
+                    <span className="font-['Fredoka','Nunito',sans-serif] font-bold text-sm text-[#1A2B49]">
+                      {col.name}
+                    </span>
                   </div>
-                  <span className="text-[10px] text-slate-500 font-bold truncate w-full">
-                    {col.objects.slice(0, 2).join(' • ')}
+                  <span className="text-[11px] text-[#5C6F8C] font-bold truncate w-full">
+                    {col.objects.slice(0, 2).join(' · ')}
                   </span>
-                </button>
+                </motion.button>
               ))}
             </div>
           </div>
@@ -685,107 +718,137 @@ export const ShapesColorsScreen: React.FC<ShapesColorsScreenProps> = ({
 
       {/* 3. VIRTUAL COLOR MIXING LAB */}
       {screenMode === 'mix' && (
-        <div className="flex-1 max-w-sm sm:max-w-md w-full mx-auto flex flex-col items-center justify-center my-0.5">
-          <div className="w-full bg-white rounded-3xl p-5 border-4 border-purple-300 shadow-xl flex flex-col items-center text-center space-y-3">
-            <h3 className="text-base font-black text-slate-800">
+        <div className="flex-1 max-w-5xl w-full mx-auto flex flex-col items-center justify-center">
+          <div className="ui-8d-card-spring w-full max-w-3xl rounded-[28px] p-5 sm:p-6 border border-white/95 flex flex-col items-center text-center space-y-4">
+            <h3 className="font-['Fredoka','Nunito',sans-serif] text-xl font-bold text-[#1A2B49]">
               🧪 Virtual Color Mixing Lab
             </h3>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs sm:text-sm font-semibold text-[#5C6F8C]">
               Pick two colors to pour together and discover what new color they create!
             </p>
 
             {/* Mixing Beakers Row */}
-            <div className="flex items-center justify-center gap-3 my-2">
+            <div className="flex flex-wrap items-center justify-center gap-4 my-2">
               {/* Beaker A */}
-              <div className="flex flex-col items-center gap-1">
+              <div className="flex flex-col items-center gap-2">
                 <div
                   style={{ backgroundColor: beakerA }}
-                  className="w-16 h-20 rounded-b-2xl border-4 border-slate-800 shadow-md flex items-center justify-center text-white font-black text-xl"
+                  className="w-18 h-22 rounded-b-[20px] rounded-t-[8px] border-4 border-[#1A2B49] shadow-md flex items-center justify-center text-white font-black text-xl transition-colors"
                 >
                   A
                 </div>
-                <div className="flex gap-1 mt-1">
+                <div className="flex gap-1.5 mt-1">
                   {['#ef4444', '#3b82f6', '#eab308', '#f8fafc'].map((c) => (
-                    <button
+                    <motion.button
                       key={c}
+                      type="button"
+                      whileTap={{ scale: 0.88 }}
+                      transition={BOUNCY_TAP_SPRING}
                       onClick={() => { sounds.playTap(); setBeakerA(c); }}
                       style={{ backgroundColor: c }}
-                      className="w-5 h-5 rounded-full border border-slate-400 cursor-pointer"
+                      aria-label={`Beaker A color ${c}`}
+                      className={`w-8 h-8 rounded-full border-2 border-white shadow-xs cursor-pointer ${
+                        beakerA === c ? 'ring-2 ring-[#4C91E8] scale-110' : ''
+                      }`}
                     />
                   ))}
                 </div>
               </div>
 
-              <span className="text-2xl font-black text-purple-700">+</span>
+              <span className="text-2xl font-black text-[#7B59DC]">+</span>
 
               {/* Beaker B */}
-              <div className="flex flex-col items-center gap-1">
+              <div className="flex flex-col items-center gap-2">
                 <div
                   style={{ backgroundColor: beakerB }}
-                  className="w-16 h-20 rounded-b-2xl border-4 border-slate-800 shadow-md flex items-center justify-center text-white font-black text-xl"
+                  className="w-18 h-22 rounded-b-[20px] rounded-t-[8px] border-4 border-[#1A2B49] shadow-md flex items-center justify-center text-white font-black text-xl transition-colors"
                 >
                   B
                 </div>
-                <div className="flex gap-1 mt-1">
+                <div className="flex gap-1.5 mt-1">
                   {['#eab308', '#3b82f6', '#ef4444', '#f8fafc'].map((c) => (
-                    <button
+                    <motion.button
                       key={c}
+                      type="button"
+                      whileTap={{ scale: 0.88 }}
+                      transition={BOUNCY_TAP_SPRING}
                       onClick={() => { sounds.playTap(); setBeakerB(c); }}
                       style={{ backgroundColor: c }}
-                      className="w-5 h-5 rounded-full border border-slate-400 cursor-pointer"
+                      aria-label={`Beaker B color ${c}`}
+                      className={`w-8 h-8 rounded-full border-2 border-white shadow-xs cursor-pointer ${
+                        beakerB === c ? 'ring-2 ring-[#4C91E8] scale-110' : ''
+                      }`}
                     />
                   ))}
                 </div>
               </div>
 
-              <span className="text-2xl font-black text-purple-700">=</span>
+              <span className="text-2xl font-black text-[#7B59DC]">=</span>
 
               {/* Result Mixed Beaker */}
-              <div className="flex flex-col items-center gap-1">
+              <div className="flex flex-col items-center gap-1.5">
                 <div
                   style={{ backgroundColor: getMixedColor(beakerA, beakerB).hex }}
-                  className="w-20 h-24 rounded-b-3xl border-4 border-slate-800 shadow-lg flex items-center justify-center text-white font-black text-2xl animate-pulse"
+                  className="w-22 h-24 rounded-b-[24px] rounded-t-[8px] border-4 border-[#1A2B49] shadow-lg flex items-center justify-center text-white font-black text-2xl transition-colors"
                 >
                   ✨
                 </div>
-                <span className="font-black text-xs text-purple-900 mt-1">
+                <span className="font-['Fredoka','Nunito',sans-serif] font-bold text-sm text-[#7B59DC] mt-1">
                   {getMixedColor(beakerA, beakerB).name}
                 </span>
               </div>
             </div>
 
-            <button
-              onClick={() => {
+            <motion.button
+              type="button"
+              data-magic-fx="custom"
+              whileHover={{ scale: 1.03 }}
+              whileTap={{ scale: 0.95 }}
+              transition={BOUNCY_TAP_SPRING}
+              onClick={(e) => {
                 sounds.playFanfare();
                 const res = getMixedColor(beakerA, beakerB);
+                triggerMagicBurstFromElement(e.currentTarget, 'spell', res.hex, {
+                  x: e.clientX,
+                  y: e.clientY,
+                });
                 speakText(`Hooray! Mixing creates ${res.name}!`);
                 onStarEarned(2);
               }}
-              className="cartoon-btn-3d py-2 px-6 rounded-2xl bg-purple-600 hover:bg-purple-700 text-white font-black text-xs shadow-xs border-b-2 border-purple-800 cursor-pointer"
+              className="min-h-[44px] py-2.5 px-6 rounded-[16px] bg-gradient-to-b from-[#9878F8] to-[#7B59DC] text-white font-extrabold text-xs sm:text-sm shadow-sm border-b-[3px] border-[#5436B0] cursor-pointer"
             >
               Listen to Result 🔊
-            </button>
+            </motion.button>
           </div>
         </div>
       )}
 
       {/* 4. FIND THE SHAPE QUIZ */}
       {screenMode === 'quiz' && (
-        <div className="flex-1 max-w-sm sm:max-w-md w-full mx-auto flex flex-col items-center justify-center my-0.5">
-          <div className="w-full bg-white rounded-3xl p-5 border-4 border-purple-300 shadow-xl flex flex-col items-center text-center space-y-3">
-            <h3 className="text-lg font-black text-slate-800">
-              Can you find the: <span className="text-purple-600">{quizTarget.name}</span>?
+        <div className="flex-1 max-w-5xl w-full mx-auto flex flex-col items-center justify-center">
+          <div className="ui-8d-card-spring w-full max-w-3xl rounded-[28px] p-5 sm:p-6 border border-white/95 flex flex-col items-center text-center space-y-4">
+            <h3 className="font-['Fredoka','Nunito',sans-serif] text-xl font-bold text-[#1A2B49]">
+              Can you find the: <span className="text-[#7B59DC]">{quizTarget.name}</span>?
             </h3>
 
-            <div className="grid grid-cols-2 gap-3 w-full my-2">
+            <div className="grid grid-cols-2 gap-3.5 w-full my-1">
               {quizOptions.map((opt) => (
-                <button
+                <motion.button
                   key={opt.id}
-                  onClick={() => {
+                  type="button"
+                  data-magic-fx="custom"
+                  whileHover={{ y: -3, scale: 1.02 }}
+                  whileTap={{ scale: 0.95 }}
+                  transition={BOUNCY_CARD_SPRING}
+                  onClick={(e) => {
                     if (opt.id === quizTarget.id) {
                       sounds.playFanfare();
                       onStarEarned(3);
                       setQuizFeedback('correct');
+                      triggerMagicBurstFromElement(e.currentTarget, 'spell', opt.colorHex, {
+                        x: e.clientX,
+                        y: e.clientY,
+                      });
                       triggerCelebration({
                         title: `Shape Found!`,
                         subtitle: `Great eye! You correctly identified the ${opt.name}!`,
@@ -800,23 +863,25 @@ export const ShapesColorsScreen: React.FC<ShapesColorsScreenProps> = ({
                       speakText(`That is the ${opt.name}. Try again!`);
                     }
                   }}
-                  className="cartoon-btn-3d p-4 rounded-3xl bg-purple-50 hover:bg-purple-100 border-2 border-purple-200 flex flex-col items-center justify-center cursor-pointer active:scale-95 transition-transform"
+                  className="p-4 rounded-[22px] bg-[#F4F8FF] hover:bg-purple-50 border border-[#DCE6F7] flex flex-col items-center justify-center cursor-pointer shadow-xs transition-colors"
                 >
-                  <div className="w-16 h-16 flex items-center justify-center pointer-events-none mb-1">
+                  <div className="w-16 h-16 flex items-center justify-center pointer-events-none mb-1.5">
                     {opt.renderVisual(opt.colorHex)}
                   </div>
-                  <span className="text-xs font-black text-slate-800">{opt.name}</span>
-                </button>
+                  <span className="font-['Fredoka','Nunito',sans-serif] text-sm font-bold text-[#1A2B49]">
+                    {opt.name}
+                  </span>
+                </motion.button>
               ))}
             </div>
 
             {quizFeedback === 'correct' && (
-              <div className="text-xs font-black text-emerald-600 bg-emerald-100 px-3 py-1.5 rounded-full animate-bounce">
+              <div className="text-xs sm:text-sm font-black text-emerald-800 bg-emerald-100 px-4 py-2 rounded-[14px] border border-emerald-300 animate-bounce">
                 Super Job! That is the {quizTarget.name}! ⭐ +3
               </div>
             )}
             {quizFeedback === 'wrong' && (
-              <div className="text-xs font-bold text-rose-600 bg-rose-100 px-3 py-1.5 rounded-full">
+              <div className="text-xs sm:text-sm font-bold text-rose-700 bg-rose-100 px-4 py-2 rounded-[14px] border border-rose-200">
                 Keep looking! You can do it!
               </div>
             )}
@@ -824,25 +889,92 @@ export const ShapesColorsScreen: React.FC<ShapesColorsScreenProps> = ({
         </div>
       )}
 
-      {/* 17 Shapes Horizontal Tray */}
+      {/* All 17 Shapes Clearly Visible Together */}
       {screenMode === 'shapes' && (
-        <div className="w-full bg-white/80 p-2 rounded-2xl border border-purple-200 shadow-xs flex items-center gap-1.5 overflow-x-auto mt-1">
+        <div className="max-w-5xl w-full mx-auto ks-home-section-glass p-3 rounded-[24px] flex flex-wrap items-center justify-center gap-2">
           {ALL_17_SHAPES.map((shape, idx) => (
-            <button
+            <motion.button
               key={shape.id}
+              type="button"
+              whileHover={{ y: -2, scale: 1.04 }}
+              whileTap={{ scale: 0.94 }}
+              transition={BOUNCY_TAP_SPRING}
               onClick={() => handleSelectShape(idx)}
-              className={`px-2.5 py-1.5 rounded-xl font-black text-xs shrink-0 flex items-center gap-1 transition-all cursor-pointer ${
+              className={`min-h-[42px] px-3 py-1.5 rounded-[14px] font-extrabold text-xs flex items-center gap-1.5 cursor-pointer border-b-[3px] transition-colors ${
                 selectedShapeIndex === idx
-                  ? 'bg-purple-600 text-white shadow-xs ring-2 ring-purple-300'
-                  : 'bg-slate-100 hover:bg-slate-200 text-slate-700'
+                  ? 'bg-gradient-to-b from-[#9878F8] to-[#7B59DC] text-white border-[#5436B0] shadow-xs'
+                  : 'bg-white/85 hover:bg-purple-50 text-[#1A2B49] border-[#DCE6F7]'
               }`}
             >
               <span>{shape.exampleIcon}</span>
               <span>{shape.name}</span>
-            </button>
+            </motion.button>
           ))}
         </div>
       )}
+
+      {/* Persistent Bottom Prev / Next Bar Across All Modes */}
+      <div className="w-full max-w-5xl mx-auto ks-home-section-glass p-2.5 rounded-[22px] flex items-center justify-between gap-2.5 shrink-0">
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.95 }}
+          transition={BOUNCY_TAP_SPRING}
+          onClick={() => {
+            sounds.playTap();
+            if (screenMode === 'shapes') {
+              const prev = selectedShapeIndex > 0 ? selectedShapeIndex - 1 : ALL_17_SHAPES.length - 1;
+              handleSelectShape(prev);
+            } else {
+              const order: ('shapes' | 'colors' | 'mix' | 'quiz')[] = ['shapes', 'colors', 'mix', 'quiz'];
+              const prevMode = order[(order.indexOf(screenMode) - 1 + order.length) % order.length];
+              setScreenMode(prevMode);
+            }
+          }}
+          className="min-h-[44px] flex-1 px-3 py-2 rounded-[15px] bg-white hover:bg-[#F3F8FF] text-[#1A2B49] font-extrabold text-xs border border-[#DCE6F7] border-b-[3px] flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+        >
+          <ChevronLeft className="w-4 h-4 shrink-0" />
+          <span>{screenMode === 'shapes' ? 'Prev Shape' : 'Prev Mode'}</span>
+        </motion.button>
+
+        <motion.button
+          type="button"
+          whileTap={{ scale: 0.95 }}
+          transition={BOUNCY_TAP_SPRING}
+          onClick={() => {
+            sounds.playPop();
+            if (screenMode === 'shapes') {
+              handleSelectShape((selectedShapeIndex + 1) % ALL_17_SHAPES.length);
+            } else if (screenMode === 'quiz') {
+              startQuizRound();
+            } else if (screenMode === 'mix') {
+              const palette = ['#ef4444', '#3b82f6', '#eab308', '#f8fafc'];
+              const nextA = palette[(palette.indexOf(beakerA) + 1) % palette.length];
+              const nextB = palette[(palette.indexOf(beakerB) + 2) % palette.length];
+              setBeakerA(nextA);
+              setBeakerB(nextB);
+              const mixed = getMixedColor(nextA, nextB);
+              speakText(`Mixing creates ${mixed.name}!`);
+            } else {
+              setScreenMode('mix');
+            }
+          }}
+          className="min-h-[44px] flex-1 px-3 py-2 rounded-[15px] bg-gradient-to-b from-[#9878F8] to-[#7B59DC] text-white font-extrabold text-xs border-b-[3px] border-[#5436B0] flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+        >
+          <span>
+            {screenMode === 'shapes'
+              ? 'Next Shape'
+              : screenMode === 'quiz'
+              ? 'Next Question'
+              : screenMode === 'mix'
+              ? 'Next Color Mix'
+              : 'Next: Mix Colors'}
+          </span>
+          <ChevronRight className="w-4 h-4 shrink-0" />
+        </motion.button>
+      </div>
+      <div className="max-w-5xl w-full mx-auto">
+        <AdMobBanner />
+      </div>
     </div>
   );
 };

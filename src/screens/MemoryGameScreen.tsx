@@ -1,10 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
-import confetti from 'canvas-confetti';
-import { Sparkles, RotateCcw, CheckCircle2, Star, Clock, Trophy, Layers, ChevronLeft, ChevronRight } from 'lucide-react';
-import { markActivityCompleted } from '../services/progressDatabase';
+import { motion } from 'framer-motion';
+import { RotateCcw, Clock, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
 import { sounds, speakText } from '../services/soundEffects';
-import { triggerCelebration } from '../components/ConfettiExplosion';
+import { fireWandConfetti, triggerCelebration } from '../components/ConfettiExplosion';
 import { recordMissionProgress } from '../services/storage';
+import { AdMobBanner } from '../components/AdMobBanner';
+import { GameHeroBanner } from '../components/GameHeroBanner';
+import { BOUNCY_CARD_SPRING, BOUNCY_TAP_SPRING } from '../components/SpringMotion';
+import { triggerMagicBurstFromElement } from '../components/MagicSpellBurst';
+import memoryGameHeroPromax from '../assets/images/memory_game_hero_promax_1798030794937.jpg';
 
 interface MemoryGameScreenProps {
   onBack: () => void;
@@ -237,7 +241,10 @@ export const MemoryGameScreen: React.FC<MemoryGameScreenProps> = ({
     initGame(activeTheme, boardSize);
   }, []);
 
-  const handleCardClick = (card: MemoryCardItem) => {
+  const handleCardClick = (
+    card: MemoryCardItem,
+    e: React.MouseEvent<HTMLButtonElement>
+  ) => {
     if (
       flippedUids.includes(card.uid) ||
       matchedPairs.includes(card.pairId) ||
@@ -246,6 +253,7 @@ export const MemoryGameScreen: React.FC<MemoryGameScreenProps> = ({
       return;
     }
 
+    const cardEl = e.currentTarget;
     sounds.playBloop();
     const nextFlipped = [...flippedUids, card.uid];
     setFlippedUids(nextFlipped);
@@ -257,6 +265,7 @@ export const MemoryGameScreen: React.FC<MemoryGameScreenProps> = ({
       if (firstCard && firstCard.pairId === card.pairId) {
         // MATCH!
         sounds.playChime();
+        triggerMagicBurstFromElement(cardEl, 'card');
         const updatedPairs = [...matchedPairs, card.pairId];
         setMatchedPairs(updatedPairs);
         setFlippedUids([]);
@@ -264,8 +273,8 @@ export const MemoryGameScreen: React.FC<MemoryGameScreenProps> = ({
         onStarEarned(2);
 
         if (updatedPairs.length === boardSize / 2) {
-          // VICTORY!
-          sounds.playFanfare();
+          // VICTORY! (triggerCelebration plays the equipped wand's unique chime + wand confetti)
+          fireWandConfetti({ particleCount: 75, spread: 80, origin: { y: 0.6 } });
           setIsWon(true);
           recordMissionProgress('play_memory', 1);
           onStarEarned(6);
@@ -288,6 +297,8 @@ export const MemoryGameScreen: React.FC<MemoryGameScreenProps> = ({
           } catch {
             // Storage fallback
           }
+        } else {
+          fireWandConfetti({ particleCount: 28, spread: 54, origin: { y: 0.68 } });
         }
       } else {
         // NO MATCH -> FLIP BACK
@@ -300,161 +311,210 @@ export const MemoryGameScreen: React.FC<MemoryGameScreenProps> = ({
   };
 
   return (
-    <div className="flex-1 w-full bg-[#FFF9F0] text-[#29354A] p-2.5 sm:p-4 flex flex-col justify-between overflow-y-auto select-none">
-      {/* 10 Themes Scroller Header */}
-      <div className="flex items-center gap-1.5 overflow-x-auto pb-1 max-w-sm sm:max-w-xl w-full mx-auto">
-        {(Object.keys(THEMES_CATALOG) as MemoryTheme[]).map((theme) => (
-          <button
-            key={theme}
-            onClick={() => initGame(theme, boardSize)}
-            className={`cartoon-btn-3d px-3 py-1.5 rounded-2xl font-black text-xs shrink-0 cursor-pointer transition-all border ${
-              activeTheme === theme
-                ? 'bg-[#B9A2FF] text-white shadow-[0_3px_0_#5e3ec4] border-[#8a68f0]'
-                : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-            }`}
-          >
-            {THEMES_CATALOG[theme].title}
-          </button>
-        ))}
+    <div className="flex-1 w-full text-[#24324D] p-3 sm:p-5 flex flex-col justify-between overflow-y-auto select-none gap-3">
+      <div className="max-w-4xl w-full mx-auto">
+        <GameHeroBanner
+          imageSrc={memoryGameHeroPromax}
+          imageAlt="3D smiling baby fox cub flipping magical pastel memory cards"
+          kicker="10 Memory Themes"
+          title="Memory Flip Adventure"
+          subtitle="Cards palto, yaad rakho aur smiling twin pairs dhoondho!"
+          voiceGuide="Memory Flip Adventure! Cards palto, yaad rakho aur sahi pairs jeeto!"
+          borderClassName="border-[#D1C2FA]"
+          compact
+        />
       </div>
 
-      {/* Dedicated Theme Cycling Navigation Bar */}
-      <div className="w-full max-w-sm sm:max-w-md mx-auto my-1 flex items-center justify-between gap-2 bg-white/95 p-1.5 rounded-2xl border-2 border-[#B9A2FF] shadow-xs">
-        <button
-          onClick={() => {
-            const themes = Object.keys(THEMES_CATALOG) as MemoryTheme[];
-            const idx = themes.indexOf(activeTheme);
-            const prev = themes[idx > 0 ? idx - 1 : themes.length - 1];
-            initGame(prev, boardSize);
-          }}
-          className="cartoon-btn-3d flex items-center gap-1 px-2.5 py-1 rounded-xl bg-purple-50 hover:bg-purple-100 text-purple-900 text-xs font-black border border-purple-300 cursor-pointer"
-        >
-          <ChevronLeft className="w-3.5 h-3.5" />
-          <span>◀ Prev Theme</span>
-        </button>
-
-        <span className="text-xs font-black text-purple-950 truncate">
-          {THEMES_CATALOG[activeTheme].title}
-        </span>
-
-        <button
-          onClick={() => {
-            const themes = Object.keys(THEMES_CATALOG) as MemoryTheme[];
-            const idx = themes.indexOf(activeTheme);
-            const next = themes[(idx + 1) % themes.length];
-            initGame(next, boardSize);
-          }}
-          className="cartoon-btn-3d flex items-center gap-1 px-2.5 py-1 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-black border border-purple-600 cursor-pointer"
-        >
-          <span>Next Theme ▶</span>
-          <ChevronRight className="w-3.5 h-3.5" />
-        </button>
+      {/* Frosted 8D Theme Selector Grid (Compact 2-column mobile grid with large thumb buttons) */}
+      <div className="max-w-4xl w-full mx-auto ks-home-section-glass rounded-[26px] p-2.5 sm:p-3">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          {(Object.keys(THEMES_CATALOG) as MemoryTheme[]).map((theme) => {
+            const isActive = activeTheme === theme;
+            return (
+              <motion.button
+                key={theme}
+                type="button"
+                whileHover={{ y: -1.5, scale: 1.02 }}
+                whileTap={{ scale: 0.94 }}
+                transition={BOUNCY_TAP_SPRING}
+                onClick={(e) => {
+                  triggerMagicBurstFromElement(e.currentTarget, 'spark');
+                  initGame(theme, boardSize);
+                }}
+                className={`ui-option-tile min-h-[46px] px-3 py-2 rounded-2xl font-black text-xs flex items-center justify-center cursor-pointer border-2 border-b-4 ${
+                  isActive
+                    ? 'ui-option-tile-active bg-gradient-to-b from-purple-400 to-violet-600 text-white border-violet-800 shadow-[0_6px_14px_-4px_rgba(124,58,237,0.45)]'
+                    : 'bg-white/90 text-slate-700 border-purple-200 hover:bg-purple-50'
+                }`}
+              >
+                <span className="truncate">{THEMES_CATALOG[theme].title}</span>
+              </motion.button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Board Size, Moves, & Timer Bar */}
-      <div className="flex items-center justify-between max-w-sm sm:max-w-md w-full mx-auto my-1 px-1">
-        <div className="flex items-center gap-1">
+      {/* Frosted 8D Difficulty, Timer & Moves Bar */}
+      <div className="max-w-4xl w-full mx-auto ks-home-section-glass rounded-[24px] p-2.5 sm:px-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+        <div className="grid grid-cols-3 gap-2 w-full sm:w-auto">
           {[8, 12, 16].map((size) => (
-            <button
+            <motion.button
               key={size}
-              onClick={() => initGame(activeTheme, size as 8 | 12 | 16)}
-              className={`cartoon-btn-3d px-2.5 py-1 rounded-xl font-black text-xs cursor-pointer ${
+              type="button"
+              whileTap={{ scale: 0.94 }}
+              transition={BOUNCY_TAP_SPRING}
+              onClick={() => {
+                sounds.playPop();
+                initGame(activeTheme, size as 8 | 12 | 16);
+              }}
+              className={`min-h-[44px] px-3 py-1.5 rounded-2xl font-black text-xs cursor-pointer border-b-[3px] whitespace-nowrap ${
                 boardSize === size
-                  ? 'bg-[#FFD65A] text-amber-950 shadow-xs border-b-2 border-amber-600'
-                  : 'bg-white text-slate-600 border border-slate-200'
+                  ? 'bg-gradient-to-b from-[#FFE071] to-[#F59E0B] text-amber-950 border-amber-700 shadow-sm'
+                  : 'bg-white/90 text-slate-700 border-slate-300 hover:bg-white'
               }`}
             >
               {size / 2} Pairs ({size === 8 ? 'Easy' : size === 12 ? 'Med' : 'Hard'})
-            </button>
+            </motion.button>
           ))}
         </div>
 
-        <div className="flex items-center gap-2 text-xs font-black text-slate-700">
-          <span className="flex items-center gap-1">
+        <div className="flex items-center justify-between sm:justify-end gap-2 text-xs font-black text-slate-700">
+          <span className="flex items-center gap-1.5 bg-white/90 px-3 py-1.5 rounded-xl border border-indigo-200 shadow-2xs tabular-nums">
             <Clock className="w-3.5 h-3.5 text-indigo-600" />
             {Math.floor(elapsedSeconds / 60)}:{(elapsedSeconds % 60).toString().padStart(2, '0')}
           </span>
-          <span>Moves: {moves}</span>
-          {bestScore && (
-            <span className="text-amber-700 font-bold bg-amber-100 px-1.5 py-0.5 rounded-md text-[10px]">
+          <span className="bg-white/90 px-3 py-1.5 rounded-xl border border-purple-200 shadow-2xs tabular-nums">
+            Moves: {moves}
+          </span>
+          {bestScore !== null && (
+            <span className="text-amber-800 font-black bg-amber-100/95 border border-amber-300 px-2.5 py-1.5 rounded-xl text-[11px] tabular-nums">
               Best: {bestScore}
             </span>
           )}
         </div>
       </div>
 
-      {/* Memory Cards Grid */}
-      <div className="flex-1 max-w-sm sm:max-w-md w-full mx-auto flex flex-col justify-center my-0.5">
-        <div className="bg-white rounded-3xl p-3 sm:p-4 border-4 border-[#B9A2FF] shadow-xl relative">
-          <div
-            className={`grid gap-2 ${
-              boardSize === 8 ? 'grid-cols-4' : boardSize === 12 ? 'grid-cols-4' : 'grid-cols-4'
-            }`}
-          >
+      {/* Frosted 8D Memory Cards Grid */}
+      <div className="flex-1 max-w-xl w-full mx-auto flex flex-col justify-center my-0.5">
+        <div className="ui-8d-card-spring bg-white/82 backdrop-blur-md rounded-[30px] p-3.5 sm:p-5 border-2 border-white/95 shadow-[0_18px_36px_-14px_rgba(37,59,105,0.22)] relative">
+          <div className="grid grid-cols-4 gap-2 sm:gap-2.5">
             {cards.map((card) => {
               const isFlipped = flippedUids.includes(card.uid) || matchedPairs.includes(card.pairId);
               const isMatched = matchedPairs.includes(card.pairId);
 
               return (
-                <button
+                <motion.button
                   key={card.uid}
-                  onClick={() => handleCardClick(card)}
+                  type="button"
+                  whileHover={!isMatched ? { y: -2, scale: 1.03 } : undefined}
+                  whileTap={!isMatched ? { scale: 0.91 } : undefined}
+                  transition={BOUNCY_CARD_SPRING}
+                  onClick={(e) => handleCardClick(card, e)}
                   disabled={isMatched}
-                  className={`cartoon-btn-3d aspect-square rounded-2xl flex items-center justify-center p-1 border-2 transition-transform cursor-pointer relative ${
+                  className={`aspect-square rounded-2xl flex items-center justify-center p-1 border-2 border-b-4 cursor-pointer relative ${
                     isMatched
-                      ? 'bg-emerald-100 border-emerald-300 scale-95 opacity-80'
+                      ? 'bg-emerald-100/95 border-emerald-400 scale-95 opacity-85'
                       : isFlipped
-                      ? `bg-gradient-to-br ${card.themeColor} text-white border-white shadow-md scale-102`
-                      : 'bg-gradient-to-br from-indigo-500 to-purple-600 border-indigo-700 hover:scale-102'
+                      ? `bg-gradient-to-br ${card.themeColor} text-white border-white shadow-md`
+                      : 'bg-gradient-to-br from-indigo-500 via-violet-500 to-purple-600 border-indigo-800 shadow-[0_6px_12px_-4px_rgba(79,70,229,0.45)]'
                   }`}
                 >
                   {isFlipped ? (
                     <div className="flex flex-col items-center justify-center text-center">
-                      <span className="text-3xl sm:text-4xl">{card.icon}</span>
-                      <span className="text-[9px] font-black leading-none mt-0.5 drop-shadow-xs line-clamp-1">
+                      <span className="text-3xl sm:text-4xl drop-shadow-xs">{card.icon}</span>
+                      <span className="text-[10px] font-black leading-none mt-1 drop-shadow-xs line-clamp-1">
                         {card.name}
                       </span>
                     </div>
                   ) : (
-                    <div className="w-7 h-7 rounded-full bg-white/20 flex items-center justify-center text-white/80 font-black text-sm">
-                      ?
+                    <div className="w-8 h-8 rounded-full bg-white/25 border border-white/40 flex items-center justify-center text-white font-black text-sm shadow-inner">
+                      <Sparkles className="w-4 h-4" />
                     </div>
                   )}
-                </button>
+                </motion.button>
               );
             })}
           </div>
 
           {/* Victory Modal Overlay */}
           {isWon && (
-            <div className="absolute inset-0 bg-white/95 rounded-3xl p-6 flex flex-col items-center justify-center text-center space-y-3 z-30 animate-in zoom-in-75 duration-200">
-              <div className="w-16 h-16 rounded-3xl bg-amber-400 text-amber-950 flex items-center justify-center text-3xl shadow-lg animate-bounce">
+            <motion.div
+              initial={{ opacity: 0, scale: 0.88 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={BOUNCY_CARD_SPRING}
+              className="absolute inset-0 bg-white/94 backdrop-blur-md rounded-[30px] p-6 flex flex-col items-center justify-center text-center space-y-3 z-30"
+            >
+              <div className="w-16 h-16 rounded-3xl bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950 flex items-center justify-center text-3xl shadow-lg border-2 border-white animate-bounce">
                 🌟
               </div>
-              <h3 className="text-xl font-black text-slate-800">
+              <h3 className="font-['Fredoka'] text-2xl font-bold text-slate-800">
                 Super Memory Star!
               </h3>
-              <p className="text-xs font-semibold text-slate-500">
+              <p className="text-xs sm:text-sm font-bold text-slate-600">
                 You matched all {boardSize / 2} pairs in {moves} moves!
               </p>
               <div className="flex items-center gap-2 pt-2">
-                <button
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.94 }}
+                  transition={BOUNCY_TAP_SPRING}
                   onClick={() => initGame(activeTheme, boardSize)}
-                  className="cartoon-btn-3d px-5 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white font-black text-xs shadow-xs border-b-2 border-indigo-800 cursor-pointer flex items-center gap-1.5"
+                  className="min-h-[48px] px-6 py-2.5 rounded-2xl bg-gradient-to-b from-indigo-500 to-indigo-700 hover:brightness-105 text-white font-black text-sm shadow-md border-b-4 border-indigo-900 cursor-pointer flex items-center gap-2"
                 >
                   <RotateCcw className="w-4 h-4" />
                   <span>Play Again</span>
-                </button>
+                </motion.button>
               </div>
-            </div>
+            </motion.div>
           )}
         </div>
       </div>
 
-      {/* Footer Info */}
-      <div className="text-center text-xs font-bold text-slate-500 py-1">
-        Flip cards and remember where friends are hiding! ⭐
+      {/* Persistent Compact 2-Column Bottom Prev / Next Theme Thumb Bar */}
+      <div className="w-full max-w-4xl mx-auto ks-home-section-glass p-2.5 rounded-[26px] shrink-0 space-y-2">
+        <div className="flex items-center justify-between px-2 text-xs font-black text-purple-950">
+          <span className="truncate">{THEMES_CATALOG[activeTheme].title}</span>
+          <span className="bg-white/90 px-2.5 py-0.5 rounded-full border border-purple-200 tabular-nums">
+            {(Object.keys(THEMES_CATALOG) as MemoryTheme[]).indexOf(activeTheme) + 1} / {Object.keys(THEMES_CATALOG).length}
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-2.5">
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.95 }}
+            transition={BOUNCY_TAP_SPRING}
+            onClick={() => {
+              const themes = Object.keys(THEMES_CATALOG) as MemoryTheme[];
+              const idx = themes.indexOf(activeTheme);
+              const prev = themes[idx > 0 ? idx - 1 : themes.length - 1];
+              sounds.playPop();
+              initGame(prev, boardSize);
+            }}
+            className="min-h-[48px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-2xl bg-white/95 hover:bg-purple-50 text-purple-900 text-xs sm:text-sm font-black border-2 border-b-4 border-purple-300 cursor-pointer whitespace-nowrap shadow-xs"
+          >
+            <ChevronLeft className="w-4 h-4 shrink-0" />
+            <span>Prev Theme</span>
+          </motion.button>
+
+          <motion.button
+            type="button"
+            whileTap={{ scale: 0.95 }}
+            transition={BOUNCY_TAP_SPRING}
+            onClick={() => {
+              const themes = Object.keys(THEMES_CATALOG) as MemoryTheme[];
+              const idx = themes.indexOf(activeTheme);
+              const next = themes[(idx + 1) % themes.length];
+              sounds.playPop();
+              initGame(next, boardSize);
+            }}
+            className="min-h-[48px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-2xl bg-gradient-to-b from-purple-500 to-violet-700 hover:brightness-105 text-white text-xs sm:text-sm font-black border-2 border-b-4 border-violet-900 cursor-pointer whitespace-nowrap shadow-sm"
+          >
+            <span>Next Theme</span>
+            <ChevronRight className="w-4 h-4 shrink-0" />
+          </motion.button>
+        </div>
       </div>
+      <AdMobBanner className="mt-1" />
     </div>
   );
 };

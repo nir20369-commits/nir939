@@ -50,13 +50,20 @@ export interface AbcAssetItem {
  * All 26 complete Alphabet Asset Objects (A to Z)
  * Single source of truth across learning screens, coloring canvases, and navigation.
  */
+const ASSET_BASE =
+  typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL
+    ? import.meta.env.BASE_URL.endsWith('/')
+      ? import.meta.env.BASE_URL
+      : `${import.meta.env.BASE_URL}/`
+    : './';
+
 export const abcData: AbcAssetItem[] = ALPHABET_ITEMS.map((item: AlphabetItemData) => {
   const letterUpper = item.letter.toUpperCase();
   const letterLower = item.letter.toLowerCase();
   const safeWord = item.word.toLowerCase().replace(/[^a-z0-9]/g, '_');
 
-  const colorPath = `/assets/alphabet/alphabet_${letterUpper}_${safeWord}_color.png`;
-  const lineartPath = `/assets/alphabet/alphabet_${letterUpper}_${safeWord}_lineart.png`;
+  const colorPath = `${ASSET_BASE}assets/alphabet/alphabet_${letterUpper}_${safeWord}_color.png`;
+  const lineartPath = `${ASSET_BASE}assets/alphabet/alphabet_${letterUpper}_${safeWord}_lineart.png`;
 
   return {
     id: letterUpper, // 'A' .. 'Z'
@@ -71,7 +78,7 @@ export const abcData: AbcAssetItem[] = ALPHABET_ITEMS.map((item: AlphabetItemDat
     themeColor: item.themeColor,
     bgGradient: item.bgGradient,
     coloringPageId: item.coloringPageId,
-    audioPath: `/audio/alphabet/${letterLower}_${safeWord}.mp3`,
+    audioPath: `./audio/alphabet/${letterLower}_${safeWord}.mp3`,
 
     coloredImagePath: colorPath,
     lineArtImagePath: lineartPath,

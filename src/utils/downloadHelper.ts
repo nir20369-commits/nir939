@@ -8,17 +8,16 @@ export interface DownloadStatus {
   message: string;
 }
 
-/**
- * Downloads the native Android Studio project ZIP file using multiple fallback strategies.
- */
-export async function downloadAndroidProjectZip(
+async function downloadZipFile(
+  filename: string,
+  label: string,
   onStatusChange?: (status: DownloadStatus) => void
 ): Promise<boolean> {
-  const filename = 'RemixKids_Native_AndroidStudio_Project.zip';
-  const fileUrl = `/${filename}`;
+  const baseUrl = import.meta.env.BASE_URL || './';
+  const fileUrl = `${baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`}${filename}`;
 
   try {
-    onStatusChange?.({ state: 'downloading', message: 'Fetching Android Studio project (7.3 MB)...' });
+    onStatusChange?.({ state: 'downloading', message: `Fetching ${label}...` });
 
     // Strategy 1: Fetch as Blob and trigger programmatic click
     const response = await fetch(fileUrl, {
@@ -99,6 +98,32 @@ export async function downloadAndroidProjectZip(
       return false;
     }
   }
+}
+
+/**
+ * Downloads the native Android Studio project ZIP file using multiple fallback strategies.
+ */
+export async function downloadAndroidProjectZip(
+  onStatusChange?: (status: DownloadStatus) => void
+): Promise<boolean> {
+  return downloadZipFile(
+    'RemixKidsColoringLearning_ANDROID_STUDIO_COMPLETE.zip',
+    'Android Studio project (~8.6 MB)',
+    onStatusChange
+  );
+}
+
+/**
+ * Downloads the complete GitHub-ready runnable source code + all assets ZIP file.
+ */
+export async function downloadGitHubSourceZip(
+  onStatusChange?: (status: DownloadStatus) => void
+): Promise<boolean> {
+  return downloadZipFile(
+    'KidsColoringLearning_GITHUB_FULL_SOURCE.zip',
+    'Full GitHub Source Code + Assets',
+    onStatusChange
+  );
 }
 
 /**

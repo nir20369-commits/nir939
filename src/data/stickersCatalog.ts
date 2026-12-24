@@ -107,6 +107,20 @@ export const STICKER_PACKS: StickerPackDef[] = [
       { id: 'royal_medal', name: 'Gold Star Medal', emoji: '🥇', category: 'royal', rarity: 'common', packId: 'royal_kingdom', packName: 'Royal Kingdom', costStars: 5, description: 'First place medal of honor!' },
     ],
   },
+  {
+    id: 'animal_safari',
+    name: 'Animal Safari',
+    emoji: '🦁',
+    description: 'Wild safari friends! Friendly lions, elephants, pandas, and foxes!',
+    priceStars: 25,
+    badgeColor: 'bg-orange-500 text-white',
+    stickers: [
+      { id: 'animal_lion', name: 'King Lion', emoji: '🦁', category: 'animals', rarity: 'epic', packId: 'animal_safari', packName: 'Animal Safari', costStars: 10, description: 'Brave king of the sunny savanna!' },
+      { id: 'animal_elephant', name: 'Baby Elephant', emoji: '🐘', category: 'animals', rarity: 'common', packId: 'animal_safari', packName: 'Animal Safari', costStars: 5, description: 'Sprays happy water splashes!' },
+      { id: 'animal_panda', name: 'Bamboo Panda', emoji: '🐼', category: 'animals', rarity: 'rare', packId: 'animal_safari', packName: 'Animal Safari', costStars: 8, description: 'Loves munching sweet bamboo!' },
+      { id: 'animal_fox', name: 'Clever Fox', emoji: '🦊', category: 'animals', rarity: 'common', packId: 'animal_safari', packName: 'Animal Safari', costStars: 5, description: 'Quick and curious forest pal!' },
+    ],
+  },
 ];
 
 export function getAllStickersCatalog(): StickerItemDef[] {
@@ -116,3 +130,67 @@ export function getAllStickersCatalog(): StickerItemDef[] {
   });
   return list;
 }
+
+export const ALL_STICKERS: StickerItemDef[] = getAllStickersCatalog();
+
+export const STICKER_THEME_CATEGORIES: { id: string; label: string; emoji: string }[] = [
+  { id: 'all', label: 'All Themes', emoji: '✨' },
+  { id: 'animals', label: 'Animals', emoji: '🐾' },
+  { id: 'space', label: 'Space', emoji: '🚀' },
+  { id: 'dino', label: 'Dinosaurs', emoji: '🦖' },
+  { id: 'magic', label: 'Magic Fairy Tales', emoji: '🧚' },
+  { id: 'food', label: 'Food', emoji: '🧁' },
+  { id: 'ocean', label: 'Ocean', emoji: '🐬' },
+  { id: 'royal', label: 'Royal', emoji: '👑' },
+];
+
+export interface AudioPackDef {
+  id: string;
+  name: string;
+  emoji: string;
+  description: string;
+  priceStars: number;
+  badgeColor: string;
+  soundType: 'jungle' | 'space' | 'magic' | 'cartoon';
+}
+
+export const AUDIO_SOUND_PACKS: AudioPackDef[] = [
+  {
+    id: 'pack_jungle',
+    name: 'Jungle Animal Sound Pack',
+    emoji: '🦁',
+    description: 'Unlock roaring lions, happy monkeys & elephant trumpets!',
+    priceStars: 30,
+    badgeColor: 'bg-emerald-500 text-white',
+    soundType: 'jungle',
+  },
+  {
+    id: 'pack_space',
+    name: 'Space Robot Voice Pack',
+    emoji: '🤖',
+    description: 'Unlock futuristic robot bleeps & cosmic rocket lasers!',
+    priceStars: 40,
+    badgeColor: 'bg-indigo-600 text-white',
+    soundType: 'space',
+  },
+  {
+    id: 'pack_magic',
+    name: 'Fairy Magic Chime Pack',
+    emoji: '🪄',
+    description: 'Unlock sparkling fairy harp arpeggios & wand sparkles!',
+    priceStars: 35,
+    badgeColor: 'bg-pink-500 text-white',
+    soundType: 'magic',
+  },
+  {
+    id: 'pack_cartoon',
+    name: 'Cartoon Comedy Sound FX',
+    emoji: '🤡',
+    description: 'Unlock funny squeaks, spring boings & giggle chimes!',
+    priceStars: 25,
+    badgeColor: 'bg-amber-500 text-white',
+    soundType: 'cartoon',
+  },
+];
+
+

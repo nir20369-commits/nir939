@@ -87,8 +87,8 @@ export interface TranslationStrings {
   progressNav: string;
   rewardsNav: string;
   settingsNav: string;
-  creativeHub: string;
-  cakeStudio: string;
+  musicPiano: string;
+  spaceDino: string;
 }
 
 export const translations: Record<LanguageCode, TranslationStrings> = {
@@ -157,8 +157,8 @@ export const translations: Record<LanguageCode, TranslationStrings> = {
     progressNav: "Progress",
     rewardsNav: "Rewards",
     settingsNav: "Setting",
-    creativeHub: "Creative Hub & Fun Games",
-    cakeStudio: "Cake Decor Studio",
+    musicPiano: "Animal Piano Band",
+    spaceDino: "Space & Dino Quiz",
   },
   hi: {
     appName: "बच्चों के रंग और सीखने के खेल",
@@ -225,8 +225,8 @@ export const translations: Record<LanguageCode, TranslationStrings> = {
     progressNav: "प्रगति",
     rewardsNav: "इनाम",
     settingsNav: "सेटिंग",
-    creativeHub: "क्रिएटिव हब और खेल",
-    cakeStudio: "केक डेकोरेशन स्टूडियो",
+    musicPiano: "एनिमल पियानो बैंड",
+    spaceDino: "अंतरिक्ष और डायनो क्विज़",
   },
   gu: {
     appName: "બાળકો માટે રંગ અને શીખવાની રમતો",
@@ -293,8 +293,8 @@ export const translations: Record<LanguageCode, TranslationStrings> = {
     progressNav: "પ્રગતિ",
     rewardsNav: "ઈનામો",
     settingsNav: "સેટિંગ",
-    creativeHub: "ક્રિએટિવ હબ અને રમતો",
-    cakeStudio: "કેક સજાવટ સ્ટુડિયો",
+    musicPiano: "એનિમલ પિયાનો બેન્ડ",
+    spaceDino: "સ્પેસ અને ડાયનો ક્વિઝ",
   },
   bn: {
     appName: "শিশুদের রঙিন ও শেখার খেলা",
@@ -361,8 +361,8 @@ export const translations: Record<LanguageCode, TranslationStrings> = {
     progressNav: "অগ্রগতি",
     rewardsNav: "পুরস্কার",
     settingsNav: "সেটিং",
-    creativeHub: "ক্রিয়েটিভ হাব",
-    cakeStudio: "কেক সাজানোর স্টুডিও",
+    musicPiano: "পিয়ানো ও মিউজিক ব্যান্ড",
+    spaceDino: "স্পেস ও ডাইনো কুইজ",
   },
   mr: {
     appName: "मुलांचे रंग भरण्याचे व शिक्षणाचे खेळ",
@@ -429,8 +429,8 @@ export const translations: Record<LanguageCode, TranslationStrings> = {
     progressNav: "प्रगती",
     rewardsNav: "बक्षिसे",
     settingsNav: "सेटिंग",
-    creativeHub: "क्रिएटिव्ह हब",
-    cakeStudio: "केक डेकोरेशन स्टुडिओ",
+    musicPiano: "पियानो आणि म्युझिक बँड",
+    spaceDino: "अंतराळ आणि डायनो क्विझ",
   },
   ta: {
     appName: "குழந்தைகளுக்கான வண்ணமும் கற்றலும்",
@@ -497,8 +497,8 @@ export const translations: Record<LanguageCode, TranslationStrings> = {
     progressNav: "முன்னேற்றம்",
     rewardsNav: "பரிசுகள்",
     settingsNav: "அமைப்பு",
-    creativeHub: "கிரியேட்டிவ் மையம்",
-    cakeStudio: "கேக் அலங்கார அரங்கம்",
+    musicPiano: "விலங்கு பியானோ இசை",
+    spaceDino: "விண்வெளி & டைனோ வினாடி வினா",
   },
   te: {
     appName: "పిల్లల రంగులు & నేర్చుకునే ఆటలు",
@@ -565,8 +565,8 @@ export const translations: Record<LanguageCode, TranslationStrings> = {
     progressNav: "పురోగతి",
     rewardsNav: "బహుమతులు",
     settingsNav: "సెట్టింగ్",
-    creativeHub: "క్రియేటివ్ హబ్",
-    cakeStudio: "కేక్ డెకరేషన్ స్టూడియో",
+    musicPiano: "యానిమల్ పియానో బ్యాండ్",
+    spaceDino: "స్పేస్ & డైనో క్విజ్",
   },
   kn: {
     appName: "ಮಕ್ಕಳ ಬಣ್ಣ ಮತ್ತು ಕಲಿಕೆಯ ಆಟಗಳು",
@@ -633,8 +633,8 @@ export const translations: Record<LanguageCode, TranslationStrings> = {
     progressNav: "ಪ್ರಗತಿ",
     rewardsNav: "ಬಹುಮಾನ",
     settingsNav: "ಸೆಟ್ಟಿಂಗ್",
-    creativeHub: "ಕ್ರಿಯೇಟಿವ್ ಹಬ್",
-    cakeStudio: "ಕೇಕ್ ಅಲಂಕಾರ ಸ್ಟುಡಿಯೋ",
+    musicPiano: "ಪ್ರಾಣಿಗಳ ಪಿಯಾನೋ ಬ್ಯಾಂಡ್",
+    spaceDino: "ಬಾಹ್ಯಾಕಾಶ ಮತ್ತು ಡೈನೋ ಕ್ವಿಜ್",
   },
   ml: {
     appName: "കുട്ടികളുടെ നിറം നൽകലും പഠന കളികളും",
@@ -701,8 +701,8 @@ export const translations: Record<LanguageCode, TranslationStrings> = {
     progressNav: "പുരോഗതി",
     rewardsNav: "സമ്മാനങ്ങൾ",
     settingsNav: "സെറ്റിംഗ്സ്",
-    creativeHub: "ക്രിയേറ്റീവ് ഹബ്ബ്",
-    cakeStudio: "കേക്ക് അലങ്കാര സ്റ്റുഡിയോ",
+    musicPiano: "ആനിമൽ പിയാനോ ബാൻഡ്",
+    spaceDino: "സ്പേസ് & ദിനോ ക്വിസ്",
   },
   pa: {
     appName: "ਬੱਚਿਆਂ ਦੇ ਰੰਗ ਅਤੇ ਸਿੱਖਣ ਵਾਲੀਆਂ ਖੇਡਾਂ",
@@ -769,8 +769,8 @@ export const translations: Record<LanguageCode, TranslationStrings> = {
     progressNav: "ਤਰੱਕੀ",
     rewardsNav: "ਇਨਾਮ",
     settingsNav: "ਸੈਟਿੰਗ",
-    creativeHub: "ਕ੍ਰਿਏਟਿਵ ਹੱਬ",
-    cakeStudio: "ਕੇਕ ਸਜਾਵਟ ਸਟੂਡੀਓ",
+    musicPiano: "ਐਨੀਮਲ ਪਿਆਨੋ ਬੈਂਡ",
+    spaceDino: "ਸਪੇਸ ਅਤੇ ਡਾਇਨੋ ਕਵਿਜ਼",
   },
   ur: {
     appName: "بچوں کے رنگ بھرنے اور سیکھنے کے کھیل",
@@ -837,8 +837,8 @@ export const translations: Record<LanguageCode, TranslationStrings> = {
     progressNav: "پیش رفت",
     rewardsNav: "انعامات",
     settingsNav: "سیٹنگ",
-    creativeHub: "تخلیقی مرکز",
-    cakeStudio: "کیک سجانے کا اسٹوڈیو",
+    musicPiano: "اینیمل پیانو بینڈ",
+    spaceDino: "اسپیس اور ڈائنو کوئز",
   },
   es: {
     appName: "Juegos de Colorear y Aprender",
@@ -905,8 +905,8 @@ export const translations: Record<LanguageCode, TranslationStrings> = {
     progressNav: "Progreso",
     rewardsNav: "Premios",
     settingsNav: "Ajustes",
-    creativeHub: "Centro Creativo",
-    cakeStudio: "Estudio de Tartas",
+    musicPiano: "Banda de Piano Animal",
+    spaceDino: "Espacio y Dinosaurios",
   },
   fr: {
     appName: "Coloriage & Jeux d'Apprentissage",
@@ -973,8 +973,8 @@ export const translations: Record<LanguageCode, TranslationStrings> = {
     progressNav: "Progrès",
     rewardsNav: "Primes",
     settingsNav: "Réglage",
-    creativeHub: "Hub Créatif",
-    cakeStudio: "Studio Gâteau",
+    musicPiano: "Piano des Animaux",
+    spaceDino: "Espace & Dinosaures",
   },
   de: {
     appName: "Kinder Mal- & Lernspiele",
@@ -1041,8 +1041,8 @@ export const translations: Record<LanguageCode, TranslationStrings> = {
     progressNav: "Fortschritt",
     rewardsNav: "Erfolge",
     settingsNav: "Optionen",
-    creativeHub: "Kreativ-Hub",
-    cakeStudio: "Kuchen-Studio",
+    musicPiano: "Tier-Klavierband",
+    spaceDino: "Weltraum & Dinos",
   },
   zh: {
     appName: "儿童涂色与启蒙学习乐园",
@@ -1109,8 +1109,8 @@ export const translations: Record<LanguageCode, TranslationStrings> = {
     progressNav: "进度",
     rewardsNav: "奖励",
     settingsNav: "设置",
-    creativeHub: "创意乐园",
-    cakeStudio: "蛋糕工坊",
+    musicPiano: "动物钢琴乐队",
+    spaceDino: "太空与恐龙探索",
   },
   ja: {
     appName: "こどもぬりえ＆ちいくゲーム",
@@ -1177,8 +1177,8 @@ export const translations: Record<LanguageCode, TranslationStrings> = {
     progressNav: "すすみぐあい",
     rewardsNav: "ごほうび",
     settingsNav: "せってい",
-    creativeHub: "クリエイティブひろば",
-    cakeStudio: "ケーキづくり",
+    musicPiano: "どうぶつピアノバンド",
+    spaceDino: "うちゅう＆きょうりゅう",
   },
   pt: {
     appName: "Jogos de Colorir e Aprender",
@@ -1245,7 +1245,7 @@ export const translations: Record<LanguageCode, TranslationStrings> = {
     progressNav: "Progresso",
     rewardsNav: "Prêmios",
     settingsNav: "Ajustes",
-    creativeHub: "Hub Criativo",
-    cakeStudio: "Estúdio de Bolo",
+    musicPiano: "Banda de Piano Animal",
+    spaceDino: "Espaço e Dinossauros",
   },
 };

@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import { Shield, X, Lock, KeyRound, Calculator } from 'lucide-react';
 import { sounds } from '../services/soundEffects';
+import { SpringModalOverlay, SpringModalPanel, BOUNCY_TAP_SPRING } from './SpringMotion';
 
 interface ParentalGateModalProps {
   isOpen: boolean;
@@ -53,8 +55,6 @@ export const ParentalGateModal: React.FC<ParentalGateModalProps> = ({
     }
   }, [isOpen, pinEnabled, configuredPin]);
 
-  if (!isOpen) return null;
-
   const handleSelectChoice = (val: number) => {
     if (val === num1 + num2) {
       sounds.playChime();
@@ -87,9 +87,12 @@ export const ParentalGateModal: React.FC<ParentalGateModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-[#FFF9F0] rounded-3xl p-6 max-w-sm w-full border-4 border-[#73DDB3] shadow-2xl relative text-center text-[#29354A]">
-        <button
+    <SpringModalOverlay isOpen={isOpen} onBackdropClick={onClose}>
+      <SpringModalPanel className="bg-[#FFF9F0] rounded-3xl p-6 max-w-sm w-full border-4 border-[#73DDB3] shadow-2xl relative text-center text-[#29354A]">
+        <motion.button
+          whileHover={{ scale: 1.1 }}
+          whileTap={{ scale: 0.9 }}
+          transition={BOUNCY_TAP_SPRING}
           onClick={() => {
             sounds.playPop();
             onClose();
@@ -98,7 +101,7 @@ export const ParentalGateModal: React.FC<ParentalGateModalProps> = ({
           aria-label="Close"
         >
           <X className="w-5 h-5" />
-        </button>
+        </motion.button>
 
         <div className="w-16 h-16 rounded-2xl bg-[#73DDB3]/20 border-2 border-[#73DDB3] text-emerald-800 flex items-center justify-center mx-auto mb-3 shadow-md">
           {mode === 'pin' ? (
@@ -146,17 +149,22 @@ export const ParentalGateModal: React.FC<ParentalGateModalProps> = ({
             {/* PIN Numeric Keypad */}
             <div className="grid grid-cols-3 gap-2 mb-3">
               {['1', '2', '3', '4', '5', '6', '7', '8', '9'].map((d) => (
-                <button
+                <motion.button
                   key={d}
                   type="button"
+                  whileHover={{ scale: 1.04 }}
+                  whileTap={{ scale: 0.92 }}
+                  transition={BOUNCY_TAP_SPRING}
                   onClick={() => handlePinDigit(d)}
                   className="cartoon-btn-3d py-2.5 rounded-2xl bg-white hover:bg-emerald-50 text-[#29354A] font-black text-lg border border-emerald-200 border-b-4 border-b-emerald-300 cursor-pointer"
                 >
                   {d}
-                </button>
+                </motion.button>
               ))}
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.92 }}
+                transition={BOUNCY_TAP_SPRING}
                 onClick={() => {
                   sounds.playTap();
                   setPinInput('');
@@ -164,16 +172,21 @@ export const ParentalGateModal: React.FC<ParentalGateModalProps> = ({
                 className="py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-600 font-black text-xs cursor-pointer"
               >
                 Clear
-              </button>
-              <button
+              </motion.button>
+              <motion.button
                 type="button"
+                whileHover={{ scale: 1.04 }}
+                whileTap={{ scale: 0.92 }}
+                transition={BOUNCY_TAP_SPRING}
                 onClick={() => handlePinDigit('0')}
                 className="cartoon-btn-3d py-2.5 rounded-2xl bg-white hover:bg-emerald-50 text-[#29354A] font-black text-lg border border-emerald-200 border-b-4 border-b-emerald-300 cursor-pointer"
               >
                 0
-              </button>
-              <button
+              </motion.button>
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.92 }}
+                transition={BOUNCY_TAP_SPRING}
                 onClick={() => {
                   sounds.playTap();
                   setPinInput((p) => p.slice(0, -1));
@@ -181,7 +194,7 @@ export const ParentalGateModal: React.FC<ParentalGateModalProps> = ({
                 className="py-2.5 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-800 font-black text-xs cursor-pointer"
               >
                 ⌫
-              </button>
+              </motion.button>
             </div>
 
             <button
@@ -216,13 +229,16 @@ export const ParentalGateModal: React.FC<ParentalGateModalProps> = ({
 
             <div className="grid grid-cols-2 gap-2.5">
               {options.map((choice) => (
-                <button
+                <motion.button
                   key={choice}
+                  whileHover={{ scale: 1.04, y: -2 }}
+                  whileTap={{ scale: 0.92, y: 2 }}
+                  transition={BOUNCY_TAP_SPRING}
                   onClick={() => handleSelectChoice(choice)}
                   className="cartoon-btn-3d py-3 px-4 rounded-2xl bg-[#54C8F5] hover:bg-[#3db8e8] text-white font-black text-xl shadow-md border-b-4 border-[#209ecc] cursor-pointer"
                 >
                   {choice}
-                </button>
+                </motion.button>
               ))}
             </div>
 
@@ -245,7 +261,7 @@ export const ParentalGateModal: React.FC<ParentalGateModalProps> = ({
         <p className="text-[11px] font-bold text-slate-500 mt-4">
           COPPA-compliant security gate to protect young learners.
         </p>
-      </div>
-    </div>
+      </SpringModalPanel>
+    </SpringModalOverlay>
   );
 };

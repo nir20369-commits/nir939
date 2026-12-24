@@ -23,7 +23,9 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -31,11 +33,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.kids.coloring.learning.R
 import com.kids.coloring.learning.data.ProgressEntity
 import com.kids.coloring.learning.localization.AppStrings
 import com.kids.coloring.learning.localization.LocalizationManager
 import com.kids.coloring.learning.sound.SoundManager
+import com.kids.coloring.learning.ui.components.AdMobBannerView
 import com.kids.coloring.learning.ui.components.ParentalGateDialog
+import com.kids.coloring.learning.voice.VoiceOverManager
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
@@ -54,6 +59,7 @@ fun HomeScreen(
 ) {
     val context = LocalContext.current
     val soundManager = remember { SoundManager.getInstance(context) }
+    val voiceOverManager = remember { VoiceOverManager.getInstance(context) }
 
     // --- Dynamic Live State Management synced with Room ProgressEntity ---
     var fallbackStars by remember { mutableIntStateOf(progress?.stars ?: 150) }
@@ -77,10 +83,10 @@ fun HomeScreen(
     var showParentGateModal by remember { mutableStateOf(false) }
     var pendingParentDestination by remember { mutableStateOf("parent_dashboard") }
 
-    // Design System Color Tokens
-    val warmBg = Color(0xFFFFF9F0)
-    val mainText = Color(0xFF29354A)
-    val mutedText = Color(0xFF64748B)
+    // Design System Color Tokens (Kids Studio Pro Max)
+    val warmBg = Color(0xFFF5F8FF)
+    val mainText = Color(0xFF263650)
+    val mutedText = Color(0xFF77859A)
 
     val rootModifier = if (showTopBar) {
         Modifier.fillMaxSize().background(warmBg).statusBarsPadding().navigationBarsPadding()
@@ -97,20 +103,20 @@ fun HomeScreen(
         if (showTopBar) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = Color(0xFFFDE68A), // Top warm yellow banner
-            shadowElevation = 2.dp
+            color = Color.White.copy(alpha = 0.94f),
+            shadowElevation = 3.dp
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 // Explore Pill
                 Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color(0xFF38BDF8),
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color(0xFF4C91E8),
                     shadowElevation = 1.dp
                 ) {
                     Row(
@@ -264,15 +270,15 @@ fun HomeScreen(
             // 1. Profile / Explorer Branding Card (Full Span)
             item(span = { GridItemSpan(2) }) {
                 Surface(
-                    shape = RoundedCornerShape(24.dp),
-                    color = Color.White.copy(alpha = 0.96f),
-                    border = BorderStroke(2.dp, Color(0xFFFDE68A)),
-                    shadowElevation = 1.5.dp
+                    shape = RoundedCornerShape(28.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.5.dp, Color(0xFFDCE6F7)),
+                    shadowElevation = 2.dp
                 ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -282,10 +288,10 @@ fun HomeScreen(
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(46.dp)
+                                    .size(48.dp)
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(Color(0xFFFEF3C7))
-                                    .border(2.dp, Color(0xFFFCD34D), RoundedCornerShape(16.dp)),
+                                    .background(Color(0xFFDCEEFF))
+                                    .border(1.5.dp, Color(0xFF4C91E8), RoundedCornerShape(16.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text("🦁", fontSize = 26.sp)
@@ -307,13 +313,13 @@ fun HomeScreen(
                             }
                         }
 
-                        // Settings Icon Button (opens parental gate)
+                        // Settings Icon Button (48dp touch target, opens parental gate)
                         Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color(0xFFF8FAFC),
-                            border = BorderStroke(1.5.dp, Color(0xFFE2E8F0)),
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color(0xFFF5F8FF),
+                            border = BorderStroke(1.5.dp, Color(0xFFDCE6F7)),
                             modifier = Modifier
-                                .size(38.dp)
+                                .size(48.dp)
                                 .clickable {
                                     soundManager.playTap()
                                     if (onOpenParentGate != null) {
@@ -328,11 +334,116 @@ fun HomeScreen(
                                 Icon(
                                     imageVector = Icons.Default.Settings,
                                     contentDescription = strings.settingNav,
-                                    tint = Color(0xFF64748B),
+                                    tint = Color(0xFF4C91E8),
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
                         }
+                    }
+                }
+            }
+
+            // 1.5 Dynamic Explorer Rank & Learning Boost Card (Full Span)
+            item(span = { GridItemSpan(2) }) {
+                val (rankEmoji, rankTitle, nextTitle, minTarget, nextTarget) = when {
+                    liveStars >= 600 -> listOf("👑", "Super Legend", "Max Rank!", 300, 600)
+                    liveStars >= 300 -> listOf("🚀", "Galaxy Genius", "Super Legend", 300, 600)
+                    liveStars >= 150 -> listOf("🌟", "Star Cadet", "Galaxy Genius", 150, 300)
+                    liveStars >= 50 -> listOf("🎨", "Creative Cub", "Star Cadet", 50, 150)
+                    else -> listOf("🐣", "Little Sprout", "Creative Cub", 0, 50)
+                }
+                val minVal = minTarget as Int
+                val maxVal = nextTarget as Int
+                val pctFraction = if (liveStars >= 600) 1f else ((liveStars - minVal).toFloat() / (maxVal - minVal).coerceAtLeast(1)).coerceIn(0.08f, 1f)
+                val starsLeft = (maxVal - liveStars).coerceAtLeast(0)
+
+                Surface(
+                    shape = RoundedCornerShape(22.dp),
+                    color = Color(0xFFEEF2FF),
+                    border = BorderStroke(2.dp, Color(0xFFC7D2FE)),
+                    shadowElevation = 1.5.dp,
+                    modifier = Modifier.clickable {
+                        soundManager.playChime()
+                        val msg = if (liveStars >= 600) {
+                            "Wow! You are a Super Legend with $liveStars stars!"
+                        } else {
+                            "You are a $rankTitle with $liveStars stars! Earn $starsLeft more stars to become a $nextTitle!"
+                        }
+                        voiceOverManager.speak(msg)
+                    }
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(Brush.horizontalGradient(listOf(Color(0xFFEEF2FF), Color(0xFFFDF2F8))))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(Brush.linearGradient(listOf(Color(0xFF6366F1), Color(0xFFEC4899)))),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(rankEmoji as String, fontSize = 18.sp)
+                                }
+                                Column {
+                                    Text(
+                                        text = "EXPLORER RANK • $liveStars ⭐",
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color(0xFF4F46E5)
+                                    )
+                                    Text(
+                                        text = rankTitle as String,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = Color(0xFF1E1B4B)
+                                    )
+                                }
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = Color(0xFF4F46E5)
+                            ) {
+                                Text(
+                                    text = "🔊 Cheer",
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                )
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(8.dp)
+                                .clip(CircleShape)
+                                .background(Color.White)
+                                .border(1.dp, Color(0xFFC7D2FE), CircleShape)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxHeight()
+                                    .fillMaxWidth(pctFraction)
+                                    .clip(CircleShape)
+                                    .background(Brush.horizontalGradient(listOf(Color(0xFF6366F1), Color(0xFFEC4899))))
+                            )
+                        }
+                        Text(
+                            text = if (liveStars >= 600) "Highest Explorer Rank Unlocked!" else "$starsLeft ⭐ to $nextTitle",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF4338CA)
+                        )
                     }
                 }
             }
@@ -406,12 +517,14 @@ fun HomeScreen(
                         )
 
                         // 7 Days Timeline Row
+                        val cycleDayRewards = listOf(50, 75, 100, 125, 150, 200, 300)
+                        val activeCycleDay = ((liveStreak - 1) % 7) + 1
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             for (day in 1..7) {
-                                val isPassed = day <= liveStreak
+                                val isPassed = day < activeCycleDay || (day == activeCycleDay && streakClaimedToday)
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
                                     color = if (isPassed) Color(0xFF10B981) else Color.White.copy(alpha = 0.2f),
@@ -432,11 +545,11 @@ fun HomeScreen(
                                         )
                                         Spacer(modifier = Modifier.height(2.dp))
                                         Text(
-                                            text = if (isPassed) "⭐" else "⭐",
+                                            text = "⭐",
                                             fontSize = 12.sp
                                         )
                                         Text(
-                                            text = if (isPassed) "✓" else "+${day * 5}⭐",
+                                            text = if (isPassed) "✓" else "+${cycleDayRewards[day - 1]}⭐",
                                             fontSize = 7.sp,
                                             fontWeight = FontWeight.ExtraBold,
                                             color = Color.White
@@ -511,9 +624,9 @@ fun HomeScreen(
                         ) {
                             DailyMissionCard(
                                 step = "Step 1",
-                                emoji = "🎨",
+                                emoji = "🎹",
                                 stars = "+15 ⭐",
-                                title = "Make a craft in Creativ...",
+                                title = "Play notes in Piano Band...",
                                 progressText = if (mission1Claimed) "1 / 1" else "0 / 1",
                                 progress = if (mission1Claimed) 1.0f else (progress?.dailyMissionStep1Progress ?: 0.0f),
                                 isClaimed = mission1Claimed,
@@ -524,7 +637,8 @@ fun HomeScreen(
                                             fallbackM1 = true
                                             fallbackStars += 15
                                         }
-                                        soundManager.playFanfare()
+                                        soundManager.playMissionCompleteCheer()
+                                        voiceOverManager.speakMissionCheer("Animal Piano Band", 15)
                                     }
                                 }
                             )
@@ -543,7 +657,8 @@ fun HomeScreen(
                                             fallbackM2 = true
                                             fallbackStars += 15
                                         }
-                                        soundManager.playFanfare()
+                                        soundManager.playMissionCompleteCheer()
+                                        voiceOverManager.speakMissionCheer("Memory Cards", 15)
                                     }
                                 }
                             )
@@ -562,7 +677,8 @@ fun HomeScreen(
                                             fallbackM3 = true
                                             fallbackStars += 15
                                         }
-                                        soundManager.playFanfare()
+                                        soundManager.playMissionCompleteCheer()
+                                        voiceOverManager.speakMissionCheer("ABC Learning", 15)
                                     }
                                 }
                             )
@@ -608,15 +724,20 @@ fun HomeScreen(
                                 )
                             }
                             Surface(
+                                onClick = {
+                                    soundManager.playPop()
+                                    onSelectActivity("rewards")
+                                },
                                 shape = RoundedCornerShape(12.dp),
-                                color = Color(0xFFE9D5FF)
+                                color = Color(0xFFFEF3C7),
+                                border = BorderStroke(1.dp, Color(0xFFF59E0B))
                             ) {
                                 Text(
-                                    text = "Collect & Win",
-                                    fontSize = 8.5.sp,
+                                    text = "🏆 Trophy Room",
+                                    fontSize = 9.sp,
                                     fontWeight = FontWeight.Black,
-                                    color = Color(0xFF6B21A8),
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    color = Color(0xFF92400E),
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                 )
                             }
                         }
@@ -984,7 +1105,7 @@ fun HomeScreen(
             }
 
             // =========================================================================
-            // SECTION D: CREATIVE SECTION (Cake Decor Studio & 15 Creative Studios)
+            // SECTION D: MUSIC & EXPLORER ZONE (Animal Piano Band & Space Dino Quiz)
             // =========================================================================
             item(span = { GridItemSpan(2) }) {
                 Column(
@@ -992,7 +1113,6 @@ fun HomeScreen(
                         .fillMaxWidth()
                         .padding(top = 6.dp)
                 ) {
-                    // Dashed line divider
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1006,9 +1126,9 @@ fun HomeScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("🎨", fontSize = 14.sp)
+                            Text("🚀", fontSize = 14.sp)
                             Text(
-                                text = "CREATIVE SECTION",
+                                text = strings.musicExplorerSection,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Black,
                                 color = mainText
@@ -1016,162 +1136,271 @@ fun HomeScreen(
                         }
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = Color(0xFFFEF3C7)
+                            color = Color(0xFFCCFBF1)
                         ) {
                             Text(
-                                text = "Creative Play",
+                                text = "11 Worlds!",
                                 fontSize = 9.sp,
                                 fontWeight = FontWeight.Black,
-                                color = Color(0xFFB45309),
+                                color = Color(0xFF0F766E),
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }
                     }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    // Illustrated Storybook Explorer Banner
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(92.dp)
+                            .clip(RoundedCornerShape(22.dp))
+                            .border(2.dp, Color(0xFFA5B4FC), RoundedCornerShape(22.dp))
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.explorer_adventure_banner),
+                            contentDescription = "Music, Space, Clocks and Science Lab",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(Color(0xCC1E1B4B), Color(0x551E1B4B), Color.Transparent)
+                                    )
+                                )
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.CenterStart
+                        ) {
+                            Column {
+                                Text(
+                                    text = "EXPLORE & DISCOVER",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = Color(0xFFFDE047)
+                                )
+                                Text(
+                                    text = "Music, Space, Clocks & Science!",
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = Color.White
+                                )
+                                Text(
+                                    text = "Tap any card to play & earn stars ⭐",
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color(0xFFE0E7FF)
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
-            // Card 10: Cake Decor Studio (Pink)
+            // Card 10: Animal Piano Band (Magenta Purple)
             item {
                 ActivityGridCard(
-                    emoji = "🎂",
-                    title = "Cake Decor Studio",
-                    subtitleBadge = "Bake, Frost & Toppers",
-                    cardBg = listOf(Color(0xFFFFF1F2), Color(0xFFFFE4E6)),
-                    borderColor = Color(0xFFF472B6),
-                    shadowColor = Color(0xFFBE185D),
-                    badgeBg = Color(0xFFFFE4E6),
-                    badgeTextColor = Color(0xFF9D174D),
+                    emoji = "🎹",
+                    title = strings.musicPiano,
+                    subtitleBadge = "Songs & Animal Sounds",
+                    cardBg = listOf(Color(0xFFFDF4FF), Color(0xFFFAE8FF)),
+                    borderColor = Color(0xFFE879F9),
+                    shadowColor = Color(0xFF9333EA),
+                    badgeBg = Color(0xFFFAE8FF),
+                    badgeTextColor = Color(0xFF7E22CE),
                     onClick = {
                         soundManager.playPop()
-                        onSelectActivity("cake_studio")
+                        onSelectActivity("music_piano")
                     }
                 )
             }
 
-            // Card 11: 15 Creative Studios (Amber Orange)
+            // Card 11: Space & Dino Quiz (Teal Cyan)
             item {
                 ActivityGridCard(
-                    emoji = "🧁",
-                    title = "15 Creative Studios",
-                    subtitleBadge = "Donuts, Cards & Crafts",
+                    emoji = "🦕",
+                    title = strings.spaceDino,
+                    subtitleBadge = "Planets, Dinos & Quiz",
+                    cardBg = listOf(Color(0xFFF0FDFA), Color(0xFFCCFBF1)),
+                    borderColor = Color(0xFF2DD4BF),
+                    shadowColor = Color(0xFF0F766E),
+                    badgeBg = Color(0xFFCCFBF1),
+                    badgeTextColor = Color(0xFF115E59),
+                    onClick = {
+                        soundManager.playPop()
+                        onSelectActivity("space_dino")
+                    }
+                )
+            }
+
+            // Card 12: Soundboard Studio (Warm Amber Orange)
+            item {
+                ActivityGridCard(
+                    emoji = "🔊",
+                    title = strings.soundboard,
+                    subtitleBadge = "Animals & Cartoon SFX",
                     cardBg = listOf(Color(0xFFFFFBEB), Color(0xFFFEF3C7)),
-                    borderColor = Color(0xFFFB923C),
-                    shadowColor = Color(0xFFC2410C),
+                    borderColor = Color(0xFFFBBF24),
+                    shadowColor = Color(0xFFD97706),
                     badgeBg = Color(0xFFFEF3C7),
+                    badgeTextColor = Color(0xFF92400E),
+                    onClick = {
+                        soundManager.playPop()
+                        onSelectActivity("soundboard")
+                    }
+                )
+            }
+
+            // Card 13: Voice Quiz Mode (Indigo Violet)
+            item {
+                ActivityGridCard(
+                    emoji = "🧠",
+                    title = strings.quizMode,
+                    subtitleBadge = "ABCs, Numbers & Colors",
+                    cardBg = listOf(Color(0xFFEEF2FF), Color(0xFFE0E7FF)),
+                    borderColor = Color(0xFF818CF8),
+                    shadowColor = Color(0xFF4F46E5),
+                    badgeBg = Color(0xFFE0E7FF),
+                    badgeTextColor = Color(0xFF3730A3),
+                    onClick = {
+                        soundManager.playPop()
+                        onSelectActivity("quiz_mode")
+                    }
+                )
+            }
+
+            // Card 14: Word Builder Spelling Lab (Warm Orange)
+            item {
+                ActivityGridCard(
+                    emoji = "📖",
+                    title = strings.wordBuilder,
+                    subtitleBadge = "Phonics & Spelling",
+                    cardBg = listOf(Color(0xFFFFF7ED), Color(0xFFFFEDD5)),
+                    borderColor = Color(0xFFFB923C),
+                    shadowColor = Color(0xFFEA580C),
+                    badgeBg = Color(0xFFFFEDD5),
                     badgeTextColor = Color(0xFF9A3412),
                     onClick = {
                         soundManager.playPop()
-                        onSelectActivity("creative_hub")
+                        onSelectActivity("word_builder")
+                    }
+                )
+            }
+
+            // Card 15: Pattern & Logic Train (Cyan Sky)
+            item {
+                ActivityGridCard(
+                    emoji = "🚂",
+                    title = strings.patternTrain,
+                    subtitleBadge = "Logic & Sequences",
+                    cardBg = listOf(Color(0xFFECFEFF), Color(0xFFCFFAFE)),
+                    borderColor = Color(0xFF22D3EE),
+                    shadowColor = Color(0xFF0891B2),
+                    badgeBg = Color(0xFFCFFAFE),
+                    badgeTextColor = Color(0xFF155E75),
+                    onClick = {
+                        soundManager.playPop()
+                        onSelectActivity("pattern_train")
+                    }
+                )
+            }
+
+            // Card 16: Clock & Time Hero (Rose Coral)
+            item {
+                ActivityGridCard(
+                    emoji = "⏰",
+                    title = strings.clockGame,
+                    subtitleBadge = "Tell Time & Routines",
+                    cardBg = listOf(Color(0xFFFFF1F2), Color(0xFFFFE4E6)),
+                    borderColor = Color(0xFFFB7185),
+                    shadowColor = Color(0xFFE11D48),
+                    badgeBg = Color(0xFFFFE4E6),
+                    badgeTextColor = Color(0xFF9F1239),
+                    onClick = {
+                        soundManager.playPop()
+                        onSelectActivity("clock_game")
+                    }
+                )
+            }
+
+            // Card 17: Nature & Science Lab (Emerald Leaf)
+            item {
+                ActivityGridCard(
+                    emoji = "🌱",
+                    title = strings.scienceLab,
+                    subtitleBadge = "Plants, Float & Eco",
+                    cardBg = listOf(Color(0xFFECFDF5), Color(0xFFD1FAE5)),
+                    borderColor = Color(0xFF34D399),
+                    shadowColor = Color(0xFF059669),
+                    badgeBg = Color(0xFFD1FAE5),
+                    badgeTextColor = Color(0xFF065F46),
+                    onClick = {
+                        soundManager.playPop()
+                        onSelectActivity("science_lab")
+                    }
+                )
+            }
+
+            // Card 18: Custom Sticker Studio (Lavender Pink)
+            item {
+                ActivityGridCard(
+                    emoji = "🪄",
+                    title = strings.stickerDesigner,
+                    subtitleBadge = "Mix & Create Stickers",
+                    cardBg = listOf(Color(0xFFFDF2F8), Color(0xFFFCE7F3)),
+                    borderColor = Color(0xFFF472B6),
+                    shadowColor = Color(0xFFDB2777),
+                    badgeBg = Color(0xFFFCE7F3),
+                    badgeTextColor = Color(0xFF9D174D),
+                    onClick = {
+                        soundManager.playPop()
+                        onSelectActivity("sticker_designer")
+                    }
+                )
+            }
+
+            // Card 19: Balloon Pop & Bubble Counting (Sky Blue)
+            item {
+                ActivityGridCard(
+                    emoji = "🎈",
+                    title = strings.balloonCounting,
+                    subtitleBadge = "Pop & Count 1–10",
+                    cardBg = listOf(Color(0xFFF0F9FF), Color(0xFFE0F2FE)),
+                    borderColor = Color(0xFF38BDF8),
+                    shadowColor = Color(0xFF0284C7),
+                    badgeBg = Color(0xFFE0F2FE),
+                    badgeTextColor = Color(0xFF075985),
+                    onClick = {
+                        soundManager.playBubblePop(1)
+                        onSelectActivity("balloon_counting")
+                    }
+                )
+            }
+
+            // Card 20: Sticker Badge Trophy Room (Golden Amber)
+            item {
+                ActivityGridCard(
+                    emoji = "🏆",
+                    title = strings.trophyRoom,
+                    subtitleBadge = "ABC, Math & Puzzle Awards",
+                    cardBg = listOf(Color(0xFFFFFBEB), Color(0xFFFEF3C7)),
+                    borderColor = Color(0xFFFBBF24),
+                    shadowColor = Color(0xFFD97706),
+                    badgeBg = Color(0xFFFEF3C7),
+                    badgeTextColor = Color(0xFF92400E),
+                    onClick = {
+                        soundManager.playPop()
+                        onSelectActivity("trophy_room")
                     }
                 )
             }
 
             // =========================================================================
-            // SECTION E: GOOGLE ADMOB TEST AD BANNER (Full Span)
+            // SECTION E: COPPA POLICY-SAFE ADMOB FAMILY BANNER (Full Span)
             // =========================================================================
             item(span = { GridItemSpan(2) }) {
-                Surface(
-                    shape = RoundedCornerShape(22.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.5.dp, Color(0xFFFDE68A)),
-                    shadowElevation = 1.dp
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        // Header info
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text("ℹ️", fontSize = 10.sp)
-                                Text(
-                                    text = "GOOGLE ADMOB TEST AD",
-                                    fontSize = 8.5.sp,
-                                    fontWeight = FontWeight.Black,
-                                    color = Color(0xFF92400E)
-                                )
-                            }
-                            Text(
-                                text = "POLICY SAFE • COPPA CERTIFIED",
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Color(0xFF059669)
-                            )
-                        }
-
-                        // Banner Content
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = Color(0xFFFEF9C3).copy(alpha = 0.5f),
-                            border = BorderStroke(1.dp, Color(0xFFFDE047))
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.weight(1f)
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(38.dp)
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .background(Color(0xFFFEF08A)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text("🎮", fontSize = 20.sp)
-                                    }
-                                    Column {
-                                        Text(
-                                            text = "Fun Learning Adventure App!",
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Black,
-                                            color = mainText,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = "Test Ad • Play 100+ ABC & Puzzle Mini Games for Free!",
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = mutedText,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = Color(0xFFEA580C),
-                                    shadowElevation = 2.dp,
-                                    modifier = Modifier.clickable {
-                                        soundManager.playPop()
-                                    }
-                                ) {
-                                    Text(
-                                        text = "INSTALL",
-                                        color = Color.White,
-                                        fontWeight = FontWeight.Black,
-                                        fontSize = 11.sp,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
+                AdMobBannerView()
             }
         }
 
@@ -1367,8 +1596,11 @@ private fun DailyCheckInCoinDialog(
                     Text("🪙", fontSize = 48.sp)
                 }
 
+                val cycleRewards = listOf(50, 75, 100, 125, 150, 200, 300)
+                val todayStars = cycleRewards[(streak.coerceAtLeast(1) - 1) % cycleRewards.size]
+
                 Text(
-                    text = "$streak-Day Streak: +25 ⭐ Bonus!",
+                    text = "$streak-Day Streak: +$todayStars ⭐ Bonus!",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Black,
                     color = Color(0xFF92400E)
@@ -1384,7 +1616,7 @@ private fun DailyCheckInCoinDialog(
                                     targetValue = rotationAnim.value + 1080f,
                                     animationSpec = tween(durationMillis = 1200, easing = FastOutSlowInEasing)
                                 )
-                                onClaimReward(25)
+                                onClaimReward(todayStars)
                                 isFlipping = false
                             }
                         }
@@ -1739,9 +1971,9 @@ private fun FullWidthLearningCard(
                     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(
                             text = title,
-                            fontSize = 14.5.sp,
-                            fontWeight = FontWeight.Black,
-                            color = Color(0xFF1E293B)
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF263650)
                         )
                         Text(
                             text = subtitle,
@@ -1860,9 +2092,9 @@ private fun ActivityGridCard(
 
                 Text(
                     text = title,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Black,
-                    color = Color(0xFF1E293B),
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFF263650),
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis

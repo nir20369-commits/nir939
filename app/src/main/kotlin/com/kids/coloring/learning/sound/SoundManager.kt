@@ -21,13 +21,28 @@ import kotlin.math.sin
 class SoundManager(context: Context) {
 
     private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences("kids_audio_prefs", Context.MODE_PRIVATE)
     private val sampleRate = 44100
     private var isMuted: Boolean = false
+    private var sfxVolume: Float = prefs.getFloat("sfx_volume", 0.85f).coerceIn(0f, 1f)
     private val activeTrackCount = AtomicInteger(0)
     private val hapticManager by lazy { com.kids.coloring.learning.haptics.HapticManager.getInstance(appContext) }
 
+    fun isMusicEnabled(): Boolean = prefs.getBoolean("bg_music_enabled", true)
+
+    fun setMusicEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean("bg_music_enabled", enabled).apply()
+    }
+
     fun setMuted(muted: Boolean) {
         isMuted = muted
+    }
+
+    fun getSfxVolume(): Float = sfxVolume
+
+    fun setSfxVolume(vol: Float) {
+        sfxVolume = vol.coerceIn(0f, 1f)
+        prefs.edit().putFloat("sfx_volume", sfxVolume).apply()
     }
 
     /**
@@ -159,8 +174,16 @@ class SoundManager(context: Context) {
      * API 24+ Compliant AudioTrack Builder synthesis with AudioManager.AUDIO_SESSION_ID_GENERATE
      */
     private fun playPcmBuffer(samples: ShortArray) {
+        if (isMuted || sfxVolume <= 0.01f) return
         if (activeTrackCount.get() >= 6) return
         activeTrackCount.incrementAndGet()
+        val scaledSamples = if (sfxVolume < 0.99f) {
+            ShortArray(samples.size) { idx ->
+                (samples[idx] * sfxVolume).toInt().toShort()
+            }
+        } else {
+            samples
+        }
         var track: AudioTrack? = null
         try {
             val audioAttributes = AudioAttributes.Builder()
@@ -177,12 +200,12 @@ class SoundManager(context: Context) {
             track = AudioTrack.Builder()
                 .setAudioAttributes(audioAttributes)
                 .setAudioFormat(audioFormat)
-                .setBufferSizeInBytes(samples.size * 2)
+                .setBufferSizeInBytes(scaledSamples.size * 2)
                 .setTransferMode(AudioTrack.MODE_STATIC)
                 .setSessionId(AudioManager.AUDIO_SESSION_ID_GENERATE)
                 .build()
 
-            track.write(samples, 0, samples.size)
+            track.write(scaledSamples, 0, scaledSamples.size)
             track.play()
 
             val trackToRelease = track
@@ -225,6 +248,281 @@ class SoundManager(context: Context) {
 
     fun playError() {
         playBoing()
+    }
+
+    /**
+     * Play clean musical note for Animal Piano Band (supports wave shapes "sine", "triangle", "square")
+     */
+    fun playMusicalNote(freq: Double, waveType: String = "triangle") {
+        hapticManager.performClickHaptic()
+        if (isMuted) return
+        CoroutineScope(Dispatchers.Default).launch {
+            val durationMs = 360
+            val numSamples = (sampleRate * (durationMs / 1000.0)).toInt()
+            val samples = ShortArray(numSamples)
+
+            for (i in 0 until numSamples) {
+                val progress = i.toDouble() / numSamples
+                val phase = (i * freq / sampleRate) % 1.0
+                val rawWave = when (waveType) {
+                    "square" -> if (phase < 0.5) 0.6 else -0.6
+                    "triangle" -> 1.0 - 4.0 * kotlin.math.abs(phase - 0.5)
+                    else -> sin(2.0 * Math.PI * phase)
+                }
+                val env = (1.0 - progress) * (1.0 - progress * 0.4)
+                samples[i] = (rawWave * Short.MAX_VALUE * 0.42 * env).toInt().toShort()
+            }
+            playPcmBuffer(samples)
+        }
+    }
+
+    /**
+     * Cute procedural animal band sound effect
+     */
+    fun playAnimalSynth(animal: String) {
+        hapticManager.performSnapHaptic()
+        if (isMuted) return
+        CoroutineScope(Dispatchers.Default).launch {
+            val baseFreq = when (animal) {
+                "cat" -> 660.0
+                "dog" -> 260.0
+                "duck" -> 420.0
+                "bird" -> 1180.0
+                "lion" -> 145.0
+                "cow" -> 150.0
+                "frog" -> 210.0
+                "elephant" -> 310.0
+                else -> 195.0
+            }
+            val durationMs = if (animal == "cow") 380 else 240
+            val numSamples = (sampleRate * (durationMs / 1000.0)).toInt()
+            val samples = ShortArray(numSamples)
+            for (i in 0 until numSamples) {
+                val p = i.toDouble() / numSamples
+                val modFreq = when (animal) {
+                    "cat" -> baseFreq + sin(p * Math.PI) * 190.0
+                    "bird" -> baseFreq + sin(p * Math.PI * 5) * 320.0
+                    "lion" -> baseFreq * (1.0 - 0.35 * p)
+                    "cow" -> baseFreq + sin(p * Math.PI) * 32.0 - p * 28.0
+                    "frog" -> baseFreq + p * 220.0
+                    "elephant" -> baseFreq + sin(p * Math.PI) * 260.0
+                    else -> baseFreq * (1.0 - 0.15 * p)
+                }
+                val angle = 2.0 * Math.PI * i * modFreq / sampleRate
+                val env = (1.0 - p)
+                samples[i] = (sin(angle) * Short.MAX_VALUE * 0.45 * env).toInt().toShort()
+            }
+            playPcmBuffer(samples)
+        }
+    }
+
+    fun playDrum() {
+        hapticManager.performSnapHaptic()
+        if (isMuted) return
+        CoroutineScope(Dispatchers.Default).launch {
+            val numSamples = (sampleRate * 0.22).toInt()
+            val samples = ShortArray(numSamples)
+            for (i in 0 until numSamples) {
+                val p = i.toDouble() / numSamples
+                val freq = 150.0 - 102.0 * p
+                val env = (1.0 - p) * (1.0 - p)
+                samples[i] = (sin(2.0 * Math.PI * i * freq / sampleRate) * Short.MAX_VALUE * 0.72 * env).toInt().toShort()
+            }
+            playPcmBuffer(samples)
+        }
+    }
+
+    fun playGuitar() = playMusicalNote(329.63, "triangle")
+    fun playBell() = playMusicalNote(880.0, "sine")
+    fun playXylophone() = playChime()
+    fun playTrumpet() = playMusicalNote(554.37, "square")
+
+    fun playCartoonLaser() {
+        hapticManager.performClickHaptic()
+        if (isMuted) return
+        CoroutineScope(Dispatchers.Default).launch {
+            val numSamples = (sampleRate * 0.24).toInt()
+            val samples = ShortArray(numSamples)
+            for (i in 0 until numSamples) {
+                val p = i.toDouble() / numSamples
+                val freq = 1200.0 * (1.0 - 0.84 * p)
+                samples[i] = (sin(2.0 * Math.PI * i * freq / sampleRate) * Short.MAX_VALUE * 0.42 * (1.0 - p)).toInt().toShort()
+            }
+            playPcmBuffer(samples)
+        }
+    }
+
+    fun playWhistle() {
+        hapticManager.performClickHaptic()
+        if (isMuted) return
+        CoroutineScope(Dispatchers.Default).launch {
+            val numSamples = (sampleRate * 0.28).toInt()
+            val samples = ShortArray(numSamples)
+            for (i in 0 until numSamples) {
+                val p = i.toDouble() / numSamples
+                val freq = 640.0 + sin(p * Math.PI) * 680.0
+                samples[i] = (sin(2.0 * Math.PI * i * freq / sampleRate) * Short.MAX_VALUE * 0.4 * (1.0 - p)).toInt().toShort()
+            }
+            playPcmBuffer(samples)
+        }
+    }
+
+    /**
+     * Celebratory joyful mission cheer & ascending triumph arpeggio
+     */
+    fun playMissionCompleteCheer() {
+        hapticManager.performLevelCompleteHaptic()
+        if (isMuted) return
+        CoroutineScope(Dispatchers.Default).launch {
+            val notes = doubleArrayOf(523.25, 659.25, 783.99, 1046.50, 1318.51, 1567.98)
+            val noteDurationMs = 95
+            val totalSamples = (sampleRate * (notes.size * noteDurationMs / 1000.0)).toInt()
+            val samples = ShortArray(totalSamples)
+            var idx = 0
+            for (freq in notes) {
+                val count = (sampleRate * (noteDurationMs / 1000.0)).toInt()
+                for (i in 0 until count) {
+                    val p = i.toDouble() / count
+                    val env = (1.0 - p * 0.7)
+                    val s = sin(2.0 * Math.PI * i * freq / sampleRate)
+                    if (idx < totalSamples) {
+                        samples[idx++] = (s * Short.MAX_VALUE * 0.5 * env).toInt().toShort()
+                    }
+                }
+            }
+            playPcmBuffer(samples)
+        }
+    }
+
+    /**
+     * Sparkling bubble pop when tapping interactive celebration stars
+     */
+    fun playStarPopBurst(pitchMultiplier: Float = 1.0f) {
+        hapticManager.performSnapHaptic()
+        if (isMuted) return
+        CoroutineScope(Dispatchers.Default).launch {
+            val durationMs = 130
+            val numSamples = (sampleRate * (durationMs / 1000.0)).toInt()
+            val samples = ShortArray(numSamples)
+            for (i in 0 until numSamples) {
+                val p = i.toDouble() / numSamples
+                val freq = (720.0 + 700.0 * p) * pitchMultiplier
+                val env = (1.0 - p)
+                samples[i] = (sin(2.0 * Math.PI * i * freq / sampleRate) * Short.MAX_VALUE * 0.48 * env).toInt().toShort()
+            }
+            playPcmBuffer(samples)
+        }
+    }
+
+    fun playCartoonBoing() {
+        hapticManager.performSnapHaptic()
+        if (isMuted) return
+        CoroutineScope(Dispatchers.Default).launch {
+            val durationMs = 220
+            val numSamples = (sampleRate * (durationMs / 1000.0)).toInt()
+            val samples = ShortArray(numSamples)
+            for (i in 0 until numSamples) {
+                val p = i.toDouble() / numSamples
+                val freq = 220.0 + sin(p * Math.PI * 5.0) * 160.0 + p * 180.0
+                val env = (1.0 - p)
+                samples[i] = (sin(2.0 * Math.PI * i * freq / sampleRate) * Short.MAX_VALUE * 0.46 * env).toInt().toShort()
+            }
+            playPcmBuffer(samples)
+        }
+    }
+
+    fun playFunnySqueak() {
+        hapticManager.performClickHaptic()
+        if (isMuted) return
+        CoroutineScope(Dispatchers.Default).launch {
+            val durationMs = 135
+            val numSamples = (sampleRate * (durationMs / 1000.0)).toInt()
+            val samples = ShortArray(numSamples)
+            for (i in 0 until numSamples) {
+                val p = i.toDouble() / numSamples
+                val freq = 880.0 + sin(p * Math.PI * 2.0) * 620.0
+                val env = sin(p * Math.PI)
+                samples[i] = (sin(2.0 * Math.PI * i * freq / sampleRate) * Short.MAX_VALUE * 0.38 * env).toInt().toShort()
+            }
+            playPcmBuffer(samples)
+        }
+    }
+
+    fun playGiggleChime() {
+        hapticManager.performSnapHaptic()
+        if (isMuted) return
+        CoroutineScope(Dispatchers.Default).launch {
+            val notes = doubleArrayOf(659.25, 783.99, 987.77, 1318.51)
+            val noteMs = 60
+            val total = (sampleRate * (notes.size * noteMs / 1000.0)).toInt()
+            val samples = ShortArray(total)
+            var idx = 0
+            for (f in notes) {
+                val cnt = (sampleRate * (noteMs / 1000.0)).toInt()
+                for (i in 0 until cnt) {
+                    val p = i.toDouble() / cnt
+                    if (idx < total) {
+                        samples[idx++] = (sin(2.0 * Math.PI * i * f / sampleRate) * Short.MAX_VALUE * 0.42 * (1.0 - p * 0.75)).toInt().toShort()
+                    }
+                }
+            }
+            playPcmBuffer(samples)
+        }
+    }
+
+    fun playBalloonBounce() {
+        if (isMuted) return
+        CoroutineScope(Dispatchers.Default).launch {
+            val durationMs = 95
+            val numSamples = (sampleRate * (durationMs / 1000.0)).toInt()
+            val samples = ShortArray(numSamples)
+            for (i in 0 until numSamples) {
+                val p = i.toDouble() / numSamples
+                val freq = 220.0 + sin(p * Math.PI) * 165.0
+                val env = (1.0 - p) * 0.6
+                samples[i] = (sin(2.0 * Math.PI * i * freq / sampleRate) * Short.MAX_VALUE * 0.25 * env).toInt().toShort()
+            }
+            playPcmBuffer(samples)
+        }
+    }
+
+    fun playBubblePop(count: Int = 1, isGolden: Boolean = false) {
+        val pitch = (0.9f + ((count.coerceIn(1, 12) - 1) * 0.06f))
+        playStarPopBurst(pitch)
+        if (isGolden) {
+            playGiggleChime()
+        }
+    }
+
+    fun playPuzzleSnapCheer() {
+        hapticManager.performSnapHaptic()
+        if (isMuted) return
+        CoroutineScope(Dispatchers.Default).launch {
+            val notes = doubleArrayOf(587.33, 880.0, 1174.66)
+            val noteMs = 65
+            val total = (sampleRate * (notes.size * noteMs / 1000.0)).toInt()
+            val samples = ShortArray(total)
+            var idx = 0
+            for (f in notes) {
+                val cnt = (sampleRate * (noteMs / 1000.0)).toInt()
+                for (i in 0 until cnt) {
+                    val p = i.toDouble() / cnt
+                    if (idx < total) {
+                        samples[idx++] = (sin(2.0 * Math.PI * i * f / sampleRate) * Short.MAX_VALUE * 0.45 * (1.0 - p)).toInt().toShort()
+                    }
+                }
+            }
+            playPcmBuffer(samples)
+        }
+    }
+
+    fun playRandomCartoonStickerSfx() {
+        when ((0..3).random()) {
+            0 -> playCartoonBoing()
+            1 -> playFunnySqueak()
+            2 -> playGiggleChime()
+            else -> playStarPopBurst(1.15f)
+        }
     }
 
     companion object {

@@ -11,8 +11,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.VolumeOff
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.*
@@ -24,13 +22,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.kids.coloring.learning.localization.AppStrings
 import com.kids.coloring.learning.localization.LocalizationManager
 import com.kids.coloring.learning.sound.SoundManager
+import com.kids.coloring.learning.ui.theme.KidsStudioColors
 
 @Composable
 fun AppHeader(
@@ -51,153 +49,204 @@ fun AppHeader(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .height(68.dp),
+            .height(72.dp),
+        color = Color.White.copy(alpha = 0.92f),
         shadowElevation = 4.dp
     ) {
         Row(
             modifier = Modifier
                 .fillMaxSize()
                 .background(
-                    Brush.horizontalGradient(
-                        listOf(Color(0xFFFFD65A), Color(0xFFFEF3C7), Color(0xFFFFD65A))
+                    Brush.verticalGradient(
+                        listOf(Color.White.copy(alpha = 0.95f), KidsStudioColors.Background.copy(alpha = 0.90f))
                     )
                 )
-                .border(BorderStroke(2.dp, Color(0xFFFDE68A).copy(alpha = 0.6f)))
-                .padding(horizontal = 10.dp, vertical = 8.dp),
+                .border(BorderStroke(1.dp, KidsStudioColors.BorderSoft))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Left: Circular Back / Explore
+            // LEFT ZONE: Mascot + Kids Studio + Welcome OR 48dp Back Button
             if (!isHomeScreen) {
                 Surface(
-                    shape = CircleShape,
-                    color = Color(0xFFFB7185),
+                    shape = RoundedCornerShape(16.dp),
+                    color = KidsStudioColors.Primary,
                     shadowElevation = 2.dp,
                     modifier = Modifier
-                        .size(36.dp)
+                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                        .height(48.dp)
                         .clickable {
                             SoundManager.getInstance(context).playPop()
                             onNavigate("home")
                         }
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = strings.back,
                             modifier = Modifier.size(18.dp),
                             tint = Color.White
                         )
+                        Text(
+                            text = strings.home,
+                            color = Color.White,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            maxLines = 1
+                        )
                     }
                 }
             } else {
-                Button(
-                    onClick = {
-                        SoundManager.getInstance(context).playPop()
-                        onNavigate("rewards")
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF54C8F5)),
-                    shape = RoundedCornerShape(16.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                    modifier = Modifier.height(34.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Icon(Icons.Default.Home, contentDescription = null, modifier = Modifier.size(13.dp), tint = Color.White)
-                        Text(strings.explore, fontWeight = FontWeight.Bold, fontSize = 10.5.sp, color = Color.White, maxLines = 1)
-                    }
-                }
-            }
-
-            // Center: Title
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = screenTitle ?: strings.appName,
-                    fontWeight = FontWeight.Black,
-                    fontSize = if (screenTitle != null) 14.sp else 11.5.sp,
-                    color = Color(0xFF29354A),
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-
-            // Right Controls
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                if (showStreak) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = Color.Transparent,
+                    Box(
                         modifier = Modifier
-                            .clickable { onNavigate("daily_rewards") }
+                            .size(44.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Brush.horizontalGradient(listOf(Color(0xFFF97316), Color(0xFFF59E0B))))
-                            .border(BorderStroke(1.5.dp, Color(0xFFFDBA74)), RoundedCornerShape(16.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(KidsStudioColors.Yellow, KidsStudioColors.Peach)
+                                )
+                            )
+                            .border(2.dp, Color.White, RoundedCornerShape(16.dp)),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
-                        ) {
-                            Icon(Icons.Default.LocalFireDepartment, contentDescription = null, tint = Color.White, modifier = Modifier.size(13.dp))
-                            Text("${dailyStreak}d", color = Color.White, fontWeight = FontWeight.Black, fontSize = 11.sp)
-                        }
+                        Text("🦁", fontSize = 22.sp)
+                    }
+                    Column(verticalArrangement = Arrangement.Center) {
+                        Text(
+                            text = "Kids Studio",
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 16.sp,
+                            color = KidsStudioColors.PrimaryText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Play, Color & Learn",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.sp,
+                            color = KidsStudioColors.SecondaryText,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
+            }
 
-                // Stars
+            // CENTER TITLE on Sub-Screens
+            if (!isHomeScreen) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 8.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = screenTitle ?: "Kids Studio",
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 15.sp,
+                        color = KidsStudioColors.PrimaryText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            // RIGHT ZONE: Golden Star Counter + Sound Toggle + Parent Zone (>=48dp targets)
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                // Dedicated Golden 3D Star Badge
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color(0xFFFFF9F0),
-                    border = BorderStroke(1.5.dp, Color(0xFFFDE68A)),
-                    modifier = Modifier.clickable { onNavigate("rewards") }
+                    shape = RoundedCornerShape(100.dp),
+                    color = KidsStudioColors.Yellow,
+                    border = BorderStroke(1.5.dp, Color(0xFFF4C86A)),
+                    modifier = Modifier
+                        .height(48.dp)
+                        .defaultMinSize(minWidth = 76.dp)
+                        .clickable {
+                            SoundManager.getInstance(context).playChime()
+                            onNavigate("rewards")
+                        }
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Icon(Icons.Default.Star, contentDescription = null, tint = Color(0xFFFFB703), modifier = Modifier.size(13.dp))
-                        Text("$stars", color = Color(0xFF29354A), fontWeight = FontWeight.Black, fontSize = 11.sp)
+                        Box(
+                            modifier = Modifier
+                                .size(24.dp)
+                                .clip(CircleShape)
+                                .background(KidsStudioColors.StarGold),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.Star,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                        Text(
+                            text = "$stars",
+                            color = KidsStudioColors.PrimaryText,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 14.sp,
+                            maxLines = 1
+                        )
                     }
                 }
 
-                // Mute
+                // Sound Toggle (48dp touch target)
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = Color.White.copy(alpha = 0.92f),
-                    border = BorderStroke(1.5.dp, Color(0xFFFDE68A)),
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.5.dp, KidsStudioColors.BorderSoft),
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(48.dp)
                         .clickable { onToggleMute() }
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(
                             imageVector = if (isMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                            contentDescription = null,
-                            tint = if (isMuted) Color(0xFFFF817A) else Color(0xFF10B981),
-                            modifier = Modifier.size(16.dp)
+                            contentDescription = "Sound",
+                            tint = if (isMuted) Color(0xFFE55353) else KidsStudioColors.Primary,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
                 }
 
-                // Parents Button
-                Button(
-                    onClick = {
-                        SoundManager.getInstance(context).playPop()
-                        onOpenParentGate()
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF73DDB3)),
+                // Parent Zone Button (48dp touch target)
+                Surface(
                     shape = RoundedCornerShape(16.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                    modifier = Modifier.height(36.dp)
+                    color = KidsStudioColors.Secondary,
+                    shadowElevation = 2.dp,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clickable {
+                            SoundManager.getInstance(context).playPop()
+                            onOpenParentGate()
+                        }
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Icon(Icons.Default.Shield, contentDescription = null, modifier = Modifier.size(13.dp), tint = Color(0xFF064E3B))
-                        Text(strings.parents, fontWeight = FontWeight.Black, fontSize = 10.sp, color = Color(0xFF064E3B), maxLines = 1)
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Default.Shield,
+                            contentDescription = strings.parents,
+                            modifier = Modifier.size(20.dp),
+                            tint = Color.White
+                        )
                     }
                 }
             }

@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, RotateCcw } from 'lucide-react';
+import { RefreshCw, Home } from 'lucide-react';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -18,34 +18,54 @@ export class ErrorBoundary extends React.Component<
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
     return {
       hasError: true,
-      errorMessage: error.message || 'An unexpected error occurred.',
+      errorMessage: error?.message || 'Unexpected screen error',
     };
   }
 
-  componentDidCatch(error: Error, errorInfo: React.ErrorInfo): void {
-    console.error('Application ErrorBoundary caught:', error, errorInfo);
+  componentDidCatch(error: Error, info: React.ErrorInfo): void {
+    console.error('App ErrorBoundary caught:', error, info.componentStack);
   }
+
+  handleRecover = () => {
+    this.setState({ hasError: false, errorMessage: '' });
+  };
+
+  handleReload = () => {
+    window.location.reload();
+  };
 
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen bg-[#FFF9F0] flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white rounded-3xl p-6 border-4 border-rose-300 shadow-xl text-center space-y-4">
-            <div className="w-14 h-14 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
-              <AlertTriangle className="w-8 h-8" />
+        <div className="min-h-screen w-full bg-[#FFF9F0] flex items-center justify-center p-6 text-center select-none">
+          <div className="max-w-sm w-full bg-white rounded-3xl p-6 border-2 border-amber-300 shadow-xl space-y-4">
+            <div className="w-16 h-16 rounded-2xl bg-amber-100 mx-auto flex items-center justify-center text-4xl">
+              🧸
             </div>
-            <h2 className="text-xl font-black text-slate-800">Oops! Something went wrong</h2>
-            <p className="text-xs text-slate-500 break-words bg-slate-50 p-3 rounded-xl border border-slate-200 font-mono">
-              {this.state.errorMessage.slice(0, 260)}
+            <h2 className="text-xl font-black text-slate-900">
+              Oops! Tiny Hiccup
+            </h2>
+            <p className="text-xs font-semibold text-slate-600 leading-relaxed">
+              Let&apos;s jump right back into the playroom. Your stars and drawings are safely saved!
             </p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-sm shadow-md cursor-pointer"
-            >
-              <RotateCcw className="w-4 h-4" />
-              Reload App
-            </button>
+            <div className="flex items-center gap-2 pt-1">
+              <button
+                type="button"
+                onClick={this.handleRecover}
+                className="cartoon-btn-3d flex-1 min-h-[44px] px-4 py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-black border-b-3 border-emerald-700 flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Home className="w-4 h-4" />
+                <span>Back to Playroom</span>
+              </button>
+              <button
+                type="button"
+                onClick={this.handleReload}
+                className="cartoon-btn-3d min-h-[44px] px-3.5 py-2.5 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-black border-b-3 border-amber-300 flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className="w-4 h-4" />
+                <span>Refresh</span>
+              </button>
+            </div>
           </div>
         </div>
       );

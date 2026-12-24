@@ -60,6 +60,15 @@ class VoiceOverManager private constructor(context: Context) : TextToSpeech.OnIn
         }
     }
 
+    fun speakMissionCheer(missionTitle: String, starsEarned: Int) {
+        val cheers = listOf(
+            "Hooray! Super star! You finished $missionTitle and won $starsEarned stars!",
+            "Woohoo! Amazing job completing $missionTitle! Plus $starsEarned bonus stars!",
+            "Yay! Champion! You completed $missionTitle for $starsEarned shiny stars!"
+        )
+        speak(cheers.random())
+    }
+
     fun stop() {
         try {
             tts?.stop()

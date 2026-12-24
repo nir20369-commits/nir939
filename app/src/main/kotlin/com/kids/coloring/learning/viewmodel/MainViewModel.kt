@@ -1,6 +1,7 @@
 package com.kids.coloring.learning.viewmodel
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.kids.coloring.learning.data.AppDatabase
@@ -13,12 +14,70 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+import kotlin.math.roundToInt
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val db = AppDatabase.getInstance(application)
     private val progressDao = db.progressDao()
     private val artworkDao = db.savedArtworkDao()
+    private val calendarPrefs = application.getSharedPreferences(
+        "kids_daily_streak_calendar_prefs",
+        Context.MODE_PRIVATE
+    )
+
+    companion object {
+        private val DAILY_CYCLE_REWARDS = listOf(50, 75, 100, 125, 150, 200, 300)
+        private val DAILY_CYCLE_STICKERS = listOf(
+            "dino_stego", "rocket", "music", "unicorn", "crown", "dragon", "trophy"
+        )
+    }
+
+    private fun todayDateKey(): String {
+        return SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Calendar.getInstance().time)
+    }
+
+    private fun diffCalendarDays(earlierKey: String, laterKey: String): Int {
+        return try {
+            val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { isLenient = false }
+            val d1 = fmt.parse(earlierKey) ?: return 0
+            val d2 = fmt.parse(laterKey) ?: return 0
+            ((d2.time - d1.time).toDouble() / 86_400_000.0).roundToInt()
+        } catch (_: Exception) {
+            0
+        }
+    }
+
+    private fun readStringSetPref(key: String): Set<String> {
+        val raw = calendarPrefs.getString(key, "") ?: ""
+        return raw.split(",").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+    }
+
+    private fun readIntSetPref(key: String): Set<Int> {
+        val raw = calendarPrefs.getString(key, "") ?: ""
+        return raw.split(",").mapNotNull { it.trim().toIntOrNull() }.toSet()
+    }
+
+    private fun recordLoginCalendarDate(dateKey: String) {
+        val current = readStringSetPref("login_dates_csv").toMutableSet()
+        if (current.add(dateKey)) {
+            val trimmed = current.sorted().takeLast(90)
+            calendarPrefs.edit().putString("login_dates_csv", trimmed.joinToString(",")).apply()
+            _loginCalendarDates.value = trimmed.toSet()
+        }
+    }
+
+    private fun recordClaimedCalendarDate(dateKey: String) {
+        val current = readStringSetPref("claimed_dates_csv").toMutableSet()
+        if (current.add(dateKey)) {
+            val trimmed = current.sorted().takeLast(90)
+            calendarPrefs.edit().putString("claimed_dates_csv", trimmed.joinToString(",")).apply()
+            _claimedCalendarDates.value = trimmed.toSet()
+        }
+    }
 
     private val _userProgress = MutableStateFlow(
         ProgressEntity(
@@ -54,7 +113,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _savedArtworks = MutableStateFlow<List<SavedArtwork>>(emptyList())
     val savedArtworks: StateFlow<List<SavedArtwork>> = _savedArtworks.asStateFlow()
 
+    private val _loginCalendarDates = MutableStateFlow(readStringSetPref("login_dates_csv"))
+    val loginCalendarDates: StateFlow<Set<String>> = _loginCalendarDates.asStateFlow()
+
+    private val _claimedCalendarDates = MutableStateFlow(readStringSetPref("claimed_dates_csv"))
+    val claimedCalendarDates: StateFlow<Set<String>> = _claimedCalendarDates.asStateFlow()
+
+    private val _claimedStreakMilestones = MutableStateFlow(readIntSetPref("claimed_milestones_csv"))
+    val claimedStreakMilestones: StateFlow<Set<Int>> = _claimedStreakMilestones.asStateFlow()
+
     init {
+        recordLoginCalendarDate(todayDateKey())
         loadProgress()
         loadArtworks()
     }
@@ -62,15 +131,40 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun loadProgress() {
         viewModelScope.launch(Dispatchers.IO) {
             progressDao.getProgressFlow().collect { current ->
+                val today = todayDateKey()
+                recordLoginCalendarDate(today)
                 if (current != null) {
-                    _userProgress.value = current
-                    val muteState = !current.soundEffectsEnabled && !current.voiceoverEnabled
+                    var synced = current
+                    var needsDbSync = false
+
+                    if (current.lastActiveDate.isBlank()) {
+                        synced = current.copy(lastActiveDate = today)
+                        needsDbSync = true
+                    } else if (current.lastActiveDate != today) {
+                        val diffDays = diffCalendarDays(current.lastActiveDate, today)
+                        val baseStreak = maxOf(current.dailyStreak, current.currentStreak).coerceAtLeast(1)
+                        val nextStreak = if (diffDays == 1) baseStreak + 1 else if (diffDays > 1) 1 else baseStreak
+                        synced = current.copy(
+                            dailyStreak = nextStreak,
+                            currentStreak = nextStreak,
+                            dailyCheckInClaimedToday = false,
+                            lastActiveDate = today
+                        )
+                        needsDbSync = true
+                    }
+
+                    if (needsDbSync) {
+                        progressDao.insertProgress(synced)
+                    }
+
+                    _userProgress.value = synced
+                    val muteState = !synced.soundEffectsEnabled && !synced.voiceoverEnabled
                     _isMuted.value = muteState
-                    VoiceOverManager.getInstance(getApplication()).setLanguage(current.languageCode)
-                    VoiceOverManager.getInstance(getApplication()).setMuted(!current.voiceoverEnabled)
-                    SoundManager.getInstance(getApplication()).setMuted(!current.soundEffectsEnabled)
+                    VoiceOverManager.getInstance(getApplication()).setLanguage(synced.languageCode)
+                    VoiceOverManager.getInstance(getApplication()).setMuted(!synced.voiceoverEnabled)
+                    SoundManager.getInstance(getApplication()).setMuted(!synced.soundEffectsEnabled)
                 } else {
-                    val defaultProgress = ProgressEntity()
+                    val defaultProgress = ProgressEntity(lastActiveDate = today)
                     progressDao.insertProgress(defaultProgress)
                     _userProgress.value = defaultProgress
                 }
@@ -138,21 +232,40 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         )
     }
 
-    fun claimDailyCheckIn(bonusStars: Int = 15) {
+    fun claimDailyCheckIn(bonusStars: Int = -1) {
         val current = _userProgress.value
+        val today = todayDateKey()
+        recordLoginCalendarDate(today)
         if (current.dailyCheckInClaimedToday) return
-        val nextDay = (current.dailyStreak + 1).coerceAtMost(7)
+
+        val activeStreak = maxOf(current.dailyStreak, current.currentStreak).coerceAtLeast(1)
+        val cycleIndex = (activeStreak - 1) % DAILY_CYCLE_REWARDS.size
+        val resolvedStars = if (bonusStars > 0) bonusStars else DAILY_CYCLE_REWARDS[cycleIndex]
+        val cycleDay = cycleIndex + 1
+
         val daysSet = current.dailyRewardsClaimedDays
             .split(",")
             .mapNotNull { it.trim().toIntOrNull() }
             .toMutableSet()
-        daysSet.add(nextDay)
+        daysSet.add(cycleDay)
+
+        val stickersSet = current.unlockedStickers
+            .split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toMutableSet()
+        stickersSet.add(DAILY_CYCLE_STICKERS[cycleIndex])
+
+        recordClaimedCalendarDate(today)
+
         updateProgress(
             current.copy(
-                stars = current.stars + bonusStars,
-                dailyStreak = current.dailyStreak + 1,
-                currentStreak = current.currentStreak + 1,
+                stars = current.stars + resolvedStars,
+                dailyStreak = activeStreak,
+                currentStreak = activeStreak,
+                lastActiveDate = today,
                 dailyCheckInClaimedToday = true,
+                unlockedStickers = stickersSet.joinToString(","),
                 dailyRewardsClaimedDays = daysSet.sorted().joinToString(",")
             )
         )
@@ -160,19 +273,51 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun claimDailyRewardDay(day: Int, starsReward: Int) {
         val current = _userProgress.value
+        val today = todayDateKey()
+        recordLoginCalendarDate(today)
         val daysSet = current.dailyRewardsClaimedDays
             .split(",")
             .mapNotNull { it.trim().toIntOrNull() }
             .toMutableSet()
         if (daysSet.contains(day)) return
         daysSet.add(day)
+
+        val stickerIdx = (day - 1).coerceIn(0, DAILY_CYCLE_STICKERS.lastIndex)
+        val stickersSet = current.unlockedStickers
+            .split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toMutableSet()
+        stickersSet.add(DAILY_CYCLE_STICKERS[stickerIdx])
+
+        recordClaimedCalendarDate(today)
+
+        val nextStreak = maxOf(current.dailyStreak, day)
         updateProgress(
             current.copy(
                 stars = current.stars + starsReward,
-                dailyStreak = maxOf(current.dailyStreak, day),
+                dailyStreak = nextStreak,
+                currentStreak = nextStreak,
+                lastActiveDate = today,
+                dailyCheckInClaimedToday = true,
+                unlockedStickers = stickersSet.joinToString(","),
                 dailyRewardsClaimedDays = daysSet.sorted().joinToString(",")
             )
         )
+    }
+
+    fun claimStreakMilestoneBonus(requiredDays: Int, bonusStars: Int) {
+        val current = _userProgress.value
+        val activeStreak = maxOf(current.dailyStreak, current.currentStreak).coerceAtLeast(1)
+        val claimed = readIntSetPref("claimed_milestones_csv").toMutableSet()
+        if (activeStreak < requiredDays || claimed.contains(requiredDays)) return
+
+        claimed.add(requiredDays)
+        val sorted = claimed.sorted()
+        calendarPrefs.edit().putString("claimed_milestones_csv", sorted.joinToString(",")).apply()
+        _claimedStreakMilestones.value = sorted.toSet()
+
+        updateProgress(current.copy(stars = current.stars + bonusStars))
     }
 
     fun claimMission(step: Int, rewardStars: Int = 15) {
@@ -267,6 +412,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun resetAllProgress() {
         viewModelScope.launch(Dispatchers.IO) {
+            val today = todayDateKey()
+            calendarPrefs.edit()
+                .putString("login_dates_csv", today)
+                .putString("claimed_dates_csv", "")
+                .putString("claimed_milestones_csv", "")
+                .apply()
+            _loginCalendarDates.value = setOf(today)
+            _claimedCalendarDates.value = emptySet()
+            _claimedStreakMilestones.value = emptySet()
+
             val currentLang = _userProgress.value.languageCode
             val resetEntity = ProgressEntity(
                 id = 1,
@@ -279,6 +434,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 minutesPlayedToday = 0,
                 currentStreak = 1,
                 dailyStreak = 1,
+                lastActiveDate = today,
                 dailyCheckInClaimedToday = false,
                 dailyMissionStep1Progress = 0f,
                 dailyMissionStep2Progress = 0f,
@@ -290,7 +446,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 ageGroup = "preschool",
                 parentPinEnabled = false,
                 parentPin = "1234",
-                dailyRewardsClaimedDays = "1"
+                dailyRewardsClaimedDays = ""
             )
             progressDao.insertProgress(resetEntity)
             artworkDao.clearAllArtworks()

@@ -1,6 +1,7 @@
 package com.kids.coloring.learning.ui.screens
 
 import androidx.compose.animation.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -9,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,12 +43,14 @@ fun StickerStoreScreen(
     progress: ProgressEntity?,
     onUpdateProgress: (ProgressEntity) -> Unit,
     onNavigateToAlbum: () -> Unit,
+    onNavigateToDesigner: (() -> Unit)? = null,
     showTopBar: Boolean = false
 ) {
     val context = LocalContext.current
     val safeProgress = progress ?: ProgressEntity()
     
     var activeTab by remember { mutableStateOf("stickers") } // "stickers", "stars"
+    var selectedTheme by remember { mutableStateOf("all") }
     var showPurchaseSuccess by remember { mutableStateOf<StickerPackDef?>(null) }
     var showNotEnoughStars by remember { mutableStateOf(false) }
 
@@ -171,24 +175,112 @@ fun StickerStoreScreen(
         // Main Content
         Box(modifier = Modifier.weight(1f)) {
             if (activeTab == "stickers") {
-                StickerPacksList(safeProgress, onBuy = { pack ->
-                    if (safeProgress.stars >= pack.priceStars) {
-                        SoundManager.getInstance(context).playFanfare()
-                        val newStickerIds = pack.stickers.map { it.id }
-                        val currentStickers = safeProgress.unlockedStickers.split(",").toSet()
-                        val updatedStickers = (currentStickers + newStickerIds).joinToString(",")
-                        
-                        val updated = safeProgress.copy(
-                            stars = safeProgress.stars - pack.priceStars,
-                            unlockedStickers = updatedStickers
-                        )
-                        onUpdateProgress(updated)
-                        showPurchaseSuccess = pack
-                    } else {
-                        SoundManager.getInstance(context).playBoing()
-                        showNotEnoughStars = true
+                val filteredPacks = remember(selectedTheme) {
+                    if (selectedTheme == "all") StickersCatalog.STICKER_PACKS
+                    else StickersCatalog.STICKER_PACKS.filter { pack ->
+                        pack.stickers.any { it.category == selectedTheme }
                     }
-                })
+                }
+                val themeChips = listOf(
+                    Triple("all", "✨", "All Themes"),
+                    Triple("animals", "🐾", "Animals"),
+                    Triple("space", "🚀", "Space"),
+                    Triple("dino", "🦖", "Dinosaurs"),
+                    Triple("magic", "🧚", "Magic Fairy Tales"),
+                    Triple("food", "🧁", "Food"),
+                    Triple("ocean", "🐬", "Ocean"),
+                    Triple("royal", "👑", "Royal")
+                )
+
+                Column(modifier = Modifier.fillMaxSize()) {
+                    if (onNavigateToDesigner != null) {
+                        Surface(
+                            onClick = {
+                                SoundManager.getInstance(context).playPop()
+                                onNavigateToDesigner()
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color(0xFFFAF5FF),
+                            border = BorderStroke(1.5.dp, Color(0xFFD8B4FE)),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("🪄", fontSize = 22.sp)
+                                    Column {
+                                        Text("Custom Sticker Studio", fontWeight = FontWeight.Black, fontSize = 13.sp, color = Color(0xFF6B21A8))
+                                        Text("Mix & match accessories for free!", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = Color(0xFF9333EA))
+                                    }
+                                }
+                                Text("OPEN ▶", fontWeight = FontWeight.Black, fontSize = 11.sp, color = Color(0xFF7C3AED))
+                            }
+                        }
+                    }
+
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(themeChips) { (themeId, emoji, label) ->
+                            val isSel = selectedTheme == themeId
+                            Surface(
+                                onClick = {
+                                    SoundManager.getInstance(context).playTap()
+                                    selectedTheme = themeId
+                                },
+                                shape = RoundedCornerShape(16.dp),
+                                color = if (isSel) Color(0xFFE11D48) else Color.White,
+                                border = BorderStroke(1.dp, if (isSel) Color(0xFFBE123C) else Color(0xFFFFE4E6))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Text(emoji, fontSize = 13.sp)
+                                    Text(
+                                        text = label,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Black,
+                                        color = if (isSel) Color.White else Color(0xFF9F1239)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Box(modifier = Modifier.weight(1f)) {
+                        StickerPacksList(
+                            progress = safeProgress,
+                            packs = filteredPacks,
+                            onBuy = { pack ->
+                                if (safeProgress.stars >= pack.priceStars) {
+                                    SoundManager.getInstance(context).playFanfare()
+                                    val newStickerIds = pack.stickers.map { it.id }
+                                    val currentStickers = safeProgress.unlockedStickers.split(",").toSet()
+                                    val updatedStickers = (currentStickers + newStickerIds).joinToString(",")
+
+                                    val updated = safeProgress.copy(
+                                        stars = safeProgress.stars - pack.priceStars,
+                                        unlockedStickers = updatedStickers
+                                    )
+                                    onUpdateProgress(updated)
+                                    showPurchaseSuccess = pack
+                                } else {
+                                    SoundManager.getInstance(context).playBoing()
+                                    showNotEnoughStars = true
+                                }
+                            }
+                        )
+                    }
+                }
             } else {
                 StarShopList(onGrantBundle = { bonusStars ->
                     SoundManager.getInstance(context).playFanfare()
@@ -293,13 +385,17 @@ fun StickerStoreScreen(
 }
 
 @Composable
-fun StickerPacksList(progress: ProgressEntity, onBuy: (StickerPackDef) -> Unit) {
+fun StickerPacksList(
+    progress: ProgressEntity,
+    packs: List<StickerPackDef> = StickersCatalog.STICKER_PACKS,
+    onBuy: (StickerPackDef) -> Unit
+) {
     LazyVerticalGrid(
         columns = GridCells.Fixed(1),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        items(StickersCatalog.STICKER_PACKS) { pack ->
+        items(packs) { pack ->
             Card(
                 modifier = Modifier
                     .fillMaxWidth()

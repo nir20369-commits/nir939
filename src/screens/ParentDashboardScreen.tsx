@@ -19,35 +19,44 @@ import {
   Copy,
   Check,
   X,
-  Smartphone,
   Terminal,
-  Code,
-  Loader2,
   FileCode,
   Calendar,
-  AlertCircle
+  AlertCircle,
+  Moon,
+  DollarSign,
+  ChevronDown,
+  ChevronUp,
+  Store,
 } from 'lucide-react';
-import { AppSettings, UserProgress, LanguageCode, AgeGroup, SavedArtwork } from '../types';
+import { AppSettings, UserProgress, LanguageCode, AgeGroup, SavedArtwork, CelebrationStyle } from '../types';
+import { formatHourLabel } from '../services/profiles';
 import { translations } from '../services/localization';
 import { sounds, speakText, setGlobalSpeechLanguage } from '../services/soundEffects';
 import { resetProgressDatabase } from '../services/progressDatabase';
 import { getSavedArtworks, deleteSavedArtwork, saveArtwork } from '../services/storage';
+import { triggerCelebration } from '../components/ConfettiExplosion';
+import { SpringModalOverlay, SpringModalPanel } from '../components/SpringMotion';
 import {
   downloadArtworkImage,
   shareArtworkImage,
-  copyToClipboard,
-  DownloadStatus
 } from '../utils/downloadHelper';
-import { useFirebase } from '../contexts/FirebaseContext';
-import { Cloud, KeyRound, LogIn, LogOut, RefreshCw } from 'lucide-react';
+import { KeyRound, Volume2, VolumeX, PartyPopper, Music } from 'lucide-react';
+import { setGlobalAudioSettings } from '../services/soundEffects';
+import { adMobService, AdStatsSnapshot, CustomAdUnitIds } from '../services/adMobService';
+import { AdMobBanner } from '../components/AdMobBanner';
+import { PlayStoreKitPanel } from '../components/PlayStoreKitPanel';
+import { ParentWandCustomizer } from '../components/ParentWandCustomizer';
 
 interface ParentDashboardScreenProps {
   onBack: () => void;
   settings: AppSettings;
   onUpdateSettings: (settings: AppSettings) => void;
   progress: UserProgress;
+  onUpdateProgress?: (next: UserProgress) => void;
   onResetProgress: () => void;
   onNavigateToColoring?: () => void;
+  onOpenPlayStoreKit?: () => void;
 }
 
 const LANGUAGES: { code: LanguageCode; label: string; flag: string }[] = [
@@ -75,8 +84,10 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
   settings,
   onUpdateSettings,
   progress,
+  onUpdateProgress,
   onResetProgress,
   onNavigateToColoring,
+  onOpenPlayStoreKit,
 }) => {
   const [activeTab, setActiveTab] = useState<'analytics' | 'gallery' | 'settings' | 'safety'>('gallery');
   const [showResetConfirm, setShowResetConfirm] = useState(false);
@@ -89,15 +100,20 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
   const [toastType, setToastType] = useState<'success' | 'info' | 'error'>('success');
   const [searchQuery, setSearchQuery] = useState('');
   const [pinDraft, setPinDraft] = useState(settings.parentPin || '1234');
-  const { user, isSyncing, lastSyncAt, authError, signInWithGoogle, signOutParent, syncNow } = useFirebase();
+  const [adStats, setAdStats] = useState<AdStatsSnapshot>(() => adMobService.getAdStats());
+  const [showAdManager, setShowAdManager] = useState(false);
+  const [simDau, setSimDau] = useState<number>(10000);
+  const [unitDraft, setUnitDraft] = useState<CustomAdUnitIds>(() => adMobService.getUnitIds());
 
-  // Refresh saved artwork list
+  // Refresh saved artwork list & live ad stats
   const refreshArtworks = () => {
     setArtworks(getSavedArtworks());
   };
 
   useEffect(() => {
     refreshArtworks();
+    const unsubAdStats = adMobService.subscribeAdStats(setAdStats);
+    return () => unsubAdStats();
   }, []);
 
   const showToast = (message: string, type: 'success' | 'info' | 'error' = 'success') => {
@@ -314,7 +330,7 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
   );
 
   return (
-    <div className="flex-1 w-full bg-[#FFF9F0] text-[#29354A] p-3 sm:p-5 flex flex-col justify-between overflow-y-auto select-none">
+    <div className="flex-1 w-full ui-8d-canvas text-[#263650] p-3 sm:p-5 flex flex-col justify-between overflow-y-auto select-none">
       {/* Toast Notification Banner */}
       {toastMessage && (
         <div
@@ -487,6 +503,23 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
               >
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>+ Sample Art</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  sounds.playPop();
+                  if (onOpenPlayStoreKit) {
+                    onOpenPlayStoreKit();
+                  } else {
+                    setActiveTab('safety');
+                  }
+                }}
+                className="cartoon-btn-3d flex items-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs px-3 py-1.5 rounded-xl border border-indigo-200 cursor-pointer whitespace-nowrap"
+                title="Open dedicated Play Store Promotion Kit screen"
+              >
+                <Store className="w-3.5 h-3.5" />
+                <span>Play Store Kit</span>
               </button>
             </div>
           </div>
@@ -785,6 +818,263 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
             </button>
           </div>
 
+          {/* Celebration Particle Effects & Confetti Style Customizer */}
+          <div className="bg-gradient-to-br from-amber-50 via-pink-50 to-purple-50 p-3.5 rounded-3xl border-2 border-amber-200 shadow-sm space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <PartyPopper className="w-4 h-4 text-pink-600" />
+                <div>
+                  <label className="text-xs font-black text-slate-800 block">
+                    CELEBRATION PARTICLES &amp; CONFETTI STYLE:
+                  </label>
+                  <p className="text-[10px] text-slate-600 font-bold">
+                    Customize victory bursts, sparkles &amp; floating balloons
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextEnabled = settings.celebrationParticlesEnabled === false;
+                  onUpdateSettings({
+                    ...settings,
+                    celebrationParticlesEnabled: nextEnabled,
+                    celebrationStyle: nextEnabled && settings.celebrationStyle === 'off' ? 'confetti' : settings.celebrationStyle || 'confetti',
+                  });
+                  sounds.playPop();
+                }}
+                className={`px-2.5 py-1 rounded-xl text-[10px] font-black cursor-pointer shrink-0 ${
+                  settings.celebrationParticlesEnabled !== false && settings.celebrationStyle !== 'off'
+                    ? 'bg-emerald-500 text-white'
+                    : 'bg-slate-200 text-slate-600'
+                }`}
+              >
+                {settings.celebrationParticlesEnabled !== false && settings.celebrationStyle !== 'off' ? 'Particles ON' : 'Calm OFF'}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              {(
+                [
+                  { id: 'confetti', label: '🎊 Classic Confetti' },
+                  { id: 'stars', label: '⭐ Starry Fireworks' },
+                  { id: 'balloons', label: '🎈 Party Balloons' },
+                  { id: 'magic', label: '✨ Magic Sparkles' },
+                  { id: 'off', label: '🔕 Calm (No Particles)' },
+                ] as { id: CelebrationStyle; label: string }[]
+              ).map((opt) => {
+                const activeStyle = settings.celebrationStyle || 'confetti';
+                const isSelected = activeStyle === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => {
+                      sounds.playGiggleChime();
+                      onUpdateSettings({
+                        ...settings,
+                        celebrationStyle: opt.id,
+                        celebrationParticlesEnabled: opt.id !== 'off',
+                      });
+                      showToast(`Celebration style set to ${opt.label}`);
+                    }}
+                    className={`p-2 rounded-2xl text-[11px] font-black border-2 transition-all cursor-pointer text-left ${
+                      isSelected
+                        ? 'bg-pink-500 text-white border-pink-600 shadow-xs'
+                        : 'bg-white text-slate-700 border-pink-100 hover:border-pink-300'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={() => {
+                  sounds.playMissionCompleteCheer();
+                  triggerCelebration({
+                    title: 'Celebration Preview!',
+                    subtitle: 'Your chosen confetti & particle style looks awesome!',
+                    icon: '🎉',
+                    stars: 5,
+                    duration: 3800,
+                  });
+                }}
+                className="p-2 rounded-2xl text-[11px] font-black border-2 bg-gradient-to-r from-amber-400 to-orange-400 text-amber-950 border-amber-500 hover:brightness-105 cursor-pointer flex items-center justify-center gap-1 shadow-xs"
+              >
+                <span>Test Celebration 🎉</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Joyful Sound Toggle Shortcuts & Volume Controls */}
+          <div className="bg-white p-3.5 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                {settings.isMuted ? (
+                  <VolumeX className="w-4 h-4 text-rose-500" />
+                ) : (
+                  <Volume2 className="w-4 h-4 text-emerald-600" />
+                )}
+                <label className="text-xs font-black text-slate-700">
+                  JOYFUL SOUND SHORTCUTS &amp; AUDIO:
+                </label>
+              </div>
+              <span className="text-xs font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                {settings.isMuted ? 'Muted' : `${Math.round((settings.sfxVolume ?? 0.85) * 100)}%`}
+              </span>
+            </div>
+
+            {/* Instant 3-Pill Joyful Sound Shortcuts */}
+            <div className="grid grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const nextMuted = !settings.isMuted;
+                  const nextVol = !nextMuted && (settings.sfxVolume ?? 0) === 0 ? 0.85 : settings.sfxVolume;
+                  const nextSettings = { ...settings, isMuted: nextMuted, sfxVolume: nextVol };
+                  setGlobalAudioSettings({ isMuted: nextMuted, sfxVolume: nextVol });
+                  onUpdateSettings(nextSettings);
+                  if (!nextMuted) sounds.playGiggleChime();
+                }}
+                className={`p-2 rounded-2xl border-2 text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer transition-all ${
+                  !settings.isMuted
+                    ? 'bg-emerald-500 text-white border-emerald-600 shadow-xs'
+                    : 'bg-slate-100 text-slate-600 border-slate-200'
+                }`}
+              >
+                {settings.isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
+                <span>SFX {!settings.isMuted ? 'ON' : 'OFF'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const nextVoice = !settings.speechEnabled;
+                  setGlobalAudioSettings({ speechEnabled: nextVoice });
+                  onUpdateSettings({ ...settings, speechEnabled: nextVoice });
+                  if (nextVoice) speakText('Voice narration is ready!');
+                }}
+                className={`p-2 rounded-2xl border-2 text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer transition-all ${
+                  settings.speechEnabled
+                    ? 'bg-sky-500 text-white border-sky-600 shadow-xs'
+                    : 'bg-slate-100 text-slate-600 border-slate-200'
+                }`}
+              >
+                <span>🗣️ Voice {settings.speechEnabled ? 'ON' : 'OFF'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const hasMusic = (settings.musicVolume ?? 0.3) > 0 && !settings.isMuted;
+                  const nextMusicVol = hasMusic ? 0 : 0.3;
+                  const nextSettings = {
+                    ...settings,
+                    musicVolume: nextMusicVol,
+                    isMuted: !hasMusic ? false : settings.isMuted,
+                  };
+                  onUpdateSettings(nextSettings);
+                  if (!hasMusic) {
+                    sounds.startBackgroundMusic(nextMusicVol);
+                    sounds.playChime();
+                  } else {
+                    sounds.stopBackgroundMusic();
+                  }
+                }}
+                className={`p-2 rounded-2xl border-2 text-[11px] font-black flex items-center justify-center gap-1 cursor-pointer transition-all ${
+                  (settings.musicVolume ?? 0.3) > 0 && !settings.isMuted
+                    ? 'bg-purple-500 text-white border-purple-600 shadow-xs'
+                    : 'bg-slate-100 text-slate-600 border-slate-200'
+                }`}
+              >
+                <Music className="w-3.5 h-3.5" />
+                <span>Music {(settings.musicVolume ?? 0.3) > 0 && !settings.isMuted ? 'ON' : 'OFF'}</span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <span className="text-[11px] font-bold text-slate-500 w-16 shrink-0">SFX Vol</span>
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={Math.round((settings.sfxVolume ?? 0.85) * 100)}
+                onChange={(e) => {
+                  const nextVol = Math.max(0, Math.min(1, Number(e.target.value) / 100));
+                  const nextSettings = {
+                    ...settings,
+                    sfxVolume: nextVol,
+                    isMuted: nextVol === 0 ? true : false,
+                  };
+                  setGlobalAudioSettings({ sfxVolume: nextVol, isMuted: nextSettings.isMuted });
+                  onUpdateSettings(nextSettings);
+                }}
+                className="flex-1 accent-emerald-600 cursor-pointer"
+                aria-label="Sound effects volume"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const nextMuted = !settings.isMuted;
+                  const nextVol = !nextMuted && (settings.sfxVolume ?? 0) === 0 ? 0.8 : settings.sfxVolume;
+                  const nextSettings = { ...settings, isMuted: nextMuted, sfxVolume: nextVol };
+                  setGlobalAudioSettings({ isMuted: nextMuted, sfxVolume: nextVol });
+                  onUpdateSettings(nextSettings);
+                  if (!nextMuted) sounds.playPop();
+                }}
+                className={`px-2.5 py-1 rounded-xl text-[11px] font-black border cursor-pointer transition-colors ${
+                  settings.isMuted
+                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                    : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                }`}
+              >
+                {settings.isMuted ? 'Unmute' : 'Mute'}
+              </button>
+            </div>
+
+            <div className="grid grid-cols-4 gap-1.5 pt-1">
+              <button
+                type="button"
+                onClick={() => sounds.playCartoonBoing()}
+                className="py-2 px-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-900 font-black text-[10px] cursor-pointer active:scale-95 transition-transform"
+              >
+                🌀 Boing
+              </button>
+              <button
+                type="button"
+                onClick={() => sounds.playFunnySqueak()}
+                className="py-2 px-1.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-900 font-black text-[10px] cursor-pointer active:scale-95 transition-transform"
+              >
+                🐥 Squeak
+              </button>
+              <button
+                type="button"
+                onClick={() => sounds.playGiggleChime()}
+                className="py-2 px-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 font-black text-[10px] cursor-pointer active:scale-95 transition-transform"
+              >
+                ✨ Giggle
+              </button>
+              <button
+                type="button"
+                onClick={() => speakText('Yay! Joyful sound and voice tests are playing!')}
+                className="py-2 px-1.5 rounded-xl bg-purple-50 hover:bg-purple-100 border border-purple-200 text-purple-900 font-black text-[10px] cursor-pointer active:scale-95 transition-transform"
+              >
+                🔊 Voice
+              </button>
+            </div>
+          </div>
+
+          {/* Magic Wand & Sparkle Chime Customizer */}
+          <ParentWandCustomizer
+            progress={progress}
+            onUpdateProgress={(next) => {
+              onUpdateProgress?.(next);
+            }}
+            onNotify={(msg) => showToast(msg, 'success')}
+          />
+
           {/* Child Age Profile */}
           <div className="bg-white p-3.5 rounded-3xl border border-slate-200 shadow-sm">
             <label className="text-xs font-black text-slate-700 block mb-2">
@@ -812,19 +1102,54 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
             </div>
           </div>
 
-          {/* Screen Time Limiter */}
-          <div className="bg-white p-3.5 rounded-3xl border border-slate-200 shadow-sm">
-            <div className="flex items-center justify-between mb-2">
+          {/* Screen Time Limiter & Live Daily Progress */}
+          <div className="bg-white p-3.5 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+            <div className="flex items-center justify-between">
               <label className="text-xs font-black text-slate-700 flex items-center gap-1.5">
                 <Clock className="w-4 h-4 text-sky-600" />
-                DAILY SCREEN TIME LIMIT:
+                DAILY LEARNING TIMER:
               </label>
-              <span className="text-xs font-bold text-sky-700">
-                {settings.screenTimeLimitMinutes === 0 ? 'Unlimited' : `${settings.screenTimeLimitMinutes} mins`}
+              <span className="text-xs font-black text-sky-700 tabular-nums">
+                {progress.minutesPlayedToday || 0}m / {settings.screenTimeLimitMinutes === 0 ? '∞' : `${settings.screenTimeLimitMinutes}m`}
               </span>
             </div>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {[0, 15, 30, 45].map((mins) => (
+
+            {settings.screenTimeLimitMinutes > 0 && (
+              <div className="space-y-1">
+                <div className="w-full h-3 bg-slate-100 rounded-full overflow-hidden p-0.5">
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      (progress.minutesPlayedToday || 0) >= settings.screenTimeLimitMinutes
+                        ? 'bg-rose-500'
+                        : 'bg-gradient-to-r from-sky-400 to-emerald-400'
+                    }`}
+                    style={{
+                      width: `${Math.min(100, Math.round(((progress.minutesPlayedToday || 0) / settings.screenTimeLimitMinutes) * 100))}%`,
+                    }}
+                  />
+                </div>
+                <div className="flex items-center justify-between text-[11px] font-bold text-slate-500">
+                  <span>
+                    {Math.max(0, settings.screenTimeLimitMinutes - (progress.minutesPlayedToday || 0))} mins left today
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sounds.playTap();
+                      const updated = { ...progress, minutesPlayedToday: 0 };
+                      window.dispatchEvent(new CustomEvent('kids-progress-updated', { detail: updated }));
+                      showToast("Today's learning timer reset to 0 min!");
+                    }}
+                    className="text-sky-700 hover:underline cursor-pointer"
+                  >
+                    Reset Today
+                  </button>
+                </div>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              {[0, 15, 30, 45, 60].map((mins) => (
                 <button
                   key={mins}
                   onClick={() => handleScreenTimeChange(mins)}
@@ -837,6 +1162,391 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
                   {mins === 0 ? 'Unlimited' : `${mins} min`}
                 </button>
               ))}
+            </div>
+          </div>
+
+          {/* Friendly Bedtime Lock Card */}
+          <div className="bg-gradient-to-br from-indigo-950 to-slate-900 text-white p-4 rounded-3xl border-2 border-indigo-700 shadow-md space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="w-9 h-9 rounded-2xl bg-amber-300/20 border border-amber-300/40 flex items-center justify-center text-amber-300">
+                  <Moon className="w-5 h-5" />
+                </div>
+                <div>
+                  <label className="text-xs font-black text-white block">
+                    FRIENDLY BEDTIME LOCK
+                  </label>
+                  <p className="text-[11px] font-semibold text-indigo-200">
+                    Gentle starry moon screen with lullaby at bedtime
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  sounds.playPop();
+                  const next = !settings.bedtimeLockEnabled;
+                  onUpdateSettings({
+                    ...settings,
+                    bedtimeLockEnabled: next,
+                    bedtimeStartHour: settings.bedtimeStartHour ?? 20,
+                    bedtimeEndHour: settings.bedtimeEndHour ?? 7,
+                  });
+                  showToast(next ? 'Friendly Bedtime Lock enabled!' : 'Bedtime Lock turned off.');
+                }}
+                className={`w-12 h-6 rounded-full transition-colors relative p-0.5 cursor-pointer shrink-0 ${
+                  settings.bedtimeLockEnabled ? 'bg-amber-400' : 'bg-indigo-800'
+                }`}
+              >
+                <div
+                  className={`w-5 h-5 rounded-full bg-white shadow-md transform transition-transform ${
+                    settings.bedtimeLockEnabled ? 'translate-x-6' : 'translate-x-0'
+                  }`}
+                />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="bg-white/10 rounded-2xl p-2.5 space-y-1.5 border border-white/10">
+                <span className="text-[10px] font-black text-indigo-200 block">
+                  Sleep Time
+                </span>
+                <select
+                  aria-label="Bedtime Start Hour"
+                  value={settings.bedtimeStartHour ?? 20}
+                  onChange={(e) =>
+                    onUpdateSettings({
+                      ...settings,
+                      bedtimeStartHour: Number(e.target.value),
+                    })
+                  }
+                  className="w-full rounded-xl bg-indigo-900 text-white text-xs font-black px-2 py-1.5 border border-indigo-500 focus:outline-none cursor-pointer"
+                >
+                  {[19, 20, 21, 22].map((h) => (
+                    <option key={h} value={h}>
+                      {formatHourLabel(h)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="bg-white/10 rounded-2xl p-2.5 space-y-1.5 border border-white/10">
+                <span className="text-[10px] font-black text-indigo-200 block">
+                  Wake Up Time
+                </span>
+                <select
+                  aria-label="Bedtime Wake Hour"
+                  value={settings.bedtimeEndHour ?? 7}
+                  onChange={(e) =>
+                    onUpdateSettings({
+                      ...settings,
+                      bedtimeEndHour: Number(e.target.value),
+                    })
+                  }
+                  className="w-full rounded-xl bg-indigo-900 text-white text-xs font-black px-2 py-1.5 border border-indigo-500 focus:outline-none cursor-pointer"
+                >
+                  {[6, 7, 8, 9].map((h) => (
+                    <option key={h} value={h}>
+                      {formatHourLabel(h)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-0.5">
+              <span className="text-[11px] font-bold text-indigo-200">
+                Window: {formatHourLabel(settings.bedtimeStartHour ?? 20)} – {formatHourLabel(settings.bedtimeEndHour ?? 7)}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  sounds.playPop();
+                  onUpdateSettings({
+                    ...settings,
+                    bedtimeForceLocked: true,
+                  });
+                  onBack();
+                }}
+                className="px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-indigo-950 font-black text-[11px] cursor-pointer whitespace-nowrap"
+              >
+                Preview Lock Now
+              </button>
+            </div>
+          </div>
+
+          {/* Family-Safe Ads & Monetization Manager */}
+          <div className="bg-white p-4 rounded-3xl border border-amber-200 shadow-sm space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-10 h-10 rounded-[14px] bg-[#DCEEFF] border border-[#B8D8FF] flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-5 h-5 text-[#4C91E8]" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-xs sm:text-sm font-extrabold text-[#263650] leading-tight">
+                    Family-Safe Ads (COPPA)
+                  </h3>
+                  <p className="text-[11px] font-semibold text-[#77859A]">
+                    G-rated · Non-personalized · Toggle anytime
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.adsEnabled !== false}
+                aria-label="Toggle family-safe ads"
+                onClick={() => {
+                  sounds.playPop();
+                  const next = !(settings.adsEnabled !== false);
+                  adMobService.setAdsEnabled(next);
+                  onUpdateSettings({ ...settings, adsEnabled: next });
+                  showToast(next ? 'Family-safe ads enabled.' : 'Ad-Free mode enabled!');
+                }}
+                className={`w-12 h-7 rounded-full p-1 transition-colors cursor-pointer shrink-0 flex items-center ${
+                  settings.adsEnabled !== false ? 'bg-[#34A853] justify-end' : 'bg-[#CBD5E1] justify-start'
+                }`}
+              >
+                <span className="w-5 h-5 rounded-full bg-white shadow-sm block" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 pt-1 text-center">
+              <div className="rounded-[12px] bg-[#F5F8FF] border border-[#DCE6F7] p-2">
+                <span className="block text-sm font-extrabold text-[#263650] tabular-nums">{adStats.bannerImpressions}</span>
+                <span className="block text-[10px] font-bold text-[#77859A]">Banners</span>
+              </div>
+              <div className="rounded-[12px] bg-[#E3F6E8] border border-[#B6E2C4] p-2">
+                <span className="block text-sm font-extrabold text-[#1E6239] tabular-nums">{adStats.nativeImpressions}</span>
+                <span className="block text-[10px] font-bold text-[#77859A]">Native</span>
+              </div>
+              <div className="rounded-[12px] bg-[#F5F8FF] border border-[#DCE6F7] p-2">
+                <span className="block text-sm font-extrabold text-[#263650] tabular-nums">{adStats.interstitialViews}</span>
+                <span className="block text-[10px] font-bold text-[#77859A]">Breaks</span>
+              </div>
+              <div className="rounded-[12px] bg-[#EFE9FF] border border-[#D4C5FA] p-2">
+                <span className="block text-sm font-extrabold text-[#5A3FB5] tabular-nums">{adStats.rewardedClipsToday}</span>
+                <span className="block text-[10px] font-bold text-[#77859A]">Clips</span>
+              </div>
+              <div className="rounded-[12px] bg-[#FCE8DE] border border-[#F5C5B2] p-2">
+                <span className="block text-sm font-extrabold text-[#8C3B2B] tabular-nums">{adStats.appOpenViews}</span>
+                <span className="block text-[10px] font-bold text-[#77859A]">App Open</span>
+              </div>
+              <div className="rounded-[12px] bg-[#FFF8E3] border border-[#F4C86A] p-2">
+                <span className="block text-sm font-extrabold text-[#263650] tabular-nums">{adStats.rewardedStarsEarned}</span>
+                <span className="block text-[10px] font-bold text-[#77859A]">Bonus ★</span>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#DCE6F7]">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <span className="text-[11px] font-bold text-[#77859A]">Break Gap:</span>
+                {[1, 2, 3, 5].map((mins) => (
+                  <button
+                    key={mins}
+                    type="button"
+                    onClick={() => {
+                      sounds.playTap();
+                      adMobService.setMinIntervalMinutes(mins);
+                      onUpdateSettings({ ...settings, adFrequencyMinutes: mins });
+                      showToast(`Ad break interval set to ${mins} minute${mins > 1 ? 's' : ''}.`);
+                    }}
+                    className={`min-h-[38px] px-2.5 rounded-[12px] text-xs font-extrabold cursor-pointer border transition-colors ${
+                      (settings.adFrequencyMinutes ?? 3) === mins
+                        ? 'bg-[#4C91E8] text-white border-[#3A7FD6]'
+                        : 'bg-[#F5F8FF] text-[#263650] border-[#DCE6F7] hover:bg-[#DCEEFF]'
+                    }`}
+                  >
+                    {mins}m
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => {
+                    sounds.playPop();
+                    adMobService.showInterstitialPreview();
+                  }}
+                  className="min-h-[38px] px-3 rounded-[12px] bg-[#EFE9FF] hover:bg-[#E2D6FF] text-[#5A3FB5] border border-[#D4C5FA] font-extrabold text-xs cursor-pointer whitespace-nowrap"
+                >
+                  Preview Ad Break
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sounds.playPop();
+                    adMobService.showAppOpenPreview();
+                  }}
+                  className="min-h-[38px] px-3 rounded-[12px] bg-[#FCE8DE] hover:bg-[#F9D8C8] text-[#8C3B2B] border border-[#F5C5B2] font-extrabold text-xs cursor-pointer whitespace-nowrap"
+                >
+                  Preview App Open
+                </button>
+              </div>
+            </div>
+
+            {/* Collapsible Revenue Simulator & AdMob Unit ID Manager */}
+            <div className="pt-2 border-t border-[#DCE6F7]">
+              <button
+                type="button"
+                onClick={() => {
+                  sounds.playTap();
+                  setShowAdManager((v) => !v);
+                }}
+                className="w-full min-h-[42px] px-3 rounded-[14px] bg-[#F5F8FF] hover:bg-[#DCEEFF]/60 border border-[#DCE6F7] flex items-center justify-between gap-2 text-left cursor-pointer transition-colors"
+              >
+                <span className="flex items-center gap-2 text-xs font-extrabold text-[#263650]">
+                  <DollarSign className="w-4 h-4 text-[#34A853]" />
+                  <span>Revenue Simulator &amp; AdMob Unit IDs</span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                      adMobService.isUsingLiveIds()
+                        ? 'bg-[#E3F6E8] text-[#1E6239]'
+                        : 'bg-[#FFF5D6] text-[#92400E]'
+                    }`}
+                  >
+                    {adMobService.isUsingLiveIds() ? 'Live IDs' : 'Test Mode'}
+                  </span>
+                </span>
+                {showAdManager ? (
+                  <ChevronUp className="w-4 h-4 text-[#77859A]" />
+                ) : (
+                  <ChevronDown className="w-4 h-4 text-[#77859A]" />
+                )}
+              </button>
+
+              {showAdManager && (
+                <div className="mt-3 space-y-3.5">
+                  {/* Estimated Earnings Calculator */}
+                  {(() => {
+                    const est = adMobService.estimateDailyRevenueUsd(simDau);
+                    return (
+                      <div className="rounded-[18px] bg-gradient-to-br from-[#F0FDF4] to-[#EFF6FF] border border-[#BBF7D0] p-3.5 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <div className="text-xs font-extrabold text-[#1E6239]">
+                              Estimated Earnings (COPPA Non-Personalized)
+                            </div>
+                            <div className="text-[11px] font-semibold text-[#475569]">
+                              Projection across all 5 safe AdMob formats
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1">
+                            {[1000, 10000, 50000, 100000].map((dau) => (
+                              <button
+                                key={dau}
+                                type="button"
+                                onClick={() => {
+                                  sounds.playTap();
+                                  setSimDau(dau);
+                                }}
+                                className={`px-2 py-1 rounded-[10px] text-[10px] font-extrabold cursor-pointer border ${
+                                  simDau === dau
+                                    ? 'bg-[#34A853] text-white border-[#26843F]'
+                                    : 'bg-white text-[#263650] border-[#DCE6F7]'
+                                }`}
+                              >
+                                {dau >= 1000 ? `${dau / 1000}k` : dau} DAU
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="rounded-[14px] bg-white border border-[#BBF7D0] p-2.5 text-center">
+                            <div className="text-lg font-black text-[#1E6239] tabular-nums">
+                              ${est.totalDailyUsd.toFixed(2)}
+                            </div>
+                            <div className="text-[10px] font-bold text-[#64748B]">Est. Daily USD</div>
+                          </div>
+                          <div className="rounded-[14px] bg-white border border-[#BFDBFE] p-2.5 text-center">
+                            <div className="text-lg font-black text-[#1D4ED8] tabular-nums">
+                              ${est.monthlyUsd.toFixed(0)}
+                            </div>
+                            <div className="text-[10px] font-bold text-[#64748B]">Est. Monthly USD</div>
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-5 gap-1 text-center text-[10px]">
+                          {[
+                            { label: 'Banner', val: est.bannerUsd },
+                            { label: 'Native', val: est.nativeUsd },
+                            { label: 'Breaks', val: est.interstitialUsd },
+                            { label: 'Rewarded', val: est.rewardedUsd },
+                            { label: 'App Open', val: est.appOpenUsd },
+                          ].map((f) => (
+                            <div key={f.label} className="rounded-[10px] bg-white/80 border border-[#E2E8F0] py-1.5 px-1">
+                              <div className="font-extrabold text-[#263650] tabular-nums">${f.val.toFixed(1)}</div>
+                              <div className="text-[9px] font-semibold text-[#64748B] truncate">{f.label}</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {/* Editable AdMob Unit IDs */}
+                  <div className="rounded-[18px] bg-[#F8FAFC] border border-[#DCE6F7] p-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-extrabold text-[#263650]">
+                        Your AdMob Unit IDs (Android / Live Build)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sounds.playTap();
+                          const reset = adMobService.resetUnitIdsToTestDefaults();
+                          setUnitDraft(reset);
+                          showToast('Reset all AdMob IDs to Google Test Defaults.', 'info');
+                        }}
+                        className="text-[11px] font-bold text-[#4C91E8] hover:underline cursor-pointer"
+                      >
+                        Reset Test IDs
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {(
+                        [
+                          { key: 'publisherId', label: 'Publisher App ID (~)' },
+                          { key: 'bannerSlotId', label: 'Banner Unit ID (/)' },
+                          { key: 'nativeSlotId', label: 'Native Unit ID (/)' },
+                          { key: 'interstitialSlotId', label: 'Interstitial Unit ID (/)' },
+                          { key: 'rewardedSlotId', label: 'Rewarded Video Unit ID (/)' },
+                          { key: 'appOpenSlotId', label: 'App Open Unit ID (/)' },
+                        ] as { key: keyof CustomAdUnitIds; label: string }[]
+                      ).map((field) => (
+                        <label key={field.key} className="block space-y-1">
+                          <span className="text-[10px] font-bold text-[#64748B]">{field.label}</span>
+                          <input
+                            type="text"
+                            value={unitDraft[field.key]}
+                            onChange={(e) =>
+                              setUnitDraft((prev) => ({ ...prev, [field.key]: e.target.value.trim() }))
+                            }
+                            placeholder="ca-app-pub-..."
+                            className="w-full h-9 px-2.5 rounded-[10px] bg-white border border-[#CBD5E1] text-[11px] font-mono text-[#263650] focus:outline-none focus:border-[#4C91E8]"
+                          />
+                        </label>
+                      ))}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sounds.playPop();
+                        const saved = adMobService.updateUnitIds(unitDraft);
+                        setUnitDraft(saved);
+                        showToast('Saved AdMob Unit IDs locally!');
+                      }}
+                      className="w-full min-h-[40px] rounded-[12px] bg-[#4C91E8] hover:bg-[#3A7FD6] text-white font-extrabold text-xs cursor-pointer transition-colors"
+                    >
+                      Save AdMob Unit IDs
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
@@ -863,6 +1573,75 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
               ))}
             </div>
           </div>
+
+          {/* Fine-Grained Audio & Voice Sliders */}
+          <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm space-y-3.5">
+            <h3 className="text-xs font-black text-slate-700 flex items-center gap-1.5">
+              <Volume2 className="w-4 h-4 text-sky-600" />
+              FINE-GRAINED AUDIO &amp; VOICE SETTINGS:
+            </h3>
+
+            {/* Sound Effects Volume Slider */}
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                <span>Sound Effects (SFX) Volume</span>
+                <span className="text-sky-600 font-black">{Math.round((settings.sfxVolume ?? 0.85) * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={Math.round((settings.sfxVolume ?? 0.85) * 100)}
+                onChange={(e) => {
+                  const vol = parseInt(e.target.value, 10) / 100;
+                  onUpdateSettings({ ...settings, sfxVolume: vol });
+                  setGlobalAudioSettings({ sfxVolume: vol });
+                }}
+                className="w-full accent-sky-500 cursor-pointer"
+              />
+            </div>
+
+            {/* Background Music Volume Slider */}
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                <span>Background Music Volume</span>
+                <span className="text-purple-600 font-black">{Math.round((settings.musicVolume ?? 0.5) * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                value={Math.round((settings.musicVolume ?? 0.5) * 100)}
+                onChange={(e) => {
+                  const vol = parseInt(e.target.value, 10) / 100;
+                  onUpdateSettings({ ...settings, musicVolume: vol });
+                }}
+                className="w-full accent-purple-500 cursor-pointer"
+              />
+            </div>
+
+            {/* Voice Prompts Speed & Volume Slider */}
+            <div className="space-y-1">
+              <div className="flex items-center justify-between text-xs font-bold text-slate-700">
+                <span>Voice Prompts Speed</span>
+                <span className="text-emerald-600 font-black">{(settings.speechRate ?? 0.9).toFixed(1)}x</span>
+              </div>
+              <input
+                type="range"
+                min="50"
+                max="130"
+                step="5"
+                value={Math.round((settings.speechRate ?? 0.9) * 100)}
+                onChange={(e) => {
+                  const rate = parseInt(e.target.value, 10) / 100;
+                  onUpdateSettings({ ...settings, speechRate: rate });
+                  setGlobalAudioSettings({ speechRate: rate });
+                }}
+                className="w-full accent-emerald-500 cursor-pointer"
+              />
+            </div>
+          </div>
+
 
           {/* Parent 4-Digit PIN Security Lock */}
           <div className="bg-white p-3.5 rounded-3xl border border-slate-200 shadow-sm space-y-2.5">
@@ -935,86 +1714,6 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
             )}
           </div>
 
-          {/* Firebase Cloud Backup & Account Sync */}
-          <div className="bg-white p-3.5 rounded-3xl border border-slate-200 shadow-sm space-y-2.5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center">
-                  <Cloud className="w-4 h-4" />
-                </div>
-                <div>
-                  <label className="text-xs font-black text-slate-700 block">
-                    FIREBASE CLOUD BACKUP &amp; SYNC
-                  </label>
-                  <p className="text-[11px] text-slate-500 font-semibold">
-                    {user
-                      ? `Signed in as ${user.displayName || user.email || 'Parent'}`
-                      : 'Back up child stars, progress, settings & artworks'}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {authError && (
-              <p className="text-[11px] font-bold text-rose-600 bg-rose-50 px-2.5 py-1.5 rounded-xl">
-                {authError}
-              </p>
-            )}
-
-            {user ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-                <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
-                  {lastSyncAt ? `Synced ${new Date(lastSyncAt).toLocaleTimeString()}` : 'Cloud Connected'}
-                </span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={isSyncing}
-                    onClick={async () => {
-                      sounds.playTap();
-                      await syncNow(progress, settings);
-                      showToast('Synced progress, settings & artwork to Firebase!');
-                    }}
-                    className="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-black text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
-                  >
-                    <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
-                    <span>{isSyncing ? 'Syncing...' : 'Sync Now'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      sounds.playTap();
-                      await signOutParent();
-                      showToast('Signed out of Cloud Backup.');
-                    }}
-                    className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1 cursor-pointer"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                    <span>Sign Out</span>
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <button
-                type="button"
-                disabled={isSyncing}
-                onClick={async () => {
-                  sounds.playPop();
-                  try {
-                    await signInWithGoogle();
-                    showToast('Signed in & backed up to Firebase!');
-                  } catch {
-                    showToast('Sign-in cancelled or unavailable.', 'info');
-                  }
-                }}
-                className="w-full py-2.5 rounded-2xl bg-sky-600 hover:bg-sky-700 text-white font-black text-xs flex items-center justify-center gap-2 shadow-sm cursor-pointer disabled:opacity-60"
-              >
-                <LogIn className="w-4 h-4" />
-                <span>{isSyncing ? 'Connecting...' : 'Sign in with Google to Backup'}</span>
-              </button>
-            )}
-          </div>
-
           {/* Reset progress */}
           <div className="pt-1">
             {!showResetConfirm ? (
@@ -1056,28 +1755,59 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
       {/* TAB 3: SAFETY & POLICIES                                 */}
       {/* ======================================================== */}
       {activeTab === 'safety' && (
-        <div className="flex-1 max-w-lg w-full mx-auto space-y-3 bg-white p-4 rounded-3xl border border-slate-200 shadow-sm">
-          <div className="flex items-center gap-2 text-emerald-700 font-black text-sm">
-            <HeartHandshake className="w-5 h-5" />
-            Designed Exclusively for Young Children
-          </div>
+        <div className="flex-1 max-w-4xl w-full mx-auto space-y-5">
+          {onOpenPlayStoreKit && (
+            <div className="bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 rounded-3xl p-4 sm:p-5 text-white shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div className="text-[10px] font-black uppercase tracking-wider text-amber-200">
+                  Play Store Verified Marketing Studio
+                </div>
+                <div className="text-base font-black">
+                  Open Full Play Store Promotion Kit (10 HD PNGs)
+                </div>
+                <div className="text-xs font-semibold text-white/90">
+                  View launch badges, full-size lightbox, copy store text &amp; download all 8 real screenshots.
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  sounds.playPop();
+                  onOpenPlayStoreKit();
+                }}
+                className="min-h-[42px] px-5 rounded-2xl bg-amber-300 hover:bg-amber-200 text-amber-950 font-black text-xs border-b-2 border-amber-600 flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <Store className="w-4 h-4" />
+                <span>Open Full Kit</span>
+              </button>
+            </div>
+          )}
 
-          <div className="space-y-2 text-xs text-slate-600 leading-relaxed">
-            <div className="flex items-start gap-2">
-              <span className="text-emerald-500 font-black">✓</span>
-              <span><strong>100% Ad-Free:</strong> No third-party advertisements or commercial interruptions.</span>
+          <PlayStoreKitPanel />
+
+          <div className="max-w-lg w-full mx-auto space-y-3 bg-white p-4 rounded-3xl border border-slate-200 shadow-sm">
+            <div className="flex items-center gap-2 text-emerald-700 font-black text-sm">
+              <HeartHandshake className="w-5 h-5" />
+              Designed Exclusively for Young Children
             </div>
-            <div className="flex items-start gap-2">
-              <span className="text-emerald-500 font-black">✓</span>
-              <span><strong>Offline Capable:</strong> All educational modules and mini-games run without requiring an active internet connection.</span>
-            </div>
-            <div className="flex items-start gap-2">
-              <span className="text-emerald-500 font-black">✓</span>
-              <span><strong>Child-Proof Gate:</strong> All external links, data resets, and advanced options are protected behind parental math verification.</span>
-            </div>
-            <div className="flex items-start gap-2">
-              <span className="text-emerald-500 font-black">✓</span>
-              <span><strong>Local Storage Only:</strong> Drawings and stars stay securely in the user's local browser memory.</span>
+
+            <div className="space-y-2 text-xs text-slate-600 leading-relaxed">
+              <div className="flex items-start gap-2">
+                <span className="text-emerald-500 font-black">✓</span>
+                <span><strong>COPPA &amp; Families Safe Ads:</strong> Non-personalized, G-rated ads only (NPA=1) with parental gate protection—parents can turn ads off anytime above.</span>
+              </div>
+              <div className="flex items-start gap-2">
+                <span className="text-emerald-500 font-black">✓</span>
+                <span><strong>Offline Capable:</strong> All educational modules and mini-games run without requiring an active internet connection.</span>
+              </div>
+              <div className="flex items-start gap-2">
+                <span className="text-emerald-500 font-black">✓</span>
+                <span><strong>Child-Proof Gate:</strong> All external links, data resets, and advanced options are protected behind parental math verification.</span>
+              </div>
+              <div className="flex items-start gap-2">
+                <span className="text-emerald-500 font-black">✓</span>
+                <span><strong>Local Storage Only:</strong> Drawings and stars stay securely in the user's local browser memory.</span>
+              </div>
             </div>
           </div>
         </div>
@@ -1096,12 +1826,19 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
         </button>
       </div>
 
+      {/* COPPA-Safe Google Play Designed for Families Bottom Banner */}
+      <AdMobBanner className="mt-4 pb-2" />
+
       {/* ======================================================== */}
       {/* MODAL: FULL-SCREEN ARTWORK INSPECTOR                     */}
       {/* ======================================================== */}
-      {selectedArtwork && (
-        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 animate-in fade-in duration-150">
-          <div className="bg-white rounded-3xl max-w-xl w-full p-4 sm:p-6 shadow-2xl border-2 border-rose-300 text-slate-800 flex flex-col max-h-[90vh] overflow-y-auto">
+      <SpringModalOverlay
+        isOpen={Boolean(selectedArtwork)}
+        onBackdropClick={() => setSelectedArtwork(null)}
+        backdropClassName="bg-slate-950/70"
+      >
+        {selectedArtwork && (
+          <SpringModalPanel className="bg-white rounded-3xl max-w-xl w-full p-4 sm:p-6 shadow-2xl border-2 border-rose-300 text-slate-800 flex flex-col max-h-[90vh] overflow-y-auto">
             {/* Modal Header */}
             <div className="flex items-center justify-between mb-3">
               <div>
@@ -1115,13 +1852,13 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedArtwork(null)}
-                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600"
+                className="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            {/* Large Canvas Display with Picture Frame Frame */}
+            {/* Large Canvas Display */}
             <div className="relative w-full aspect-square bg-[#FFF9F0] rounded-2xl p-3 border-4 border-amber-200 shadow-inner flex items-center justify-center overflow-hidden mb-4">
               <img
                 src={selectedArtwork.dataUrl}
@@ -1132,7 +1869,6 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
 
             {/* Action Buttons */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {/* Share */}
               <button
                 type="button"
                 onClick={() => handleShareArt(selectedArtwork)}
@@ -1142,7 +1878,6 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
                 <span>Share Art</span>
               </button>
 
-              {/* Download */}
               <button
                 type="button"
                 onClick={() => handleDownloadSingleArt(selectedArtwork)}
@@ -1152,7 +1887,6 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
                 <span>Download PNG</span>
               </button>
 
-              {/* Print */}
               <button
                 type="button"
                 onClick={() => handlePrintArt(selectedArtwork)}
@@ -1162,7 +1896,6 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
                 <span>Print</span>
               </button>
 
-              {/* Delete */}
               <button
                 type="button"
                 onClick={() => {
@@ -1174,16 +1907,19 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
                 <span>Delete</span>
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </SpringModalPanel>
+        )}
+      </SpringModalOverlay>
 
       {/* ======================================================== */}
       {/* MODAL: DELETE CONFIRMATION                               */}
       {/* ======================================================== */}
-      {artworkToDelete && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl border-2 border-rose-400 text-slate-800 text-center animate-in zoom-in-95 duration-150">
+      <SpringModalOverlay
+        isOpen={Boolean(artworkToDelete)}
+        onBackdropClick={() => setArtworkToDelete(null)}
+      >
+        {artworkToDelete && (
+          <SpringModalPanel className="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl border-2 border-rose-400 text-slate-800 text-center">
             <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto mb-3">
               <Trash2 className="w-6 h-6" />
             </div>
@@ -1191,27 +1927,27 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
               Delete Artwork?
             </h4>
             <p className="text-xs text-slate-500 mb-4">
-              Are you sure you want to delete <strong>"{artworkToDelete.title}"</strong>? This will remove it from the saved gallery.
+              Are you sure you want to delete <strong>&quot;{artworkToDelete.title}&quot;</strong>? This will remove it from the saved gallery.
             </p>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => setArtworkToDelete(null)}
-                className="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs"
+                className="flex-1 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirmDelete}
-                className="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs shadow-md"
+                className="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-black text-xs shadow-md cursor-pointer"
               >
                 Yes, Delete
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </SpringModalPanel>
+        )}
+      </SpringModalOverlay>
     </div>
   );
 };

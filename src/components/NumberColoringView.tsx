@@ -280,7 +280,7 @@ export const NumberColoringView: React.FC<NumberColoringViewProps> = ({
       }
 
       // Draw large styled number text
-      ctx.font = 'bold 130px Fredoka, Comic Sans MS, sans-serif';
+      ctx.font = '800 130px Nunito, Comic Sans MS, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.strokeStyle = '#1E293B';
@@ -608,8 +608,8 @@ export const NumberColoringView: React.FC<NumberColoringViewProps> = ({
                 y="180"
                 textAnchor="middle"
                 fontSize={activeNumber < 10 ? '160' : activeNumber < 100 ? '125' : '95'}
-                fontWeight="900"
-                fontFamily="Fredoka, Comic Sans MS, sans-serif"
+                fontWeight="800"
+                fontFamily="Nunito, Comic Sans MS, sans-serif"
                 fill={colors.numberBody}
                 stroke="#1E293B"
                 strokeWidth="14"
@@ -651,9 +651,9 @@ export const NumberColoringView: React.FC<NumberColoringViewProps> = ({
         </svg>
       </div>
 
-      {/* 4. Color Palette Chips */}
+      {/* 4. All Color Palette Swatches Visible Together */}
       <div className="w-full mt-2.5">
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 px-1 scrollbar-none">
+        <div className="flex flex-wrap items-center justify-center gap-2 pb-1 px-1">
           {PALETTE.map((c) => (
             <button
               key={c}
@@ -662,8 +662,9 @@ export const NumberColoringView: React.FC<NumberColoringViewProps> = ({
                 setSelectedColor(c);
                 if (tool === 'eraser') setTool('brush');
               }}
-              className={`w-7 h-7 sm:w-8 sm:h-8 rounded-full shrink-0 border-2 border-white shadow-xs cursor-pointer transition-transform ${
-                selectedColor === c && tool !== 'eraser' ? 'scale-125 ring-2 ring-slate-800 ring-offset-1' : 'hover:scale-110'
+              aria-label={`Select color ${c}`}
+              className={`ui-option-tile w-8 h-8 sm:w-9 sm:h-9 rounded-full shrink-0 border-2 border-white shadow-xs cursor-pointer ${
+                selectedColor === c && tool !== 'eraser' ? 'scale-120 ring-2 ring-slate-800 ring-offset-1' : ''
               }`}
               style={{ backgroundColor: c }}
             />

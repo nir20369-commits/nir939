@@ -67,6 +67,20 @@ object StickersCatalog {
             )
         ),
         StickerPackDef(
+            id = "ocean_adventure",
+            name = "Ocean Adventure",
+            emoji = "🐬",
+            description = "Splash! Playful dolphins, sea turtles, and pearl shells!",
+            priceStars = 30,
+            badgeColor = 0xFF06B6D4,
+            stickers = listOf(
+                StickerItemDef("ocean_dolphin", "Happy Dolphin", "🐬", "ocean", "epic", "ocean_adventure", "Ocean Adventure", 10, "Leaps above ocean waves!"),
+                StickerItemDef("ocean_turtle", "Sea Turtle", "🐢", "ocean", "rare", "ocean_adventure", "Ocean Adventure", 8, "Swims near coral reefs!"),
+                StickerItemDef("ocean_octopus", "8-Leg Octopus", "🐙", "ocean", "common", "ocean_adventure", "Ocean Adventure", 5, "Waves eight friendly arms!"),
+                StickerItemDef("ocean_shell", "Pearl Shell", "🐚", "ocean", "common", "ocean_adventure", "Ocean Adventure", 5, "Shiny hidden pearl!")
+            )
+        ),
+        StickerPackDef(
             id = "sweet_desserts",
             name = "Sweet Treats",
             emoji = "🧁",
@@ -79,10 +93,50 @@ object StickersCatalog {
                 StickerItemDef("sweet_donut", "Rainbow Donut", "🍩", "food", "rare", "sweet_desserts", "Sweet Treats", 8, "Crispy glazed!"),
                 StickerItemDef("sweet_candy", "Lollipop", "🍭", "food", "common", "sweet_desserts", "Sweet Treats", 5, "Rainbow swirl!")
             )
+        ),
+        StickerPackDef(
+            id = "royal_kingdom",
+            name = "Royal Kingdom",
+            emoji = "👑",
+            description = "Fit for Royalty! Golden crowns, shields, and trophies!",
+            priceStars = 40,
+            badgeColor = 0xFFF59E0B,
+            stickers = listOf(
+                StickerItemDef("royal_crown", "Diamond Crown", "👑", "royal", "legendary", "royal_kingdom", "Royal Kingdom", 15, "Sparkling champion crown!"),
+                StickerItemDef("royal_trophy", "Grand Trophy", "🏆", "royal", "epic", "royal_kingdom", "Royal Kingdom", 12, "Golden learning award cup!"),
+                StickerItemDef("royal_shield", "Golden Shield", "🛡️", "royal", "rare", "royal_kingdom", "Royal Kingdom", 8, "Protects with courage!"),
+                StickerItemDef("royal_medal", "Gold Star Medal", "🥇", "royal", "common", "royal_kingdom", "Royal Kingdom", 5, "First place medal!")
+            )
+        ),
+        StickerPackDef(
+            id = "animal_safari",
+            name = "Animal Safari",
+            emoji = "🦁",
+            description = "Wild safari friends! Friendly lions, elephants, pandas, and foxes!",
+            priceStars = 25,
+            badgeColor = 0xFFF97316,
+            stickers = listOf(
+                StickerItemDef("animal_lion", "King Lion", "🦁", "animals", "epic", "animal_safari", "Animal Safari", 10, "Brave king of the savanna!"),
+                StickerItemDef("animal_elephant", "Baby Elephant", "🐘", "animals", "common", "animal_safari", "Animal Safari", 5, "Sprays happy water splashes!"),
+                StickerItemDef("animal_panda", "Bamboo Panda", "🐼", "animals", "rare", "animal_safari", "Animal Safari", 8, "Loves sweet bamboo!"),
+                StickerItemDef("animal_fox", "Clever Fox", "🦊", "animals", "common", "animal_safari", "Animal Safari", 5, "Quick forest pal!")
+            )
         )
     )
 
     fun getAllStickers(): List<StickerItemDef> {
         return STICKER_PACKS.flatMap { it.stickers }
     }
+
+    val THEME_CATEGORIES: List<Pair<String, String>> = listOf(
+        "all" to "🌟 All",
+        "custom" to "🪄 My Custom",
+        "animals" to "🦁 Animals",
+        "space" to "🚀 Space",
+        "dino" to "🦖 Dinosaurs",
+        "magic" to "🧚 Magic Fairy Tales",
+        "food" to "🧁 Food",
+        "ocean" to "🐬 Ocean",
+        "royal" to "👑 Royal"
+    )
 }

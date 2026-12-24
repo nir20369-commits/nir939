@@ -36,13 +36,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.kids.coloring.learning.data.AppDatabase
+import com.kids.coloring.learning.data.CelebrationPreferences
+import com.kids.coloring.learning.data.CelebrationStyle
 import com.kids.coloring.learning.data.ProgressEntity
 import com.kids.coloring.learning.data.SavedArtwork
 import com.kids.coloring.learning.haptics.HapticManager
 import com.kids.coloring.learning.localization.AppStrings
 import com.kids.coloring.learning.localization.LocalizationManager
 import com.kids.coloring.learning.sound.SoundManager
+import com.kids.coloring.learning.ui.components.CelebrationOverlay
 import com.kids.coloring.learning.ui.components.ParentalGateDialog
 import com.kids.coloring.learning.voice.VoiceOverManager
 import kotlinx.coroutines.Dispatchers
@@ -920,6 +924,239 @@ fun DashboardScreen(
                                     checkedThumbColor = Color.White,
                                     checkedTrackColor = Color(0xFF10B981)
                                 )
+                            )
+                        }
+                    }
+
+                    // Section 1.25: JOYFUL SOUND SHORTCUTS & CELEBRATION PARTICLES
+                    var sfxVolumeState by remember { mutableFloatStateOf(soundManager.getSfxVolume()) }
+                    var musicEnabledState by remember { mutableStateOf(CelebrationPreferences.isMusicEnabled(context)) }
+                    var celebrationStyleState by remember { mutableStateOf(CelebrationPreferences.getStyle(context)) }
+                    var showTestCelebration by remember { mutableStateOf(false) }
+
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.5.dp, Color(0xFFA7F3D0))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Icon(Icons.Default.VolumeUp, contentDescription = null, tint = Color(0xFF059669), modifier = Modifier.size(16.dp))
+                                    Text("JOYFUL SOUND & VOICE SHORTCUTS:", fontWeight = FontWeight.Black, fontSize = 11.sp, color = Color(0xFF1E293B))
+                                }
+                                Text(
+                                    text = if (!currentProgress.soundEffectsEnabled) "Muted" else "${(sfxVolumeState * 100).toInt()}%",
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF059669)
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Slider(
+                                    value = sfxVolumeState,
+                                    onValueChange = { nextVol ->
+                                        sfxVolumeState = nextVol
+                                        soundManager.setSfxVolume(nextVol)
+                                        soundManager.setMuted(nextVol <= 0.01f)
+                                        updateProgressInDb(currentProgress.copy(soundEffectsEnabled = nextVol > 0.01f))
+                                    },
+                                    valueRange = 0f..1f,
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+
+                            // Direct Toggles: SFX / Voice / Music
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                FilledTonalButton(
+                                    onClick = {
+                                        val nextSfx = !currentProgress.soundEffectsEnabled
+                                        soundManager.setMuted(!nextSfx)
+                                        if (nextSfx && sfxVolumeState <= 0.01f) {
+                                            sfxVolumeState = 0.85f
+                                            soundManager.setSfxVolume(0.85f)
+                                        }
+                                        updateProgressInDb(currentProgress.copy(soundEffectsEnabled = nextSfx))
+                                        if (nextSfx) soundManager.playPop()
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        if (currentProgress.soundEffectsEnabled) "🔊 SFX ON" else "🔇 SFX OFF",
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = 10.sp
+                                    )
+                                }
+                                FilledTonalButton(
+                                    onClick = {
+                                        val nextVoice = !currentProgress.voiceoverEnabled
+                                        voiceOver.setMuted(!nextVoice)
+                                        updateProgressInDb(currentProgress.copy(voiceoverEnabled = nextVoice))
+                                        if (nextVoice) voiceOver.speak("Voice narration enabled!")
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        if (currentProgress.voiceoverEnabled) "🗣️ Voice ON" else "🗣️ OFF",
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = 10.sp
+                                    )
+                                }
+                                FilledTonalButton(
+                                    onClick = {
+                                        val nextMusic = !musicEnabledState
+                                        musicEnabledState = nextMusic
+                                        CelebrationPreferences.setMusicEnabled(context, nextMusic)
+                                        soundManager.setMusicEnabled(nextMusic)
+                                        if (nextMusic) soundManager.playGiggleChime()
+                                    },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                    shape = RoundedCornerShape(12.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(
+                                        if (musicEnabledState) "🎵 Music ON" else "🎵 OFF",
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = 10.sp
+                                    )
+                                }
+                            }
+
+                            // Joyful Cartoon SFX Shortcut Buttons
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(
+                                    "🤡 Boing" to { soundManager.playCartoonBoing() },
+                                    "🐥 Squeak" to { soundManager.playFunnySqueak() },
+                                    "✨ Giggle" to { soundManager.playGiggleChime() },
+                                    "🎉 Cheer" to { soundManager.playMissionCompleteCheer() }
+                                ).forEach { (label, action) ->
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = Color(0xFFF0FDF4),
+                                        border = BorderStroke(1.dp, Color(0xFFBBF7D0)),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable { action() }
+                                    ) {
+                                        Text(
+                                            text = label,
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 10.sp,
+                                            color = Color(0xFF065F46),
+                                            textAlign = TextAlign.Center,
+                                            modifier = Modifier.padding(vertical = 8.dp)
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Section 1.35: CELEBRATION PARTICLE EFFECTS & CONFETTI STYLE
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color.White,
+                        border = BorderStroke(1.5.dp, Color(0xFFFBCFE8))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text("🎊", fontSize = 16.sp)
+                                    Text("CELEBRATION & CONFETTI STYLE:", fontWeight = FontWeight.Black, fontSize = 11.sp, color = Color(0xFF1E293B))
+                                }
+                                Button(
+                                    onClick = {
+                                        soundManager.playMissionCompleteCheer()
+                                        showTestCelebration = true
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEC4899)),
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+                                    modifier = Modifier.height(30.dp)
+                                ) {
+                                    Text("Test 🎉", fontWeight = FontWeight.Black, fontSize = 10.sp, color = Color.White)
+                                }
+                            }
+
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                CelebrationStyle.entries.forEach { style ->
+                                    val isSel = celebrationStyleState == style
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = if (isSel) Color(0xFFFDF2F8) else Color(0xFFF8FAFC),
+                                        border = BorderStroke(if (isSel) 2.dp else 1.dp, if (isSel) Color(0xFFEC4899) else Color(0xFFE2E8F0)),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable {
+                                                soundManager.playPop()
+                                                celebrationStyleState = style
+                                                CelebrationPreferences.setStyle(context, style)
+                                            }
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                                Text(style.emoji, fontSize = 18.sp)
+                                                Column {
+                                                    Text(style.label, fontWeight = FontWeight.Black, fontSize = 11.5.sp, color = Color(0xFF1E293B))
+                                                    Text(style.description, fontSize = 10.sp, color = Color(0xFF64748B))
+                                                }
+                                            }
+                                            if (isSel) {
+                                                Text("✓", fontWeight = FontWeight.Black, fontSize = 14.sp, color = Color(0xFFEC4899))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    if (showTestCelebration) {
+                        Dialog(
+                            onDismissRequest = { showTestCelebration = false },
+                            properties = DialogProperties(usePlatformDefaultWidth = false)
+                        ) {
+                            CelebrationOverlay(
+                                isVisible = true,
+                                title = "${celebrationStyleState.label}!",
+                                subtitle = "Previewing your celebration particle effect!",
+                                earnedStars = 10,
+                                onDismiss = { showTestCelebration = false }
                             )
                         }
                     }

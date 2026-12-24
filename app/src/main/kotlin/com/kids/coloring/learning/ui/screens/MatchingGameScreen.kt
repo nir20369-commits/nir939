@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -308,7 +309,7 @@ fun MatchingGameScreen(
     fun checkMatch(leftId: String, rightId: String) {
         if (leftId == rightId) {
             // Correct match!
-            soundManager.playChime()
+            soundManager.playGiggleChime()
             hapticManager.performSuccessHaptic()
             val newMatched = matchedIds + leftId
             matchedIds = newMatched
@@ -329,14 +330,14 @@ fun MatchingGameScreen(
 
             if (newMatched.size == leftItems.size) {
                 // Round Win!
-                soundManager.playFanfare()
+                soundManager.playMissionCompleteCheer()
                 hapticManager.performSuccessHaptic()
                 showWinCelebration = true
                 onRewardEarned(5)
             }
         } else {
             // Wrong match
-            soundManager.playBoing()
+            soundManager.playCartoonBoing()
             hapticManager.performErrorHaptic()
             wrongRightId = rightId
             VoiceOverManager.speak(context, "Oops! Not quite that one. Try another match!")
@@ -1253,13 +1254,29 @@ fun MatchingCardItem(
         else -> Color(0xFFE2E8F0)
     }
 
+    var popBounce by remember(isMatched) { mutableStateOf(isMatched) }
+    LaunchedEffect(isMatched) {
+        if (isMatched) {
+            popBounce = true
+            delay(320)
+            popBounce = false
+        }
+    }
+    val cardScale by animateFloatAsState(
+        targetValue = if (popBounce) 1.07f else if (isSelected) 1.03f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+        label = "matchCardBounce"
+    )
+
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
         color = bgColor,
         border = BorderStroke(if (isSelected || isWrong) 2.5.dp else 1.5.dp, borderColor),
         shadowElevation = if (isSelected) 3.dp else 1.dp,
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier
+            .fillMaxWidth()
+            .graphicsLayer(scaleX = cardScale, scaleY = cardScale)
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,

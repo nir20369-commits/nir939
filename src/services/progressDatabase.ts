@@ -14,7 +14,8 @@ export interface ActivityRecord {
     | 'matching'
     | 'memory'
     | 'minigames'
-    | 'cake';
+    | 'music'
+    | 'explorer';
   completed: boolean;
   completedAt: string; // ISO timestamp
   title: string;
@@ -50,7 +51,8 @@ export interface ProgressSummary {
     matching: ProgressSummaryItem;
     memory: ProgressSummaryItem;
     minigames: ProgressSummaryItem;
-    cake: ProgressSummaryItem;
+    music: ProgressSummaryItem;
+    explorer: ProgressSummaryItem;
   };
 }
 
@@ -66,7 +68,8 @@ export const TOTAL_COUNTS = {
   matching: 8,   // 8 animal & object matching boards
   memory: 6,     // 6 memory card sets
   minigames: 5,  // 5 mini game challenges
-  cake: 5,       // 5 cake decorating tiers
+  music: 4,      // 4 play-along piano songs
+  explorer: 6,   // 6 space & dino discoveries
 };
 
 interface StoredDatabase {
@@ -266,7 +269,8 @@ export function getProgressSummary(): ProgressSummary {
   const matching = getCatStats('matching', 'Matching Games', '🐮', TOTAL_COUNTS.matching);
   const memory = getCatStats('memory', 'Memory Cards', '🎴', TOTAL_COUNTS.memory);
   const minigames = getCatStats('minigames', 'Mini Games', '🎮', TOTAL_COUNTS.minigames);
-  const cake = getCatStats('cake', 'Cake Decor Studio', '🎂', TOTAL_COUNTS.cake);
+  const music = getCatStats('music', 'Animal Piano Band', '🎹', TOTAL_COUNTS.music);
+  const explorer = getCatStats('explorer', 'Space & Dino Explorer', '🚀', TOTAL_COUNTS.explorer);
 
   const totalEligible =
     abc.total +
@@ -277,7 +281,8 @@ export function getProgressSummary(): ProgressSummary {
     matching.total +
     memory.total +
     minigames.total +
-    cake.total;
+    music.total +
+    explorer.total;
 
   const totalCompleted =
     abc.completed +
@@ -288,7 +293,8 @@ export function getProgressSummary(): ProgressSummary {
     matching.completed +
     memory.completed +
     minigames.completed +
-    cake.completed;
+    music.completed +
+    explorer.completed;
 
   const overallPercentage =
     totalEligible > 0 ? Math.min(100, Math.floor((totalCompleted / totalEligible) * 100)) : 0;
@@ -307,7 +313,8 @@ export function getProgressSummary(): ProgressSummary {
       matching,
       memory,
       minigames,
-      cake,
+      music,
+      explorer,
     },
   };
 }

@@ -1,6 +1,8 @@
 package com.kids.coloring.learning
 
 import android.app.Application
+import com.google.android.gms.ads.MobileAds
+import com.google.android.gms.ads.RequestConfiguration
 import com.kids.coloring.learning.data.AppDatabase
 import com.kids.coloring.learning.haptics.HapticManager
 
@@ -21,6 +23,23 @@ class KidsApp : Application() {
 
         // Initialize Tactile Android Haptic Engine
         hapticManager = HapticManager.getInstance(this)
+
+        // Initialize Google Mobile Ads with strict COPPA & Designed-for-Families G-rated policy
+        try {
+            val requestConfig = RequestConfiguration.Builder()
+                .setTagForChildDirectedTreatment(
+                    RequestConfiguration.TAG_FOR_CHILD_DIRECTED_TREATMENT_TRUE
+                )
+                .setTagForUnderAgeOfConsent(
+                    RequestConfiguration.TAG_FOR_UNDER_AGE_OF_CONSENT_TRUE
+                )
+                .setMaxAdContentRating(RequestConfiguration.MAX_AD_CONTENT_RATING_G)
+                .build()
+            MobileAds.setRequestConfiguration(requestConfig)
+            MobileAds.initialize(this) {}
+        } catch (_: Exception) {
+            // Gracefully degrade in offline/emulator environments
+        }
     }
 
     companion object {

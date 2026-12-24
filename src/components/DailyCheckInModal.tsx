@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
-import { X, Sparkles, Star, Trophy, Check, Flame, Gift } from 'lucide-react';
+import { motion } from 'framer-motion';
+import { X, Sparkles, Check, Flame, Gift } from 'lucide-react';
 import { UserProgress } from '../types';
-import { claimDailyCheckInReward, DAILY_STREAK_REWARDS } from '../services/storage';
+import { claimDailyCheckInReward, DAILY_STREAK_REWARDS, getCurrentDailyStreakSlot } from '../services/storage';
 import { sounds, speakText } from '../services/soundEffects';
 import { triggerStarFlight } from './StarRewardOverlay';
+import { SpringModalOverlay, SpringModalPanel, BOUNCY_TAP_SPRING } from './SpringMotion';
 import confetti from 'canvas-confetti';
 
 interface DailyCheckInModalProps {
@@ -23,10 +25,13 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({
   const [coinAngle, setCoinAngle] = useState(0);
   const [rewardClaimed, setRewardClaimed] = useState<{ stars: number; streak: number } | null>(null);
 
-  if (!isOpen) return null;
-
-  const isAlreadyClaimedToday = progress.dailyCheckIn?.claimedToday;
-  const currentStreak = progress.dailyCheckIn?.streakDays || 1;
+  const {
+    claimedToday: isAlreadyClaimedToday,
+    streakCount: currentStreak,
+    cycleDay,
+    rewardConfig,
+  } = getCurrentDailyStreakSlot(progress);
+  const todayRewardStars = rewardConfig.stars;
 
   const handleFlipCoin = () => {
     if (isFlipping || isAlreadyClaimedToday) return;
@@ -62,10 +67,13 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-pop-in select-none">
-      <div className="relative w-full max-w-sm sm:max-w-md bg-gradient-to-b from-amber-50 via-orange-50 to-pink-50 rounded-3xl p-5 border-4 border-amber-300 shadow-2xl flex flex-col items-center text-center">
+    <SpringModalOverlay isOpen={isOpen} onBackdropClick={onClose}>
+      <SpringModalPanel className="relative w-full max-w-sm sm:max-w-md bg-gradient-to-b from-amber-50 via-orange-50 to-pink-50 rounded-3xl p-5 border-4 border-amber-300 shadow-2xl flex flex-col items-center text-center">
         {/* Close Button */}
-        <button
+        <motion.button
+          whileHover={{ scale: 1.1 }}
+          whileTap={{ scale: 0.9 }}
+          transition={BOUNCY_TAP_SPRING}
           onClick={() => {
             sounds.playPop();
             onClose();
@@ -73,7 +81,7 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({
           className="cartoon-btn-3d absolute top-3 right-3 w-9 h-9 rounded-2xl bg-white text-slate-600 hover:text-slate-900 border-2 border-amber-200 flex items-center justify-center cursor-pointer shadow-xs"
         >
           <X className="w-5 h-5 stroke-[2.5]" />
-        </button>
+        </motion.button>
 
         {/* Modal Header */}
         <div className="flex items-center gap-2 mb-1">
@@ -83,7 +91,7 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({
           </h2>
         </div>
         <p className="text-xs font-bold text-slate-600 mb-4">
-          Open the app every 24 hours to flip the lucky coin & collect stars! 🌟
+          Open the app every 24 hours to flip the lucky coin &amp; collect stars! 🌟
         </p>
 
         {/* 3D ANIMATED COIN FLIP CONTAINER */}
@@ -120,7 +128,7 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({
               <div className="w-24 h-24 rounded-full bg-white/30 border-2 border-white/50 flex flex-col items-center justify-center shadow-inner text-white">
                 <span className="text-3xl">⭐</span>
                 <span className="text-base font-black tracking-tight">
-                  +{rewardClaimed?.stars || 15} Stars
+                  +{rewardClaimed?.stars || todayRewardStars} Stars
                 </span>
               </div>
             </div>
@@ -129,18 +137,21 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({
 
         {/* Flip CTA Button or Claimed Banner */}
         {!isAlreadyClaimedToday && !rewardClaimed ? (
-          <button
+          <motion.button
+            whileHover={{ scale: 1.03, y: -2 }}
+            whileTap={{ scale: 0.94, y: 2 }}
+            transition={BOUNCY_TAP_SPRING}
             onClick={handleFlipCoin}
             disabled={isFlipping}
-            className="cartoon-btn-3d w-full mt-4 py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-300 text-amber-950 font-black text-sm sm:text-base border-b-4 border-amber-600 shadow-md flex items-center justify-center gap-2 cursor-pointer active:scale-95"
+            className="cartoon-btn-3d w-full mt-4 py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-400 via-yellow-400 to-amber-500 hover:from-amber-300 hover:to-yellow-300 text-amber-950 font-black text-sm sm:text-base border-b-4 border-amber-600 shadow-md flex items-center justify-center gap-2 cursor-pointer"
           >
             <Sparkles className="w-5 h-5 text-amber-900 animate-spin" />
             <span>{isFlipping ? 'Flipping Lucky Coin...' : 'FLIP 3D COIN NOW! 🪙'}</span>
-          </button>
+          </motion.button>
         ) : (
-          <div className="w-full mt-4 p-3 rounded-2xl bg-emerald-100 border-2 border-emerald-400 text-emerald-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xs animate-pop-in">
+          <div className="w-full mt-4 p-3 rounded-2xl bg-emerald-100 border-2 border-emerald-400 text-emerald-950 font-black text-xs sm:text-sm flex items-center justify-center gap-2 shadow-xs">
             <Check className="w-5 h-5 text-emerald-600 stroke-[3]" />
-            <span>Today's Daily Bonus Claimed! Come back tomorrow! ⭐</span>
+            <span>Today&apos;s Daily Bonus Claimed! Come back tomorrow! ⭐</span>
           </div>
         )}
 
@@ -152,14 +163,14 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({
               <span>{currentStreak}-Day Streak Progress</span>
             </span>
             <span className="text-[10px] font-extrabold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-200">
-              Day {currentStreak} of 7
+              Day {cycleDay} of 7
             </span>
           </div>
 
           <div className="grid grid-cols-7 gap-1">
             {DAILY_STREAK_REWARDS.map((rew) => {
-              const isPassed = rew.day < currentStreak || (rew.day === currentStreak && isAlreadyClaimedToday);
-              const isCurrent = rew.day === currentStreak && !isAlreadyClaimedToday;
+              const isPassed = rew.day < cycleDay || (rew.day === cycleDay && isAlreadyClaimedToday);
+              const isCurrent = rew.day === cycleDay && !isAlreadyClaimedToday;
 
               return (
                 <div
@@ -180,7 +191,7 @@ export const DailyCheckInModal: React.FC<DailyCheckInModalProps> = ({
             })}
           </div>
         </div>
-      </div>
-    </div>
+      </SpringModalPanel>
+    </SpringModalOverlay>
   );
 };

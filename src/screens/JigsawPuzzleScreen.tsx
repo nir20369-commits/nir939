@@ -1,19 +1,16 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import confetti from 'canvas-confetti';
+import { motion } from 'framer-motion';
+import { AdMobBanner } from '../components/AdMobBanner';
+import { GameHeroBanner } from '../components/GameHeroBanner';
 import {
   RotateCcw,
   ChevronRight,
   ChevronLeft,
   Eye,
   EyeOff,
-  Trophy,
-  ArrowLeft,
   Grid,
   HelpCircle,
-  Star,
-  Sparkles,
-  Check,
-  CheckCircle2
+  Hash,
 } from 'lucide-react';
 import { markActivityCompleted } from '../services/progressDatabase';
 import { sounds, speakText } from '../services/soundEffects';
@@ -24,7 +21,15 @@ import {
   PuzzleCategory,
   getPuzzlesByCategory
 } from '../data/puzzleAssets';
-import { triggerCelebration } from '../components/ConfettiExplosion';
+import jigsawHeroPromax from '../assets/images/jigsaw_hero_promax_1797763055592.jpg';
+import { fireWandConfetti, triggerCelebration } from '../components/ConfettiExplosion';
+import {
+  BOUNCY_CARD_SPRING,
+  BOUNCY_TAP_SPRING,
+  SpringModalOverlay,
+  SpringModalPanel,
+} from '../components/SpringMotion';
+import { triggerMagicBurstFromElement } from '../components/MagicSpellBurst';
 
 export interface JigsawPuzzleScreenProps {
   onBack: () => void;
@@ -48,7 +53,6 @@ export interface JigsawRecord {
 }
 
 export const JigsawPuzzleScreen: React.FC<JigsawPuzzleScreenProps> = ({
-  onBack,
   onStarEarned,
   initialPuzzleId,
 }) => {
@@ -77,6 +81,8 @@ export const JigsawPuzzleScreen: React.FC<JigsawPuzzleScreenProps> = ({
   const [trayPieces, setTrayPieces] = useState<number[]>([]);
   const [selectedTrayPiece, setSelectedTrayPiece] = useState<number | null>(null);
   const [hintSlot, setHintSlot] = useState<number | null>(null);
+  const [bouncingSlot, setBouncingSlot] = useState<number | null>(null);
+  const [snapBurstSlot, setSnapBurstSlot] = useState<{ slotIdx: number; key: number } | null>(null);
 
   // Drag and drop state
   const [draggingPiece, setDraggingPiece] = useState<number | null>(null);
@@ -185,18 +191,32 @@ export const JigsawPuzzleScreen: React.FC<JigsawPuzzleScreenProps> = ({
     setIsCompleted(false);
   }, [sceneIdx, gridSize, totalPieces, currentScene, generateJigsawPieces]);
 
+  const triggerSlotSnapEffects = useCallback((slotIdx: number) => {
+    sounds.playPuzzleSnapCheer();
+    setBouncingSlot(slotIdx);
+    const key = Date.now() + slotIdx;
+    setSnapBurstSlot({ slotIdx, key });
+    window.setTimeout(() => {
+      setBouncingSlot((cur) => (cur === slotIdx ? null : cur));
+    }, 600);
+    window.setTimeout(() => {
+      setSnapBurstSlot((cur) => (cur?.key === key ? null : cur));
+    }, 700);
+  }, []);
+
   // Check victory condition safely (exactly once)
   const checkVictory = useCallback((slots: (number | null)[]) => {
     const allPlacedCorrectly = slots.every((p, idx) => p === idx);
     if (allPlacedCorrectly && !hasAwardedVictoryRef.current) {
       hasAwardedVictoryRef.current = true;
       setIsCompleted(true);
-      sounds.playFanfare();
+      fireWandConfetti({ particleCount: 80, spread: 85, origin: { y: 0.58 } });
       triggerCelebration({
         title: `Puzzle Completed!`,
         subtitle: `Magnificent! You solved the ${currentScene.name} puzzle!`,
         icon: '🧩',
         stars: gridSize === 2 ? 6 : gridSize === 3 ? 10 : gridSize === 4 ? 15 : 20,
+        duration: 5200,
       });
       speakText(`Magnificent! You completed the ${currentScene.name} puzzle!`);
 
@@ -230,7 +250,7 @@ export const JigsawPuzzleScreen: React.FC<JigsawPuzzleScreenProps> = ({
 
     if (selectedTrayPiece === slotIdx) {
       // Correct spot!
-      sounds.playChime();
+      triggerSlotSnapEffects(slotIdx);
       const updated = [...placedSlots];
       updated[slotIdx] = selectedTrayPiece;
       setPlacedSlots(updated);
@@ -242,7 +262,7 @@ export const JigsawPuzzleScreen: React.FC<JigsawPuzzleScreenProps> = ({
 
       checkVictory(updated);
     } else {
-      sounds.playBoing();
+      sounds.playCartoonBoing();
       speakText('Oops! That piece fits into another spot.');
     }
   };
@@ -293,7 +313,7 @@ export const JigsawPuzzleScreen: React.FC<JigsawPuzzleScreenProps> = ({
 
           if (targetSlot === draggingPiece) {
             // SNAP TO CORRECT SLOT!
-            sounds.playChime();
+            triggerSlotSnapEffects(targetSlot);
             const updated = [...placedSlots];
             updated[targetSlot] = draggingPiece;
             setPlacedSlots(updated);
@@ -306,7 +326,7 @@ export const JigsawPuzzleScreen: React.FC<JigsawPuzzleScreenProps> = ({
             checkVictory(updated);
           } else {
             // Wrong slot
-            sounds.playBoing();
+            sounds.playCartoonBoing();
             speakText('Not quite right, try another spot!');
           }
         }
@@ -348,193 +368,291 @@ export const JigsawPuzzleScreen: React.FC<JigsawPuzzleScreenProps> = ({
     <div
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
-      className="flex-1 w-full bg-[#FFFBEB] text-[#1E293B] flex flex-col justify-between overflow-hidden select-none"
+      className="flex-1 w-full text-[#24324D] p-3 sm:p-5 flex flex-col justify-between overflow-y-auto select-none gap-3"
     >
-      {/* 1. Header with Controls */}
-      <div className="bg-[#FFD65A] px-3 py-2 border-b-4 border-amber-400 flex items-center justify-between shadow-sm shrink-0">
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => {
-              sounds.playPop();
-              onBack();
-            }}
-            className="cartoon-btn-3d w-10 h-10 rounded-2xl bg-white border-2 border-amber-500 shadow-xs flex items-center justify-center font-bold text-slate-700 cursor-pointer"
-            aria-label="Back"
-          >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-          <div>
-            <div className="flex items-center gap-1.5">
-              <span className="text-xl">🧩</span>
-              <h1 className="text-base sm:text-lg font-black text-amber-950 tracking-tight leading-tight">
-                {currentScene.name}
-              </h1>
+      {/* 0. Compact 3D Cartoon Hero Banner */}
+      <div className="max-w-5xl w-full mx-auto shrink-0">
+        <GameHeroBanner
+          compact
+          imageSrc={jigsawHeroPromax}
+          imageAlt="3D smiling cartoon kids playing with colorful wooden jigsaw puzzle pieces"
+          kicker="JIGSAW PUZZLE WORLD"
+          title={currentScene.name}
+          subtitle={`${gridSize * gridSize} Pieces · ${currentScene.category} · Drag pieces to complete the picture!`}
+          voiceGuide={`Let's solve the ${currentScene.name} puzzle with ${gridSize * gridSize} pieces!`}
+          borderClassName="border-amber-200"
+          bgClassName="bg-gradient-to-br from-amber-100 to-sky-100"
+        />
+      </div>
+
+      {/* 1. Frosted 8D Puzzle Controls Bar */}
+      <div className="max-w-5xl w-full mx-auto ks-home-section-glass rounded-[26px] p-2.5 sm:px-4 shrink-0">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="text-2xl drop-shadow-xs">🧩</span>
+              <div>
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  <h2 className="font-['Fredoka'] text-base sm:text-lg font-bold text-[#24324D] leading-tight">
+                    {currentScene.name}
+                  </h2>
+                  {isCurrentPuzzleRecorded && (
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-800 text-[10px] font-black">
+                      ✓ Solved
+                    </span>
+                  )}
+                </div>
+                <p className="text-xs font-bold text-slate-600">
+                  {gridSize * gridSize} Pieces · {currentScene.category}
+                </p>
+              </div>
             </div>
-            <p className="text-[11px] font-bold text-amber-900/80">
-              {gridSize * gridSize} Pieces • {currentScene.category}
-            </p>
-          </div>
-        </div>
 
-        <div className="flex items-center gap-1.5">
-          {/* Difficulty selector: 4, 9, 16, 25 pcs */}
-          <div className="flex items-center gap-1 bg-white/90 p-1 rounded-2xl border-2 border-amber-400 shadow-xs">
-            {([2, 3, 4, 5] as const).map((g) => (
-              <button
-                key={g}
-                onClick={() => {
-                  sounds.playTap();
-                  setGridSize(g);
-                }}
-                className={`px-2 py-0.5 rounded-xl text-xs font-black cursor-pointer transition-all ${
-                  gridSize === g
-                    ? 'bg-amber-500 text-white shadow-xs'
-                    : 'text-amber-950 hover:bg-amber-100'
-                }`}
-              >
-                {g * g}p
-              </button>
-            ))}
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.94 }}
+              transition={BOUNCY_TAP_SPRING}
+              onClick={() => {
+                sounds.playPop();
+                setIsCatalogOpen(true);
+              }}
+              className="sm:hidden min-h-[44px] px-3.5 py-1.5 rounded-2xl bg-white/95 hover:bg-amber-50 border-2 border-b-4 border-amber-400 text-amber-950 text-xs font-black shadow-xs flex items-center gap-1.5 cursor-pointer"
+            >
+              <Grid className="w-4 h-4" />
+              <span>Puzzles</span>
+            </motion.button>
           </div>
 
-          {/* Catalog / Gallery button */}
-          <button
-            onClick={() => {
-              sounds.playPop();
-              setIsCatalogOpen(true);
-            }}
-            className="cartoon-btn-3d px-2.5 py-1.5 rounded-2xl bg-white hover:bg-amber-50 border-2 border-amber-500 text-amber-900 text-xs font-black shadow-xs flex items-center gap-1 cursor-pointer"
-          >
-            <Grid className="w-4 h-4" />
-            <span className="hidden sm:inline">Puzzles</span>
-          </button>
+          <div className="flex items-center gap-2">
+            {/* Difficulty selector: 4, 9, 16, 25 pcs */}
+            <div className="grid grid-cols-4 gap-1.5 flex-1 sm:flex-initial bg-white/70 p-1 rounded-2xl border-2 border-amber-300/90 shadow-2xs">
+              {([2, 3, 4, 5] as const).map((g) => (
+                <motion.button
+                  key={g}
+                  type="button"
+                  whileTap={{ scale: 0.93 }}
+                  transition={BOUNCY_TAP_SPRING}
+                  onClick={() => {
+                    sounds.playTap();
+                    setGridSize(g);
+                  }}
+                  className={`min-h-[40px] px-2.5 py-1 rounded-xl text-xs font-black cursor-pointer transition-colors ${
+                    gridSize === g
+                      ? 'bg-gradient-to-b from-amber-400 to-amber-600 text-white shadow-sm'
+                      : 'text-amber-950 hover:bg-amber-100/80'
+                  }`}
+                >
+                  {g * g}p
+                </motion.button>
+              ))}
+            </div>
+
+            {/* Catalog / Gallery button (tablet/desktop) */}
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.94 }}
+              transition={BOUNCY_TAP_SPRING}
+              onClick={() => {
+                sounds.playPop();
+                setIsCatalogOpen(true);
+              }}
+              className="hidden sm:flex min-h-[46px] px-3.5 py-1.5 rounded-2xl bg-white/95 hover:bg-amber-50 border-2 border-b-4 border-amber-400 text-amber-950 text-xs font-black shadow-xs items-center gap-1.5 cursor-pointer"
+            >
+              <Grid className="w-4 h-4" />
+              <span>All Puzzles</span>
+            </motion.button>
+          </div>
         </div>
       </div>
 
       {/* 2. Main Play Area */}
-      <div className="flex-1 p-2 sm:p-3 overflow-y-auto flex flex-col items-center justify-center gap-3">
-        {/* Puzzle Board Canvas */}
-        <div
-          ref={boardRef}
-          className="relative w-full max-w-[340px] sm:max-w-[380px] aspect-square rounded-3xl bg-amber-100/70 border-4 border-amber-400 shadow-lg overflow-hidden"
-        >
-          {/* Background Reference Guide */}
-          {showGuide && masterArtUrl && (
-            <img
-              src={masterArtUrl}
-              alt="Guide"
-              className="absolute inset-0 w-full h-full object-cover opacity-25 pointer-events-none"
-            />
-          )}
-
-          {/* Grid Slots */}
+      <div className="flex-1 max-w-5xl w-full mx-auto flex flex-col items-center justify-center gap-3">
+        {/* Frosted 8D Puzzle Board Frame */}
+        <div className="ui-8d-card-spring w-full max-w-[340px] sm:max-w-[420px] lg:max-w-[450px] bg-white/82 backdrop-blur-md p-2.5 sm:p-3 rounded-[30px] border-2 border-white/95 shadow-[0_18px_36px_-14px_rgba(37,59,105,0.24)]">
           <div
-            className="w-full h-full grid"
-            style={{
-              gridTemplateColumns: `repeat(${gridSize}, 1fr)`,
-              gridTemplateRows: `repeat(${gridSize}, 1fr)`
-            }}
+            ref={boardRef}
+            className="relative w-full aspect-square rounded-[22px] bg-amber-100/75 border-2 border-amber-300 overflow-hidden"
           >
-            {Array.from({ length: totalPieces }, (_, slotIdx) => {
-              const placedPieceIdx = placedSlots[slotIdx];
-              const piece = placedPieceIdx !== null ? pieceMasks.find((p) => p.index === placedPieceIdx) : null;
-              const isHinted = hintSlot === slotIdx;
+            {/* Background Reference Guide */}
+            {showGuide && masterArtUrl && (
+              <img
+                src={masterArtUrl}
+                alt="Guide"
+                className="absolute inset-0 w-full h-full object-cover opacity-25 pointer-events-none"
+              />
+            )}
 
-              return (
-                <div
-                  key={slotIdx}
-                  onClick={() => handleSlotClick(slotIdx)}
-                  className={`relative border border-amber-300/60 flex items-center justify-center transition-all cursor-pointer ${
-                    isHinted ? 'ring-4 ring-amber-500 animate-pulse bg-amber-200/50' : ''
-                  } ${placedPieceIdx !== null ? 'bg-transparent' : 'hover:bg-amber-200/30'}`}
-                >
-                  {piece && (
-                    <img
-                      src={piece.dataUrl}
-                      alt={`Piece ${slotIdx + 1}`}
-                      className="w-full h-full object-cover animate-scale-in"
-                    />
-                  )}
+            {/* Grid Slots */}
+            <div
+              className="w-full h-full grid"
+              style={{
+                gridTemplateColumns: `repeat(${gridSize}, 1fr)`,
+                gridTemplateRows: `repeat(${gridSize}, 1fr)`
+              }}
+            >
+              {Array.from({ length: totalPieces }, (_, slotIdx) => {
+                const placedPieceIdx = placedSlots[slotIdx];
+                const piece = placedPieceIdx !== null ? pieceMasks.find((p) => p.index === placedPieceIdx) : null;
+                const isHinted = hintSlot === slotIdx;
 
-                  {placedPieceIdx === null && showSlotNumbers && (
-                    <span className="text-xs font-black text-amber-600/60 select-none">
-                      {slotIdx + 1}
-                    </span>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+                return (
+                  <div
+                    key={slotIdx}
+                    onClick={() => handleSlotClick(slotIdx)}
+                    className={`relative border border-amber-300/65 flex items-center justify-center transition-all cursor-pointer ${
+                      isHinted ? 'ring-4 ring-amber-500 animate-pulse bg-amber-200/50' : ''
+                    } ${placedPieceIdx !== null ? 'bg-transparent' : 'hover:bg-amber-200/35'}`}
+                  >
+                    {piece && (
+                      <img
+                        src={piece.dataUrl}
+                        alt={`Piece ${slotIdx + 1}`}
+                        className={`w-full h-full object-cover ${
+                          bouncingSlot === slotIdx ? 'sticker-spring-in' : 'animate-scale-in'
+                        }`}
+                      />
+                    )}
 
-          {/* Victory Overlay */}
-          {isCompleted && (
-            <div className="absolute inset-0 bg-black/40 backdrop-blur-xs flex flex-col items-center justify-center p-4 text-center animate-fade-in">
-              <div className="w-16 h-16 rounded-3xl bg-amber-400 border-3 border-white shadow-lg flex items-center justify-center text-4xl mb-2 animate-bounce">
-                ⭐
-              </div>
-              <h3 className="text-xl sm:text-2xl font-black text-white drop-shadow-md">
-                Puzzle Completed!
-              </h3>
-              <p className="text-xs sm:text-sm font-bold text-amber-100 mb-3">
-                You placed all {totalPieces} pieces correctly!
-              </p>
-              <div className="flex items-center gap-2">
-                <button
-                  onClick={handleRestart}
-                  className="cartoon-btn-3d px-4 py-2 rounded-2xl bg-white text-slate-800 font-black text-xs border-2 border-slate-300 cursor-pointer"
-                >
-                  Play Again
-                </button>
-                <button
-                  onClick={() => {
-                    sounds.playPop();
-                    const nextScene = (sceneIdx + 1) % PUZZLE_ASSETS.length;
-                    setSceneIdx(nextScene);
-                  }}
-                  className="cartoon-btn-3d px-4 py-2 rounded-2xl bg-emerald-500 text-white font-black text-xs border-2 border-emerald-600 cursor-pointer"
-                >
-                  Next Puzzle ➡️
-                </button>
-              </div>
+                    {snapBurstSlot?.slotIdx === slotIdx && (
+                      <div className="absolute inset-0 pointer-events-none flex items-center justify-center z-20">
+                        {Array.from({ length: 8 }, (_, bIdx) => {
+                          const rad = (bIdx / 8) * Math.PI * 2;
+                          const palette = ['#FACC15', '#EC4899', '#38BDF8', '#10B981'];
+                          return (
+                            <span
+                              key={bIdx}
+                              style={{
+                                transform: `translate(${Math.cos(rad) * 28}px, ${Math.sin(rad) * 28}px)`,
+                                backgroundColor: palette[bIdx % palette.length],
+                              }}
+                              className="absolute w-2.5 h-2.5 rounded-full border border-white animate-ping"
+                            />
+                          );
+                        })}
+                        <span className="text-base animate-bounce drop-shadow">✨</span>
+                      </div>
+                    )}
+
+                    {placedPieceIdx === null && showSlotNumbers && (
+                      <span className="text-xs font-black text-amber-700/75 select-none">
+                        {slotIdx + 1}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
-          )}
+
+            {/* Victory Overlay */}
+            {isCompleted && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={BOUNCY_CARD_SPRING}
+                className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm flex flex-col items-center justify-center p-4 text-center"
+              >
+                <div className="w-16 h-16 rounded-3xl bg-gradient-to-b from-amber-300 to-amber-500 border-3 border-white shadow-lg flex items-center justify-center text-4xl mb-2 animate-bounce">
+                  ⭐
+                </div>
+                <h3 className="font-['Fredoka'] text-xl sm:text-2xl font-bold text-white drop-shadow-md">
+                  Puzzle Completed!
+                </h3>
+                <p className="text-xs sm:text-sm font-bold text-amber-100 mb-3">
+                  You placed all {totalPieces} pieces correctly!
+                </p>
+                <div className="grid grid-cols-2 gap-2.5 w-full max-w-[260px]">
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.94 }}
+                    transition={BOUNCY_TAP_SPRING}
+                    onClick={handleRestart}
+                    className="min-h-[46px] px-3 py-2 rounded-2xl bg-white text-slate-800 font-black text-xs border-2 border-b-4 border-slate-300 cursor-pointer"
+                  >
+                    Play Again
+                  </motion.button>
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.94 }}
+                    transition={BOUNCY_TAP_SPRING}
+                    onClick={() => {
+                      sounds.playPop();
+                      const nextScene = (sceneIdx + 1) % PUZZLE_ASSETS.length;
+                      setSceneIdx(nextScene);
+                    }}
+                    className="min-h-[46px] px-3 py-2 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-black text-xs border-2 border-b-4 border-emerald-800 cursor-pointer"
+                  >
+                    Next Puzzle ➡️
+                  </motion.button>
+                </div>
+              </motion.div>
+            )}
+          </div>
         </div>
 
-        {/* Piece Tray (Remaining Pieces to Drag or Tap) */}
-        <div className="w-full max-w-[420px] bg-white rounded-3xl p-2.5 border-3 border-amber-300 shadow-sm flex flex-col gap-1.5">
-          <div className="flex items-center justify-between px-1">
-            <span className="text-[11px] font-black uppercase tracking-wider text-slate-500">
-              Drag or Tap Pieces ({trayPieces.length} left):
+        {/* Frosted 8D Piece Tray (Remaining Pieces to Drag or Tap) */}
+        <div className="w-full max-w-[460px] ks-home-section-glass rounded-[28px] p-3 flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-2 px-1">
+            <span className="text-[11px] font-black uppercase tracking-wider text-slate-700">
+              Drag or Tap ({trayPieces.length} left)
             </span>
             <div className="flex items-center gap-1.5">
-              <button
-                onClick={() => setShowGuide(!showGuide)}
-                className="cartoon-btn-3d p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black cursor-pointer border border-slate-300"
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.92 }}
+                transition={BOUNCY_TAP_SPRING}
+                onClick={() => {
+                  sounds.playTap();
+                  setShowSlotNumbers((v) => !v);
+                }}
+                className={`min-h-[40px] min-w-[40px] p-2 rounded-xl text-xs font-black cursor-pointer border-2 border-b-3 flex items-center justify-center ${
+                  showSlotNumbers
+                    ? 'bg-sky-500 text-white border-sky-700'
+                    : 'bg-white/90 hover:bg-white text-slate-700 border-slate-300'
+                }`}
+                title="Show Numbers"
+              >
+                <Hash className="w-4 h-4" />
+              </motion.button>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.92 }}
+                transition={BOUNCY_TAP_SPRING}
+                onClick={() => {
+                  sounds.playTap();
+                  setShowGuide(!showGuide);
+                }}
+                className="min-h-[40px] min-w-[40px] p-2 rounded-xl bg-white/90 hover:bg-white text-slate-700 text-xs font-black cursor-pointer border-2 border-b-3 border-slate-300 flex items-center justify-center"
                 title="Toggle Guide"
               >
-                {showGuide ? <EyeOff className="w-3.5 h-3.5" /> : <Eye className="w-3.5 h-3.5" />}
-              </button>
-              <button
+                {showGuide ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+              </motion.button>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.92 }}
+                transition={BOUNCY_TAP_SPRING}
                 onClick={handleShowHint}
-                className="cartoon-btn-3d flex items-center gap-1 px-2.5 py-1 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-black cursor-pointer border border-amber-300"
+                className="min-h-[40px] flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-black cursor-pointer border-2 border-b-3 border-amber-400"
               >
-                <HelpCircle className="w-3.5 h-3.5" />
+                <HelpCircle className="w-4 h-4" />
                 <span>Hint</span>
-              </button>
-              <button
+              </motion.button>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.92 }}
+                transition={BOUNCY_TAP_SPRING}
                 onClick={handleRestart}
-                className="cartoon-btn-3d p-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black cursor-pointer border border-slate-300"
+                className="min-h-[40px] min-w-[40px] p-2 rounded-xl bg-white/90 hover:bg-white text-slate-700 text-xs font-black cursor-pointer border-2 border-b-3 border-slate-300 flex items-center justify-center"
                 title="Reset Puzzle"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-              </button>
+                <RotateCcw className="w-4 h-4" />
+              </motion.button>
             </div>
           </div>
 
-          {/* Tray Grid / Scroll */}
-          <div className="flex items-center gap-2 overflow-x-auto p-1.5 min-h-[76px] scrollbar-none">
+          {/* Tray Scroll */}
+          <div className="flex items-center gap-2 overflow-x-auto p-1.5 min-h-[78px] scrollbar-none bg-white/55 rounded-2xl border border-white/80">
             {trayPieces.length === 0 ? (
-              <div className="w-full text-center py-2 text-xs font-black text-emerald-600">
+              <div className="w-full text-center py-2 text-xs font-black text-emerald-700">
                 🎉 All pieces placed into the puzzle!
               </div>
             ) : (
@@ -549,7 +667,7 @@ export const JigsawPuzzleScreen: React.FC<JigsawPuzzleScreenProps> = ({
                   <div
                     key={pIdx}
                     onPointerDown={(e) => handlePointerDownPiece(pIdx, e)}
-                    className={`relative w-14 h-14 sm:w-16 sm:h-16 shrink-0 rounded-2xl bg-amber-50 border-2 overflow-hidden cursor-grab active:cursor-grabbing transition-transform ${
+                    className={`touch-none relative w-14 h-14 sm:w-16 sm:h-16 shrink-0 rounded-2xl bg-amber-50 border-2 overflow-hidden cursor-grab active:cursor-grabbing transition-transform ${
                       isSelected || isHinted
                         ? 'border-amber-500 scale-110 shadow-md ring-3 ring-amber-400'
                         : 'border-amber-200 hover:scale-105 shadow-xs'
@@ -560,7 +678,7 @@ export const JigsawPuzzleScreen: React.FC<JigsawPuzzleScreenProps> = ({
                       alt={`Tile ${pIdx + 1}`}
                       className="w-full h-full object-cover pointer-events-none"
                     />
-                    <span className="absolute bottom-0.5 right-1 text-[9px] font-black text-slate-700 bg-white/80 px-1 rounded-full">
+                    <span className="absolute bottom-0.5 right-1 text-[9px] font-black text-slate-700 bg-white/85 px-1 rounded-full">
                       {pIdx + 1}
                     </span>
                   </div>
@@ -569,37 +687,47 @@ export const JigsawPuzzleScreen: React.FC<JigsawPuzzleScreenProps> = ({
             )}
           </div>
 
-          {/* App-Wide Consistent Navigation: ◀ Previous Puzzle and Next Puzzle ▶ */}
-          <div className="w-full flex items-center justify-between px-2 pt-2 border-t border-amber-200">
-            <button
-              onClick={() => {
-                sounds.playPop();
-                const prev = sceneIdx > 0 ? sceneIdx - 1 : 0;
-                setSceneIdx(prev);
-              }}
-              disabled={sceneIdx <= 0}
-              className="cartoon-btn-3d flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-amber-50 disabled:opacity-30 text-slate-800 text-xs font-black border border-slate-300 cursor-pointer shadow-xs"
-            >
-              <ChevronLeft className="w-4 h-4" />
-              <span>◀ Previous Puzzle</span>
-            </button>
+          {/* Compact 2-Column Mobile Bottom Puzzle Switcher */}
+          <div className="pt-1.5 border-t border-white/75 space-y-2">
+            <div className="flex items-center justify-between px-1 text-xs font-black text-amber-950">
+              <span className="truncate">{currentScene.name}</span>
+              <span className="bg-white/90 px-2.5 py-0.5 rounded-full border border-amber-200 tabular-nums">
+                {sceneIdx + 1} / {PUZZLE_ASSETS.length}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.95 }}
+                transition={BOUNCY_TAP_SPRING}
+                onClick={() => {
+                  sounds.playPop();
+                  const prev = sceneIdx > 0 ? sceneIdx - 1 : 0;
+                  setSceneIdx(prev);
+                }}
+                disabled={sceneIdx <= 0}
+                className="min-h-[48px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-2xl bg-white/95 hover:bg-amber-50 disabled:opacity-35 text-slate-800 text-xs sm:text-sm font-black border-2 border-b-4 border-slate-300 cursor-pointer shadow-xs"
+              >
+                <ChevronLeft className="w-4 h-4 shrink-0" />
+                <span>Prev Puzzle</span>
+              </motion.button>
 
-            <span className="text-xs font-black text-amber-950 truncate max-w-[140px] text-center">
-              {currentScene.name} ({sceneIdx + 1}/{PUZZLE_ASSETS.length})
-            </span>
-
-            <button
-              onClick={() => {
-                sounds.playPop();
-                const next = Math.min(PUZZLE_ASSETS.length - 1, sceneIdx + 1);
-                setSceneIdx(next);
-              }}
-              disabled={sceneIdx >= PUZZLE_ASSETS.length - 1}
-              className="cartoon-btn-3d flex items-center gap-1 px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 disabled:opacity-30 text-amber-950 text-xs font-black border border-amber-500 cursor-pointer shadow-xs"
-            >
-              <span>Next Puzzle ▶</span>
-              <ChevronRight className="w-4 h-4" />
-            </button>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.95 }}
+                transition={BOUNCY_TAP_SPRING}
+                onClick={() => {
+                  sounds.playPop();
+                  const next = Math.min(PUZZLE_ASSETS.length - 1, sceneIdx + 1);
+                  setSceneIdx(next);
+                }}
+                disabled={sceneIdx >= PUZZLE_ASSETS.length - 1}
+                className="min-h-[48px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 hover:brightness-105 disabled:opacity-35 text-amber-950 text-xs sm:text-sm font-black border-2 border-b-4 border-amber-700 cursor-pointer shadow-sm"
+              >
+                <span>Next Puzzle</span>
+                <ChevronRight className="w-4 h-4 shrink-0" />
+              </motion.button>
+            </div>
           </div>
         </div>
       </div>
@@ -631,64 +759,111 @@ export const JigsawPuzzleScreen: React.FC<JigsawPuzzleScreenProps> = ({
       )}
 
       {/* Puzzle Catalog / Scene Picker Modal */}
-      {isCatalogOpen && (
-        <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-3 sm:p-4 backdrop-blur-xs">
-          <div className="w-full max-w-lg bg-white rounded-3xl border-3 border-amber-300 shadow-2xl flex flex-col max-h-[85vh] overflow-hidden">
-            <div className="bg-[#FFD65A] p-3 flex items-center justify-between border-b-2 border-amber-400">
-              <h2 className="text-base font-black text-amber-950 flex items-center gap-1.5">
-                <span>🧩</span> Choose a Jigsaw Puzzle
-              </h2>
-              <button
-                onClick={() => setIsCatalogOpen(false)}
-                className="w-8 h-8 rounded-full bg-white/80 hover:bg-white text-slate-800 font-black text-sm flex items-center justify-center cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="p-3 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-              {filteredScenes.map((scene, idx) => {
-                const recordKey = `${scene.id}_${gridSize}x${gridSize}`;
-                const isDone = !!completedRecords[recordKey]?.completed;
-                const isSelected = PUZZLE_ASSETS[sceneIdx]?.id === scene.id;
-
-                return (
-                  <button
-                    key={scene.id}
-                    onClick={() => {
-                      sounds.playPop();
-                      const actualIdx = PUZZLE_ASSETS.findIndex((p) => p.id === scene.id);
-                      if (actualIdx >= 0) setSceneIdx(actualIdx);
-                      setIsCatalogOpen(false);
-                    }}
-                    className={`relative p-2 rounded-2xl border-2 text-left cursor-pointer transition-all flex flex-col items-center text-center ${
-                      isSelected
-                        ? 'border-amber-500 bg-amber-50 shadow-md ring-2 ring-amber-400'
-                        : 'border-slate-200 bg-slate-50 hover:bg-slate-100'
-                    }`}
-                  >
-                    <div className="w-12 h-12 rounded-xl bg-amber-100 flex items-center justify-center text-2xl mb-1">
-                      {scene.category === 'Cute Animals' ? '🦁' : scene.category === 'Speedy Vehicles' ? '🚗' : scene.category === 'Fairy Tales' ? '🦄' : '🚀'}
-                    </div>
-                    <span className="text-xs font-black text-slate-800 leading-tight">
-                      {scene.name}
-                    </span>
-                    <span className="text-[10px] font-bold text-slate-500 mt-0.5">
-                      {scene.category}
-                    </span>
-
-                    {isDone && (
-                      <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-emerald-500 text-white text-[10px] font-black flex items-center justify-center shadow-xs">
-                        ✓
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </div>
+      <SpringModalOverlay isOpen={isCatalogOpen} onBackdropClick={() => setIsCatalogOpen(false)}>
+        <SpringModalPanel className="w-full max-w-lg bg-white/95 backdrop-blur-md rounded-[30px] border-3 border-amber-300 shadow-2xl flex flex-col max-h-[85vh] overflow-hidden">
+          <div className="bg-gradient-to-r from-[#FFD65A] to-[#FBBF24] p-3.5 flex items-center justify-between border-b-2 border-amber-400">
+            <h2 className="font-['Fredoka'] text-lg font-bold text-amber-950 flex items-center gap-1.5">
+              <span>🧩</span> Choose a Jigsaw Puzzle
+            </h2>
+            <button
+              type="button"
+              onClick={() => setIsCatalogOpen(false)}
+              className="w-9 h-9 rounded-full bg-white/85 hover:bg-white text-slate-800 font-black text-sm flex items-center justify-center cursor-pointer shadow-xs"
+            >
+              ✕
+            </button>
           </div>
-        </div>
-      )}
+
+          <div className="px-3 pt-3 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            {(
+              [
+                'All',
+                'Cute Animals',
+                'Speedy Vehicles',
+                'Dinosaurs',
+                'Ocean Wonders',
+                'Space & Planets',
+                'Fairy Tales',
+                'Nature & Seasons',
+              ] as const
+            ).map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => {
+                  sounds.playTap();
+                  setCatalogFilter(cat);
+                }}
+                className={`min-h-[38px] px-2 py-1 rounded-xl text-[11px] font-black border cursor-pointer transition-colors ${
+                  catalogFilter === cat
+                    ? 'bg-amber-500 text-white border-amber-600'
+                    : 'bg-amber-50 text-amber-900 border-amber-200 hover:bg-amber-100'
+                }`}
+              >
+                {cat === 'All' ? 'All' : cat.split(' ')[0]}
+              </button>
+            ))}
+          </div>
+
+          <div className="p-3 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+            {filteredScenes.map((scene) => {
+              const recordKey = `${scene.id}_${gridSize}x${gridSize}`;
+              const isDone = !!completedRecords[recordKey]?.completed;
+              const isSelected = PUZZLE_ASSETS[sceneIdx]?.id === scene.id;
+
+              return (
+                <motion.button
+                  key={scene.id}
+                  type="button"
+                  whileTap={{ scale: 0.94 }}
+                  transition={BOUNCY_TAP_SPRING}
+                  onClick={(e) => {
+                    triggerMagicBurstFromElement(e.currentTarget, 'spark');
+                    sounds.playPop();
+                    const actualIdx = PUZZLE_ASSETS.findIndex((p) => p.id === scene.id);
+                    if (actualIdx >= 0) setSceneIdx(actualIdx);
+                    setIsCatalogOpen(false);
+                  }}
+                  className={`relative min-h-[104px] p-2.5 rounded-2xl border-2 border-b-4 text-left cursor-pointer transition-all flex flex-col items-center justify-center text-center ${
+                    isSelected
+                      ? 'border-amber-500 bg-amber-50 shadow-md ring-2 ring-amber-400'
+                      : 'border-slate-200 bg-slate-50/90 hover:bg-slate-100'
+                  }`}
+                >
+                  <div className="w-12 h-12 rounded-xl bg-amber-100 flex items-center justify-center text-2xl mb-1 shadow-2xs">
+                    {scene.category === 'Cute Animals'
+                      ? '🦁'
+                      : scene.category === 'Speedy Vehicles'
+                      ? '🚗'
+                      : scene.category === 'Dinosaurs'
+                      ? '🦖'
+                      : scene.category === 'Ocean Wonders'
+                      ? '🐳'
+                      : scene.category === 'Fairy Tales'
+                      ? '🦄'
+                      : scene.category === 'Nature & Seasons'
+                      ? '🌈'
+                      : '🚀'}
+                  </div>
+                  <span className="text-xs font-black text-slate-800 leading-tight">
+                    {scene.name}
+                  </span>
+                  <span className="text-[10px] font-bold text-slate-500 mt-0.5">
+                    {scene.category}
+                  </span>
+
+                  {isDone && (
+                    <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-emerald-500 text-white text-[10px] font-black flex items-center justify-center shadow-xs">
+                      ✓
+                    </span>
+                  )}
+                </motion.button>
+              );
+            })}
+          </div>
+        </SpringModalPanel>
+      </SpringModalOverlay>
+      <AdMobBanner className="mt-1" />
     </div>
   );
 };

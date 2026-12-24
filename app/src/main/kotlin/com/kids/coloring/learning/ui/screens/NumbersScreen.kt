@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -39,10 +40,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.zIndex
 import com.kids.coloring.learning.sound.SoundManager
+import com.kids.coloring.learning.ui.components.VoicePracticeRecorderCard
 import com.kids.coloring.learning.voice.VoiceOverManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.random.Random
 
 // -----------------------------------------------------------------------------
@@ -176,6 +181,55 @@ fun NumbersScreen(
 
     // Tab 2: Counting Mode State
     var countedIndices by remember { mutableStateOf(setOf<Int>()) }
+
+    // Tab 2b: Fruit Bubble Counting Mini-Game State
+    val fruitDefs = remember {
+        listOf(
+            Triple("🍎", "Apple", Color(0xFFFCA5A5)),
+            Triple("🍓", "Strawberry", Color(0xFFF9A8D4)),
+            Triple("🍌", "Banana", Color(0xFFFDE047)),
+            Triple("🍇", "Grapes", Color(0xFFD8B4FE)),
+            Triple("🍊", "Orange", Color(0xFFFDBA74)),
+            Triple("🍉", "Watermelon", Color(0xFF6EE7B7))
+        )
+    }
+    val targetBubbleCount = remember(activeNumber) {
+        if (activeNumber <= 10) activeNumber else ((activeNumber - 1) % 9) + 2
+    }
+    var bubbleRoundSeed by remember(activeNumber) { mutableIntStateOf(0) }
+    val initialBubbles = remember(activeNumber, bubbleRoundSeed) {
+        val total = (targetBubbleCount + 2).coerceAtLeast(5).coerceAtMost(12)
+        List(total) { idx ->
+            val f = fruitDefs[(idx + activeNumber) % fruitDefs.size]
+            listOf(
+                idx.toFloat(),
+                (0.12f + (idx % 4) * 0.23f).coerceIn(0.10f, 0.86f),
+                (0.32f + (idx / 4) * 0.24f).coerceIn(0.15f, 0.85f),
+                0.0028f + (idx % 3) * 0.0008f,
+                idx * 0.9f
+            ) to f
+        }
+    }
+    var poppedBubbles by remember(activeNumber, bubbleRoundSeed) { mutableStateOf(setOf<Int>()) }
+    var bubbleYMap by remember(activeNumber, bubbleRoundSeed) {
+        mutableStateOf(initialBubbles.associate { (vals, _) -> vals[0].toInt() to vals[2] })
+    }
+    var bubbleTimeTick by remember { mutableFloatStateOf(0f) }
+    var bubbleBursts by remember { mutableStateOf<List<Triple<Long, Float, Float>>>(emptyList()) }
+
+    LaunchedEffect(activeTab, activeNumber, bubbleRoundSeed) {
+        if (activeTab == "bubbles") {
+            while (true) {
+                delay(28L)
+                bubbleTimeTick += 0.055f
+                bubbleYMap = bubbleYMap.mapValues { (id, curY) ->
+                    val speed = initialBubbles.getOrNull(id)?.first?.getOrNull(3) ?: 0.003f
+                    val next = curY - speed
+                    if (next < 0.06f) 0.86f else next
+                }
+            }
+        }
+    }
 
     // Tab 3: Tracing Mode State
     val traceStrokes = remember { mutableStateListOf<List<Offset>>() }
@@ -378,6 +432,7 @@ fun NumbersScreen(
                 val tabs = listOf(
                     Triple("learn", "📖", "Learn"),
                     Triple("count", "🔢", "Count (${countedIndices.size}/$activeNumber)"),
+                    Triple("bubbles", "🫧", "Bubbles"),
                     Triple("trace", "✍️", "Trace"),
                     Triple("color", "🎨", "Color"),
                     Triple("puzzle", "🧩", "Puzzle")
@@ -388,6 +443,7 @@ fun NumbersScreen(
                     val tabColor = when (tabId) {
                         "learn" -> Color(0xFFF59E0B)
                         "count" -> Color(0xFF14B8A6)
+                        "bubbles" -> Color(0xFF06B6D4)
                         "trace" -> Color(0xFF3B82F6)
                         "color" -> Color(0xFFEC4899)
                         else -> Color(0xFF8B5CF6)
@@ -624,6 +680,13 @@ fun NumbersScreen(
                             }
                         }
 
+                        VoicePracticeRecorderCard(
+                            promptLabel = "${lesson.number} (${lesson.wordEn})",
+                            guideSpeechText = "${lesson.number}! ${lesson.wordEn}! ${lesson.sentence}",
+                            onBonusStars = { stars -> onReward(stars) },
+                            accentColor = Color(0xFFD97706)
+                        )
+
                         // Direct Page Flip Navigation Row
                         Row(
                             modifier = Modifier
@@ -823,6 +886,163 @@ fun NumbersScreen(
                         } else {
                             Text(
                                 text = "Tap each object to hear its number and count them all!",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color(0xFF64748B)
+                            )
+                        }
+                    }
+                }
+
+                // -------------------------------------------------------------
+                // TAB 2B: FRUIT BUBBLE COUNTING MINI-GAME
+                // -------------------------------------------------------------
+                "bubbles" -> {
+                    Column(
+                        modifier = Modifier.fillMaxSize(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column {
+                                Text(
+                                    text = "Pop $targetBubbleCount Fruit Bubbles! 🫧",
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 14.sp,
+                                    color = Color(0xFF0E7490)
+                                )
+                                Text(
+                                    text = "Popped: ${poppedBubbles.size.coerceAtMost(targetBubbleCount)} / $targetBubbleCount",
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF64748B)
+                                )
+                            }
+
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xFFF1F5F9))
+                                    .clickable {
+                                        sounds.playPop()
+                                        bubbleRoundSeed++
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.Refresh, contentDescription = "Reset Bubbles", tint = Color(0xFF64748B), modifier = Modifier.size(18.dp))
+                            }
+                        }
+
+                        BoxWithConstraints(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .padding(vertical = 6.dp)
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color(0xFFE0F2FE), Color(0xFFECFEFF), Color(0xFFD1FAE5))
+                                    )
+                                )
+                                .border(2.dp, Color(0xFF67E8F9), RoundedCornerShape(20.dp))
+                        ) {
+                            val tankW = maxWidth
+                            val tankH = maxHeight
+
+                            if (bubbleBursts.isNotEmpty()) {
+                                Canvas(modifier = Modifier.fillMaxSize()) {
+                                    bubbleBursts.forEach { (_, bx, by) ->
+                                        val cx = bx * size.width
+                                        val cy = by * size.height
+                                        for (i in 0 until 8) {
+                                            val rad = (i / 8f) * (2f * Math.PI.toFloat())
+                                            drawCircle(
+                                                color = if (i % 2 == 0) Color(0xFF06B6D4) else Color(0xFFFACC15),
+                                                radius = 6f,
+                                                center = Offset(cx + cos(rad) * 38f, cy + sin(rad) * 38f)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            initialBubbles.forEachIndexed { idx, (vals, fruit) ->
+                                val id = vals[0].toInt()
+                                if (!poppedBubbles.contains(id)) {
+                                    val sway = sin(bubbleTimeTick + vals[4]) * 0.045f
+                                    val xFrac = (vals[1] + sway).coerceIn(0.08f, 0.86f)
+                                    val yFrac = (bubbleYMap[id] ?: vals[2]).coerceIn(0.06f, 0.84f)
+
+                                    Box(
+                                        modifier = Modifier
+                                            .offset(x = tankW * xFrac - 26.dp, y = tankH * yFrac - 26.dp)
+                                            .size(56.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                Brush.radialGradient(
+                                                    listOf(Color.White.copy(alpha = 0.95f), fruit.third.copy(alpha = 0.72f))
+                                                )
+                                            )
+                                            .border(2.dp, Color.White, CircleShape)
+                                            .clickable {
+                                                if (poppedBubbles.size >= targetBubbleCount) return@clickable
+                                                val nextSet = poppedBubbles + id
+                                                poppedBubbles = nextSet
+                                                val countNow = nextSet.size
+                                                sounds.playStarPopBurst(1.0f + countNow * 0.07f)
+                                                onReward(2)
+                                                val burstId = System.currentTimeMillis() + id
+                                                bubbleBursts = bubbleBursts + Triple(burstId, xFrac, yFrac)
+                                                scope.launch {
+                                                    delay(550L)
+                                                    bubbleBursts = bubbleBursts.filterNot { it.first == burstId }
+                                                }
+                                                if (countNow >= targetBubbleCount) {
+                                                    markNumberCompleted(activeNumber)
+                                                    onReward(5)
+                                                    sounds.playMissionCompleteCheer()
+                                                    voiceOver.speak("$countNow! Hooray! You popped all $targetBubbleCount fruit bubbles!")
+                                                } else {
+                                                    voiceOver.speak("$countNow!")
+                                                }
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(text = fruit.first, fontSize = 26.sp)
+                                    }
+                                }
+                            }
+                        }
+
+                        if (poppedBubbles.size >= targetBubbleCount) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Color(0xFFD1FAE5))
+                                    .border(2.dp, Color(0xFF34D399), RoundedCornerShape(16.dp))
+                                    .clickable {
+                                        sounds.playPop()
+                                        bubbleRoundSeed++
+                                    }
+                                    .padding(8.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = "🎉 Popped all $targetBubbleCount bubbles! +5 Bonus ⭐ (Tap for More)",
+                                    fontWeight = FontWeight.Black,
+                                    fontSize = 11.5.sp,
+                                    color = Color(0xFF065F46)
+                                )
+                            }
+                        } else {
+                            Text(
+                                text = "Tap $targetBubbleCount floating fruit bubbles to count & win stars!",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = Color(0xFF64748B)

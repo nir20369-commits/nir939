@@ -1,6 +1,6 @@
-import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from 'react';
 import { User, onAuthStateChanged, signInWithPopup, signOut } from 'firebase/auth';
-import { doc, onSnapshot, query, collection, where } from 'firebase/firestore';
+import { doc, onSnapshot, query, collection, where, limit } from 'firebase/firestore';
 import { auth, db, googleProvider, handleFirestoreError, OperationType } from '../firebase';
 import {
   ensureUserProfile,
@@ -59,6 +59,12 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
   const [lastSyncAt, setLastSyncAt] = useState<number | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
 
+  // Keep latest callbacks in refs so Firestore listeners never tear down on child re-renders
+  const onCloudProgressRef = useRef(onCloudProgress);
+  const onCloudSettingsRef = useRef(onCloudSettings);
+  onCloudProgressRef.current = onCloudProgress;
+  onCloudSettingsRef.current = onCloudSettings;
+
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
@@ -78,10 +84,20 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
     return () => unsub();
   }, []);
 
-  // Attach real-time Firestore listeners only once authenticated
+  // Attach real-time Firestore listeners only once per authenticated user session
   useEffect(() => {
-    if (!isAuthReady || !user) return;
-    const uid = sanitizeFirestoreId(user.uid);
+    const currentUid = user?.uid;
+    if (!isAuthReady || !currentUid) return;
+    const uid = sanitizeFirestoreId(currentUid);
+
+    const safeReportSnapshotError = (error: unknown, op: OperationType, path: string) => {
+      try {
+        handleFirestoreError(error, op, path);
+      } catch {
+        // Error info already logged by handleFirestoreError; show friendly status without crashing UI
+        setAuthError('Cloud sync paused — local progress is safely saved.');
+      }
+    };
 
     const progressPath = `users/${uid}/progress/state`;
     const progressUnsub = onSnapshot(
@@ -122,14 +138,13 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
               ? Array.from(new Set([...local.unlockedStickers, ...data.unlockedStickers]))
               : local.unlockedStickers,
           };
-          saveStoredProgress(merged);
-          onCloudProgress?.(merged);
+          // skipCloudSync = true avoids infinite snapshot -> write -> snapshot feedback loop
+          saveStoredProgress(merged, true);
+          onCloudProgressRef.current?.(merged);
           setLastSyncAt(Date.now());
         }
       },
-      (error) => {
-        handleFirestoreError(error, OperationType.GET, progressPath);
-      }
+      (error) => safeReportSnapshotError(error, OperationType.GET, progressPath)
     );
 
     const settingsPath = `users/${uid}/settings/preferences`;
@@ -164,20 +179,19 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
                 : local.parentPinEnabled,
             parentPin: typeof data.parentPin === 'string' ? data.parentPin : local.parentPin,
           };
-          saveStoredSettings(merged);
-          onCloudSettings?.(merged);
+          saveStoredSettings(merged, true);
+          onCloudSettingsRef.current?.(merged);
           setLastSyncAt(Date.now());
         }
       },
-      (error) => {
-        handleFirestoreError(error, OperationType.GET, settingsPath);
-      }
+      (error) => safeReportSnapshotError(error, OperationType.GET, settingsPath)
     );
 
     const artworksPath = `users/${uid}/artworks`;
     const artworksQuery = query(
       collection(db, 'users', uid, 'artworks'),
-      where('userId', '==', uid)
+      where('userId', '==', uid),
+      limit(36)
     );
     const artworksUnsub = onSnapshot(
       artworksQuery,
@@ -209,9 +223,7 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
           setLastSyncAt(Date.now());
         }
       },
-      (error) => {
-        handleFirestoreError(error, OperationType.LIST, artworksPath);
-      }
+      (error) => safeReportSnapshotError(error, OperationType.LIST, artworksPath)
     );
 
     return () => {
@@ -219,7 +231,7 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
       settingsUnsub();
       artworksUnsub();
     };
-  }, [isAuthReady, user, onCloudProgress, onCloudSettings]);
+  }, [isAuthReady, user?.uid]);
 
   const signInWithGoogle = useCallback(async () => {
     setAuthError(null);

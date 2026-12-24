@@ -38,6 +38,8 @@ import com.kids.coloring.learning.sound.SoundManager
 import com.kids.coloring.learning.voice.VoiceOverManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlin.math.cos
+import kotlin.math.sin
 
 // =============================================================================
 // 1. DATA MODELS & MINI-GAMES METADATA (Matching Screenshots 544 & 545)
@@ -61,6 +63,14 @@ data class BalloonItem(
     val colIndex: Int,
     val rowIndex: Int,
     val isPopped: Boolean = false
+)
+
+private data class MiniBalloonBurst(
+    val id: Long,
+    val xFraction: Float,
+    val yFraction: Float,
+    val color: Color,
+    val popNumber: Int
 )
 
 val INITIAL_BALLOONS = listOf(
@@ -150,7 +160,8 @@ fun MiniGamesScreen(
     starsCount: Int = 80,
     onReward: (Int) -> Unit = {},
     onRewardEarned: (Int) -> Unit = onReward,
-    showTopBar: Boolean = false
+    showTopBar: Boolean = false,
+    onOpenBalloonCounting: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val soundManager = remember { SoundManager.getInstance(context) }
@@ -163,15 +174,42 @@ fun MiniGamesScreen(
     var activeGame by remember { mutableStateOf(MiniGameType.ODD_ONE) }
     var soundEnabled by remember { mutableStateOf(true) }
 
-    // 1. BALLOON POP STATE
+    // 1. BALLOON POP STATE (with continuous buoyancy & sway physics)
     var balloons by remember { mutableStateOf(INITIAL_BALLOONS) }
     val poppedCount = balloons.count { it.isPopped }
     var showBalloonCelebration by remember { mutableStateOf(false) }
+    var balloonYFractions by remember {
+        mutableStateOf(
+            INITIAL_BALLOONS.associate { b ->
+                b.id to (if (b.rowIndex == 0) 0.25f else 0.62f)
+            }
+        )
+    }
+    var balloonTimeTick by remember { mutableFloatStateOf(0f) }
+    var balloonBursts by remember { mutableStateOf<List<MiniBalloonBurst>>(emptyList()) }
 
     fun resetBalloons() {
         balloons = INITIAL_BALLOONS.map { it.copy(isPopped = false) }
+        balloonYFractions = INITIAL_BALLOONS.associate { b ->
+            b.id to (0.30f + (b.id % 4) * 0.14f)
+        }
+        balloonBursts = emptyList()
         showBalloonCelebration = false
         VoiceOverManager.speak(context, "Tap each floating balloon to pop it!")
+    }
+
+    LaunchedEffect(activeGame) {
+        if (activeGame == MiniGameType.BALLOON) {
+            while (true) {
+                delay(28L)
+                balloonTimeTick += 0.055f
+                balloonYFractions = balloonYFractions.mapValues { (id, curY) ->
+                    val speed = 0.0032f + (id % 3) * 0.0009f
+                    val next = curY - speed
+                    if (next < 0.05f) 0.82f else next
+                }
+            }
+        }
     }
 
     // 2. CONNECT THE DOTS STATE
@@ -479,6 +517,59 @@ fun MiniGamesScreen(
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                             ) {
                                 Text("Next Game ▶", color = Color.White, fontWeight = FontWeight.Black, fontSize = 11.sp)
+                            }
+                        }
+                    }
+
+                    if (onOpenBalloonCounting != null) {
+                        Spacer(Modifier.height(6.dp))
+                        Surface(
+                            onClick = {
+                                soundManager.playBubblePop(1)
+                                onOpenBalloonCounting()
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            color = Color(0xFFE0F2FE),
+                            border = BorderStroke(1.5.dp, Color(0xFF38BDF8)),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("🎈🫧", fontSize = 18.sp)
+                                    Spacer(Modifier.width(8.dp))
+                                    Column {
+                                        Text(
+                                            text = "Balloon Pop & Bubble Counting",
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 12.sp,
+                                            color = Color(0xFF0369A1)
+                                        )
+                                        Text(
+                                            text = "Pop numbered balloons & rainbow bubbles in order!",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = Color(0xFF0284C7)
+                                        )
+                                    }
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = Color(0xFF0284C7)
+                                ) {
+                                    Text(
+                                        text = "Play ▶",
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = 11.sp,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -817,29 +908,82 @@ fun MiniGamesScreen(
                                         val boardW = maxWidth
                                         val boardH = maxHeight
 
+                                        // Pop particle splash bursts
+                                        if (balloonBursts.isNotEmpty()) {
+                                            Canvas(modifier = Modifier.fillMaxSize()) {
+                                                balloonBursts.forEach { burst ->
+                                                    val cx = burst.xFraction * size.width
+                                                    val cy = burst.yFraction * size.height
+                                                    for (i in 0 until 10) {
+                                                        val rad = (i / 10f) * (2f * Math.PI.toFloat())
+                                                        val dist = 38f + (i % 2) * 16f
+                                                        drawCircle(
+                                                            color = if (i % 2 == 0) burst.color else Color(0xFFFACC15),
+                                                            radius = if (i % 2 == 0) 7f else 5f,
+                                                            center = Offset(cx + cos(rad) * dist, cy + sin(rad) * dist)
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                            balloonBursts.forEach { burst ->
+                                                Text(
+                                                    text = "Pop ${burst.popNumber}! +1 ⭐",
+                                                    fontWeight = FontWeight.Black,
+                                                    fontSize = 11.sp,
+                                                    color = Color(0xFF9F1239),
+                                                    modifier = Modifier
+                                                        .offset(
+                                                            x = (boardW * burst.xFraction - 34.dp).coerceIn(4.dp, boardW - 76.dp),
+                                                            y = (boardH * burst.yFraction - 16.dp).coerceIn(4.dp, boardH - 28.dp)
+                                                        )
+                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .background(Color(0xFFFEF3C7))
+                                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
+
                                         balloons.forEachIndexed { idx, balloon ->
                                             if (!balloon.isPopped) {
-                                                val colWidth = boardW / 4
-                                                val xOffset = colWidth * balloon.colIndex + 6.dp
-                                                val yOffset = if (balloon.rowIndex == 0) boardH * 0.12f else boardH * 0.48f
+                                                val baseColFrac = 0.13f + balloon.colIndex * 0.24f
+                                                val swayX = sin(balloonTimeTick + idx * 1.1f) * 0.045f
+                                                val xFrac = (baseColFrac + swayX).coerceIn(0.08f, 0.88f)
+                                                val yFrac = (balloonYFractions[balloon.id] ?: 0.45f).coerceIn(0.06f, 0.78f)
+                                                val xOffset = boardW * xFrac - 24.dp
+                                                val yOffset = boardH * yFrac - 24.dp
 
                                                 Box(
                                                     modifier = Modifier
                                                         .offset(x = xOffset, y = yOffset)
                                                         .clickable {
-                                                            soundManager.playPop()
+                                                            val nextCount = balloons.count { it.isPopped } + 1
+                                                            soundManager.playStarPopBurst(0.95f + nextCount * 0.07f)
                                                             hapticManager.performClickHaptic()
                                                             balloons = balloons.map {
                                                                 if (it.id == balloon.id) it.copy(isPopped = true) else it
                                                             }
+                                                            val bId = System.currentTimeMillis() + balloon.id
+                                                            balloonBursts = balloonBursts + MiniBalloonBurst(
+                                                                id = bId,
+                                                                xFraction = xFrac,
+                                                                yFraction = yFrac,
+                                                                color = balloon.color,
+                                                                popNumber = nextCount
+                                                            )
+                                                            coroutineScope.launch {
+                                                                delay(650L)
+                                                                balloonBursts = balloonBursts.filterNot { it.id == bId }
+                                                            }
                                                             onRewardEarned(1)
 
-                                                            if (balloons.count { it.isPopped } + 1 == 8) {
+                                                            if (nextCount >= 8) {
                                                                 soundManager.playFanfare()
                                                                 hapticManager.performSuccessHaptic()
                                                                 showBalloonCelebration = true
                                                                 onRewardEarned(5)
-                                                                VoiceOverManager.speak(context, "All balloons popped! Super star!")
+                                                                VoiceOverManager.speak(context, "8! All balloons popped! Super star!")
+                                                            } else {
+                                                                VoiceOverManager.speak(context, "$nextCount!")
                                                             }
                                                         }
                                                 ) {
@@ -849,7 +993,7 @@ fun MiniGamesScreen(
                                                             color = balloon.color,
                                                             modifier = Modifier
                                                                 .size(width = 48.dp, height = 58.dp)
-                                                                .shadow(2.dp, RoundedCornerShape(22.dp))
+                                                                .shadow(3.dp, RoundedCornerShape(22.dp))
                                                         ) {
                                                             Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
                                                                 Text(

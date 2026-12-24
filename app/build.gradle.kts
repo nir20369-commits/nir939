@@ -77,17 +77,21 @@ android {
 
     packaging {
         resources {
-            excludes += "/META-INDEX/{AL2.0,LGPL2.1}"
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
+    }
+    androidResources {
+        noCompress += listOf("mp3", "wav", "ogg", "json", "png", "jpg", "jpeg", "webp", "js", "css", "html", "svg", "woff2")
     }
 }
 
 dependencies {
-    // AndroidX Core & Lifecycle
+    // AndroidX Core, Lifecycle & WebViewAssetLoader (serves bundled live web preview offline)
     implementation("androidx.core:core-ktx:1.15.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.activity:activity-compose:1.10.0")
+    implementation("androidx.webkit:webkit:1.12.1")
 
     // Jetpack Compose & Material 3
     implementation(platform("androidx.compose:compose-bom:2025.01.01"))
@@ -115,6 +119,9 @@ dependencies {
     // Coil Image Loading for Compose
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("io.coil-kt:coil-svg:2.7.0")
+
+    // Google AdMob (Configured strictly for COPPA & Google Play Designed for Families)
+    implementation("com.google.android.gms:play-services-ads:23.6.0")
 
     // Testing
     testImplementation("junit:junit:4.13.2")
