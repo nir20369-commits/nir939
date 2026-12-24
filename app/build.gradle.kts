@@ -25,7 +25,8 @@ android {
             arg("room.schemaLocation", "$projectDir/schemas")
         }
 
-        buildConfigField("String", "GEMINI_API_KEY", "\"AIzaSy_Kids_Coloring_Learning_Games_API_KEY\"")
+        val geminiApiKey = System.getenv("GEMINI_API_KEY") ?: ""
+        buildConfigField("String", "GEMINI_API_KEY", "\"$geminiApiKey\"")
     }
 
     signingConfigs {

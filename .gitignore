@@ -6,5 +6,11 @@ coverage/
 *.log
 .env*
 !.env.example
+*.zip
+.aistudio/
+.gradle/
+app/build/
 app/src/main/assets/www/
-
+local.properties
+*.jks
+*.keystore
