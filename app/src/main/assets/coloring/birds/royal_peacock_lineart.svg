@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">
-  <rect width="400" height="400" fill="#FFFFFF" rx="30"/>
-  <text x="200" y="70" font-size="28" font-family="sans-serif" font-weight="bold" text-anchor="middle" fill="#333333">Royal Peacock</text>
-  <text x="200" y="220" font-size="110" text-anchor="middle">🦚</text>
-  <path d="M 100 100 L 300 100 L 300 300 L 100 300 Z" fill="none" stroke="#222222" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
-</svg>
