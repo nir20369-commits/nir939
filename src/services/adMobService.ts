@@ -210,6 +210,7 @@ class AdMobManagerService {
   private transitionCount = 0;
   private isAdShowing = false;
   private isAppOpenShowing = false;
+  private hasShownAppOpenSession = false;
   private adsEnabled = true;
   private minIntervalSeconds = DEFAULT_ADMOB_CONFIG.minIntervalSeconds;
   private pendingOnClose: (() => void) | null = null;
@@ -390,6 +391,15 @@ class AdMobManagerService {
     return () => {
       this.appOpenListeners = this.appOpenListeners.filter((l) => l !== callback);
     };
+  }
+
+  public triggerAppOpenIfReady(): boolean {
+    if (!this.adsEnabled || this.hasShownAppOpenSession || this.isAppOpenShowing || this.isAdShowing) {
+      return false;
+    }
+    this.hasShownAppOpenSession = true;
+    this.showAppOpenPreview();
+    return true;
   }
 
   public showAppOpenPreview() {

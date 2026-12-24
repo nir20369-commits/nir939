@@ -20,6 +20,7 @@ import { ShapeFlashRushGame } from '../components/ShapeFlashRushGame';
 import { ColorBubbleCatchGame } from '../components/ColorBubbleCatchGame';
 import { NumberHopRaceGame } from '../components/NumberHopRaceGame';
 import { AdMobBanner } from '../components/AdMobBanner';
+import { NativeAdCard } from '../components/NativeAdCard';
 import { GameHeroBanner } from '../components/GameHeroBanner';
 import { RewardedAdModal } from '../components/RewardedAdModal';
 import { adMobService } from '../services/adMobService';
@@ -1325,7 +1326,8 @@ export const MiniGamesScreen: React.FC<MiniGamesScreenProps> = ({
         </button>
       </div>
 
-      {/* COPPA-Safe Family Banner Ad */}
+      {/* COPPA-Safe Family Native & Banner Ads */}
+      <NativeAdCard className="mt-1" />
       <AdMobBanner className="mt-1" />
 
       {/* 2x Star Booster Rewarded Clip Modal */}

@@ -25,6 +25,7 @@ import { DailyWheelModal } from '../components/DailyWheelModal';
 import { ChildProfileModal } from '../components/ChildProfileModal';
 import { MagicianWandsModal } from '../components/MagicianWandsModal';
 import { RewardedAdModal } from '../components/RewardedAdModal';
+import { fireWandConfetti } from '../components/ConfettiExplosion';
 import { getActiveWandTheme, getMagicianRankInfo } from '../data/magicianWands';
 import { AdMobBanner } from '../components/AdMobBanner';
 import { NativeAdCard } from '../components/NativeAdCard';
@@ -179,20 +180,61 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [speakingCardId, setSpeakingCardId] = useState<string | null>(null);
   const [magicBurst, setMagicBurst] = useState<MagicBurstEvent | null>(null);
   const [wandGlow, setWandGlow] = useState(false);
+  const [spellStep, setSpellStep] = useState(0);
+  const [dailyTrickClaimed, setDailyTrickClaimed] = useState(() => {
+    try {
+      const today = new Date().toISOString().slice(0, 10);
+      return localStorage.getItem('kids_magician_trick_date') === today;
+    } catch {
+      return false;
+    }
+  });
 
   const activeWand = getActiveWandTheme(localProgress);
+
+  const SPELL_EFFECTS = [
+    { label: 'Star Shower', badge: '✨ Star Magic!', voice: activeWand.cheerHindi },
+    { label: 'Rainbow Burst', badge: '🌈 Rainbow Spell!', voice: 'Wah! Dekho jaadui indradhanush sparkles!' },
+    { label: 'Golden Sparkle', badge: '🪄 Abracadabra!', voice: 'Chhoo mantar! Jaadu ki chhadi chamak rahi hai!' },
+  ];
 
   const castMagicSpell = (e?: React.MouseEvent<HTMLElement>, silent = false) => {
     const rect = e?.currentTarget.getBoundingClientRect();
     const x = rect ? ((rect.left + rect.width / 2) / window.innerWidth) * 100 : 55;
     const y = rect ? ((rect.top + rect.height / 2) / window.innerHeight) * 100 : 30;
+    const nextStep = (spellStep + 1) % SPELL_EFFECTS.length;
+    setSpellStep(nextStep);
     setMagicBurst({ id: Date.now(), x: Math.min(88, Math.max(12, x)), y: Math.min(82, Math.max(14, y)) });
     setWandGlow(true);
-    window.setTimeout(() => setWandGlow(false), 750);
-    sounds.playStarPopBurst(1.18);
+    window.setTimeout(() => setWandGlow(false), 950);
+    sounds.playStarPopBurst(1.15);
+
+    fireWandConfetti(
+      {
+        particleCount: 42,
+        spread: 85,
+        origin: {
+          x: Math.max(0.2, Math.min(0.8, x / 100)),
+          y: Math.max(0.2, Math.min(0.6, y / 100)),
+        },
+      },
+      false
+    );
+
+    if (!dailyTrickClaimed) {
+      setDailyTrickClaimed(true);
+      try {
+        localStorage.setItem('kids_magician_trick_date', new Date().toISOString().slice(0, 10));
+      } catch {}
+      const updated = addPlayerStars(3);
+      setLocalProgress(updated);
+      triggerStarFlight({ amount: 3, sourceElement: e?.currentTarget, label: 'Magic!' });
+    }
+
     if (!silent) {
+      const spell = SPELL_EFFECTS[nextStep];
       speakText(
-        `Abracadabra ${childNickname}! ${activeWand.cheerHindi}`,
+        `Abracadabra ${childNickname}! ${spell.voice}`,
         { rate: isToddlerMode ? 0.88 : 0.96 }
       );
     }
@@ -784,18 +826,18 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </motion.button>
             </div>
 
-            {/* Balanced Bottom Row — crisp 2-col fit on phones and full width on desktop */}
-            <div className="flex items-center justify-between gap-1.5 sm:gap-2.5 min-h-[44px] sm:min-h-[52px] mt-auto px-0.5 py-0.5 shrink-0">
+            {/* Balanced Bottom Row — clear readable 2-line titles on mobile & clean desktop fit */}
+            <div className="flex items-center justify-between gap-1.5 sm:gap-2.5 min-h-[52px] sm:min-h-[54px] mt-auto px-0.5 py-0.5 shrink-0">
               <button
                 type="button"
                 data-magic-fx="card"
                 onClick={(e) => handleCardActivate(card, idx, e)}
                 className="min-w-0 flex-1 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-[#4C91E8] rounded-[10px]"
               >
-                <div className="text-[13px] sm:text-[15px] font-extrabold text-[#1E2F4A] leading-[1.2] line-clamp-1">
+                <div className="text-[13px] sm:text-[15px] font-extrabold text-[#182A48] leading-[1.2] line-clamp-2">
                   {card.title}
                 </div>
-                <div className="text-[10.5px] sm:text-[12px] font-semibold text-[#5E708B] leading-[1.28] line-clamp-1 mt-0.5 sm:mt-1">
+                <div className="text-[10.5px] sm:text-[12px] font-semibold text-[#546785] leading-[1.28] line-clamp-1 mt-0.5 sm:mt-1">
                   {card.subtitle}
                 </div>
               </button>
@@ -810,7 +852,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 onClick={(e) => handleSpeakCard(card, e)}
                 aria-label={`Listen to ${card.title}`}
                 title="Tap to hear aloud"
-                className={`w-9 h-9 sm:w-11 sm:h-11 rounded-[12px] sm:rounded-[14px] flex items-center justify-center shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-[#4C91E8] ${
+                className={`w-10 h-10 sm:w-11 sm:h-11 rounded-[12px] sm:rounded-[14px] flex items-center justify-center shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-[#4C91E8] ${
                   isSpeaking
                     ? 'bg-[#2F7FE3] text-white shadow-[0_6px_14px_-4px_rgba(47,127,227,0.55)]'
                     : 'bg-[#E6F1FF] hover:bg-[#D4E7FF] text-[#2459A6]'
@@ -913,7 +955,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </div>
               )}
 
-              {/* Subtle golden corner star glints (never block the characters) */}
+              {/* Animated Golden Corner Sparkles & Interactive Spell Status */}
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
@@ -932,13 +974,23 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <path d="M12 1.5C12.7 7.6 16.4 11.3 22.5 12C16.4 12.7 12.7 16.4 12 22.5C11.3 16.4 7.6 12.7 1.5 12C7.6 11.3 11.3 7.6 12 1.5Z" />
               </svg>
 
+              {wandGlow && (
+                <motion.div
+                  initial={{ scale: 0.75, opacity: 0, y: 8 }}
+                  animate={{ scale: 1, opacity: 1, y: 0 }}
+                  className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full bg-white/95 border border-[#F4C86A] shadow-lg text-[11px] sm:text-xs font-extrabold text-[#1A2B49] whitespace-nowrap pointer-events-none"
+                >
+                  {SPELL_EFFECTS[spellStep]?.badge || '✨ Magic Spell!'}
+                </motion.div>
+              )}
+
               <div className="ui-8d-gloss absolute inset-0 pointer-events-none" />
             </button>
           </div>
         </div>
 
-        {/* Clean Explorer Rank & Magician Wand Footer Bar — preserves full rank label & controls across all screens */}
-        <div className="bg-white/95 px-3.5 sm:px-7 min-h-[54px] sm:min-h-[58px] py-2 sm:py-2.5 flex items-center justify-between gap-2 sm:gap-3.5 border-t border-[#E6EEF9]">
+        {/* Clean Responsive Explorer Rank & Magician Wand Footer Bar — stacked 2-row on mobile so zero text clips! */}
+        <div className="bg-white/96 px-3.5 sm:px-7 py-2.5 sm:py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3.5 border-t border-[#E6EEF9]">
           <button
             type="button"
             onClick={() => {
@@ -946,28 +998,24 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               setIsWandsModalOpen(true);
             }}
             aria-label={`Open Magician Ranks and Wands (${rank.title})`}
-            className="flex items-center gap-1.5 sm:gap-3 flex-1 min-w-0 text-left cursor-pointer group rounded-[12px] py-1 px-1.5 -mx-1.5 hover:bg-[#F3F8FF] transition-colors"
+            className="flex items-center gap-2.5 sm:gap-3 flex-1 min-w-0 text-left cursor-pointer group rounded-[12px] py-1 px-1.5 -mx-1.5 hover:bg-[#F3F8FF] transition-colors"
           >
-            <span className="text-[11px] sm:text-sm font-extrabold text-[#1A2B49] flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 max-w-[116px] sm:max-w-none">
-              <span className="text-sm sm:text-base leading-none shrink-0">{rank.emoji}</span>
-              <span className="truncate">{rank.title}</span>
+            <span className="text-xs sm:text-sm font-extrabold text-[#1A2B49] flex items-center gap-1.5 whitespace-nowrap shrink-0">
+              <span className="text-base leading-none shrink-0">{rank.emoji}</span>
+              <span>{rank.title}</span>
             </span>
-            <div className="flex-1 min-w-[24px] sm:min-w-[64px] h-2.5 sm:h-3 rounded-full bg-[#EFF4FC] overflow-hidden border border-[#DCE6F7]">
+            <div className="flex-1 min-w-[44px] h-2.5 sm:h-3 rounded-full bg-[#EFF4FC] overflow-hidden border border-[#DCE6F7]">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-[#4FA1FF] via-[#6D82EA] to-[#9274E8] transition-all duration-300"
                 style={{ width: `${rankPct}%` }}
               />
             </div>
-            <span className="text-[11px] sm:text-xs font-extrabold text-[#5B6D87] tabular-nums whitespace-nowrap shrink-0">
-              {rank.isMaxRank ? 'Max' : (
-                <>
-                  {rankLeft} ★<span className="hidden sm:inline"> left</span>
-                </>
-              )}
+            <span className="text-xs font-extrabold text-[#526582] tabular-nums whitespace-nowrap shrink-0">
+              {rank.isMaxRank ? 'Max Rank' : `${rankLeft} ★ left`}
             </span>
           </button>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
             <motion.button
               type="button"
               whileHover={{ scale: 1.03, y: -1 }}
@@ -978,10 +1026,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 speakText(`Aapke paas ${activeWand.name} hai! Naye wands dekhein.`);
                 setIsWandsModalOpen(true);
               }}
-              className="h-9 sm:h-10 px-2.5 sm:px-3.5 rounded-[11px] sm:rounded-[12px] bg-[#F4EFFF] hover:bg-[#EAE0FF] text-[#5B35BA] border border-[#DCCBFF] font-extrabold text-[11px] sm:text-xs inline-flex items-center gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+              className="h-11 sm:h-10 px-3 sm:px-3.5 rounded-[12px] bg-[#F4EFFF] hover:bg-[#EAE0FF] text-[#5B35BA] border border-[#DCCBFF] font-extrabold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
             >
               <span className="text-sm leading-none">{activeWand.wandEmoji}</span>
-              <span>Wands</span>
+              <span>Magic Wands</span>
             </motion.button>
 
             {onOpenAllWorlds && (
@@ -995,28 +1043,27 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   speakText(`Dekho sabhi ${ALL_WORLDS_CATALOG.length} kids games aur learning worlds ek saath!`);
                   onOpenAllWorlds();
                 }}
-                className="h-9 sm:h-10 px-2.5 sm:px-4 rounded-[11px] sm:rounded-[12px] bg-[#E6F1FF] hover:bg-[#D4E7FF] text-[#1F539E] border border-[#C6DDFC] font-extrabold text-[11px] sm:text-xs inline-flex items-center gap-1 sm:gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+                className="h-11 sm:h-10 px-3 sm:px-4 rounded-[12px] bg-[#E6F1FF] hover:bg-[#D4E7FF] text-[#1F539E] border border-[#C6DDFC] font-extrabold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
               >
                 <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
-                <span className="min-[390px]:hidden">All {ALL_WORLDS_CATALOG.length}</span>
-                <span className="hidden min-[390px]:inline">All {ALL_WORLDS_CATALOG.length} Worlds</span>
+                <span>All {ALL_WORLDS_CATALOG.length} Worlds</span>
               </motion.button>
             )}
           </div>
         </div>
       </section>
 
-      {/* SYMMETRICAL KID COMPANION STRIP — crisp 2-col + 3-col across mobile and desktop */}
+      {/* SYMMETRICAL KID COMPANION STRIP — clean 1-col mobile (zero truncation), 2-col tablet, 3-col desktop */}
       <section
-        className={`grid gap-2.5 sm:gap-5 items-stretch ${
-          showDailyStreak ? 'grid-cols-2 md:grid-cols-3' : 'grid-cols-2'
+        className={`grid gap-3 sm:gap-5 items-stretch ${
+          showDailyStreak ? 'grid-cols-1 sm:grid-cols-2 md:grid-cols-3' : 'grid-cols-1 sm:grid-cols-2'
         }`}
       >
         {/* 1. Profile & Age Mode */}
         <motion.div
           whileHover={{ y: -3, transition: BOUNCY_CARD_SPRING }}
-          className={`ui-8d-card-spring rounded-[20px] sm:rounded-[24px] border border-white/95 p-3.5 sm:p-5 h-full flex flex-col justify-between gap-3 sm:gap-3.5 ${
-            showDailyStreak ? 'col-span-2 md:col-span-1' : 'col-span-1'
+          className={`ui-8d-card-spring rounded-[20px] sm:rounded-[24px] border border-white/95 p-4 sm:p-5 h-full flex flex-col justify-between gap-3 sm:gap-3.5 ${
+            showDailyStreak ? 'sm:col-span-2 md:col-span-1' : 'col-span-1'
           }`}
         >
           {settings && onUpdateSettings && (
@@ -1427,7 +1474,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <div
           role="tablist"
           aria-label="Filter Kids Studio Sections"
-          className="flex items-center overflow-x-auto no-scrollbar sm:grid sm:grid-cols-5 gap-1 p-1 bg-white/94 rounded-[16px] border border-[#DCE6F7] w-full lg:w-auto lg:min-w-[468px]"
+          className="flex flex-wrap items-center justify-center sm:grid sm:grid-cols-5 gap-1.5 sm:gap-1 p-1.5 sm:p-1 bg-white/94 rounded-[16px] border border-[#DCE6F7] w-full lg:w-auto lg:min-w-[476px]"
         >
           {[
             { id: 'all', label: 'All' },
@@ -1446,7 +1493,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 whileTap={{ scale: 0.94 }}
                 transition={BOUNCY_TAP_SPRING}
                 onClick={() => handleZoneChange(tab.id as HomeZoneTab)}
-                className={`relative h-10 sm:h-11 px-3 sm:px-3.5 rounded-[12px] text-xs sm:text-sm font-bold flex items-center justify-center cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
+                className={`relative min-h-[42px] sm:min-h-[44px] px-3.5 sm:px-3.5 rounded-[12px] text-xs sm:text-sm font-bold flex items-center justify-center cursor-pointer whitespace-nowrap transition-colors ${
                   active
                     ? 'text-white'
                     : 'text-[#243652] hover:bg-[#EDF4FF]'
@@ -1543,6 +1590,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
           {renderCardGrid(rewardCards)}
         </section>
+      )}
+
+      {/* 2nd COPPA-Safe Native Sponsored Partner Card for High-Earning Multi-Slot Monetization */}
+      {(activeZone === 'playroom' || activeZone === 'rewards' || activeZone === 'all') && (
+        <NativeAdCard />
       )}
 
       {/* COPPA-Safe Family Banner Ad (controlled by Parent Dashboard Ads toggle) */}

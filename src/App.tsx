@@ -530,6 +530,9 @@ export default function App() {
                     onStart={() => {
                       hasInteractedRef.current = true;
                       setCurrentScreen('home');
+                      window.setTimeout(() => {
+                        adMobService.triggerAppOpenIfReady();
+                      }, 350);
                     }}
                   />
                 )}

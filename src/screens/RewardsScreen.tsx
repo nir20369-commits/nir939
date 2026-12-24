@@ -23,6 +23,7 @@ import { triggerStarFlight } from '../components/StarRewardOverlay';
 import { DailyStreakCalendar } from '../components/DailyStreakCalendar';
 import { PetBuddyRoom } from '../components/PetBuddyRoom';
 import { AdMobBanner } from '../components/AdMobBanner';
+import { NativeAdCard } from '../components/NativeAdCard';
 import { GameHeroBanner } from '../components/GameHeroBanner';
 import { RewardedAdModal } from '../components/RewardedAdModal';
 import { StarCertificateModal } from '../components/StarCertificateModal';
@@ -1064,6 +1065,7 @@ export const RewardsScreen: React.FC<RewardsScreenProps> = ({
           <ChevronRight className="w-4 h-4 shrink-0" />
         </button>
       </div>
+      <NativeAdCard className="mt-2" />
       <AdMobBanner className="mt-2" />
       </div>
       <StarCertificateModal isOpen={isCertificateOpen} onClose={() => setIsCertificateOpen(false)} />
