@@ -10,10 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: '22'
           cache: npm
@@ -25,6 +25,8 @@ jobs:
         run: npm run lint
 
       - name: Build live Kids Studio web preview
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
         run: npm run build
 
       - name: Bundle production web app into Android assets/www
@@ -34,30 +36,40 @@ jobs:
           cp -r dist/. app/src/main/assets/www/
           rm -f app/src/main/assets/www/*.zip
           test -f app/src/main/assets/www/index.html
+          test -f app/src/main/assets/www/sw.js
           test -f app/src/main/assets/www/manifest.webmanifest
+          test -f app/src/main/assets/www/pwa-192x192.png
+          test -f app/src/main/assets/www/pwa-512x512.png
+          test -f app/src/main/assets/www/apple-touch-icon.png
           test -d app/src/main/assets/www/assets/coloring
           test -d app/src/main/assets/www/assets/alphabet
           test -d app/src/main/assets/www/assets/audio
-          ! grep -qE '(src|href)="/assets/' app/src/main/assets/www/index.html
+          ! grep -qE '(src|href)="/' app/src/main/assets/www/index.html
           du -sh app/src/main/assets/www
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install Android SDK 35 & Accept Licenses
+      - name: Ensure Android SDK 35 & Licenses
         shell: bash
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --install "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          SDKMGR="$(command -v sdkmanager || find "$SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
+          if [ -z "$SDKMGR" ]; then
+            echo "::error::Android sdkmanager not found under $SDK_ROOT"
+            exit 1
+          fi
+          yes | "$SDKMGR" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+          "$SDKMGR" --sdk_root="$SDK_ROOT" "platforms;android-35" "build-tools;35.0.0" "platform-tools"
+          test -d "$SDK_ROOT/platforms/android-35"
 
       - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v4
+        uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '8.9'
 
@@ -65,7 +77,7 @@ jobs:
         run: gradle :app:assembleDebug --no-daemon --no-configuration-cache --stacktrace
 
       - name: Upload Debug APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: KidsStudio-Debug-APK
           path: app/build/outputs/apk/debug/app-debug.apk

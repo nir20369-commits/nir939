@@ -51,7 +51,7 @@ export const AndroidFrame: React.FC<AndroidFrameProps> = ({
             sounds.playPop();
             onToggleFrame();
           }}
-          className="min-h-[48px] flex items-center gap-1.5 bg-white/25 hover:bg-white/35 text-white backdrop-blur-md px-4 py-2 rounded-[16px] border border-white/45 cursor-pointer font-bold text-xs shadow-sm"
+          className="min-h-[48px] flex items-center gap-1.5 bg-white/95 hover:bg-white text-[#1E3A8A] px-4 py-2 rounded-[16px] border border-white cursor-pointer font-bold text-xs shadow-sm"
         >
           <Maximize2 className="w-3.5 h-3.5" />
           <span>Full Screen</span>
@@ -60,7 +60,7 @@ export const AndroidFrame: React.FC<AndroidFrameProps> = ({
 
       <div className="w-full max-w-[440px] sm:max-w-[480px] rounded-[50px] p-3 sm:p-4 bg-gradient-to-b from-slate-800 via-slate-900 to-slate-950 shadow-[0_28px_60px_-14px_rgba(15,23,42,0.52),0_0_0_6px_rgba(255,255,255,0.2)] ring-1 ring-slate-700">
         <div className="relative w-full ui-8d-canvas overflow-hidden flex flex-col rounded-[38px] aspect-[9/18] min-h-[720px] max-h-[900px] shadow-inner">
-          <div className="h-9 px-6 bg-[#F5F8FF]/95 backdrop-blur-md flex items-center justify-between text-[#263650] text-xs font-bold z-30 shrink-0 select-none border-b border-[#DCE6F7]">
+          <div className="h-9 px-6 bg-[#F5F8FF] flex items-center justify-between text-[#263650] text-xs font-bold z-30 shrink-0 select-none border-b border-[#DCE6F7]">
             <span>{time}</span>
             <div className="w-4 h-4 rounded-full bg-slate-900 border-2 border-slate-700/60 shadow-inner -mt-1" />
             <div className="flex items-center gap-2">

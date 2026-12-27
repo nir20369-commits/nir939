@@ -85,7 +85,7 @@ android {
     }
 
     androidResources {
-        noCompress += listOf("mp3", "wav", "ogg", "json", "png", "jpg", "jpeg", "webp", "js", "css", "html", "svg", "woff2")
+        noCompress += listOf("mp3", "wav", "ogg", "json", "webmanifest", "png", "jpg", "jpeg", "webp", "js", "css", "html", "svg", "woff2")
     }
 }
 
