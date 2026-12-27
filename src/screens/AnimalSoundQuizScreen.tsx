@@ -12,7 +12,7 @@ import { SoundWaveVisualizer } from '../components/SoundWaveVisualizer';
 import { CartoonAnimalArt, CartoonAnimalId } from '../components/CartoonAnimalArt';
 import { BOUNCY_CARD_SPRING, BOUNCY_TAP_SPRING } from '../components/SpringMotion';
 import { SoundPreviewModal, SoundPreviewItem } from '../components/SoundPreviewModal';
-import animalSoundQuizHero from '../assets/images/animal_sound_quiz_stage_1797584898375.jpg';
+import animalSoundQuizHero from '../assets/images/live_animal_jungle_stage_8d_1798358837368.jpg';
 
 interface AnimalSoundQuizScreenProps {
   onBack: () => void;
@@ -224,10 +224,12 @@ export const AnimalSoundQuizScreen: React.FC<AnimalSoundQuizScreenProps> = ({
   onStarEarned,
   ageGroup = 'preschool',
 }) => {
+  const [difficultyMode, setDifficultyMode] = useState<'auto' | 3 | 4>('auto');
   const [choiceCount, setChoiceCount] = useState<3 | 4>(ageGroup === 'toddler' ? 3 : 4);
   const [deck, setDeck] = useState<QuizRound[]>(() => buildQuizDeck(ageGroup === 'toddler' ? 3 : 4));
   const [roundIdx, setRoundIdx] = useState(0);
   const [wrongIds, setWrongIds] = useState<CartoonAnimalId[]>([]);
+  const [hintEliminatedIds, setHintEliminatedIds] = useState<CartoonAnimalId[]>([]);
   const [solved, setSolved] = useState(false);
   const [isPlayingWave, setIsPlayingWave] = useState(false);
   const [scoreStars, setScoreStars] = useState(0);
@@ -235,11 +237,10 @@ export const AnimalSoundQuizScreen: React.FC<AnimalSoundQuizScreenProps> = ({
   const [bestStreak, setBestStreak] = useState(0);
   const [firstTryCount, setFirstTryCount] = useState(0);
   const [hintShown, setHintShown] = useState(false);
-  const [feedbackMsg, setFeedbackMsg] = useState<string>(
-    'Dhyan se awaaz suno aur sahi cartoon animal dabao!'
-  );
+  const [feedbackMsg, setFeedbackMsg] = useState<string>('🔊 Listen & tap!');
   const [lastWrongAnimal, setLastWrongAnimal] = useState<AnimalQuizEntry | null>(null);
   const [quizFinished, setQuizFinished] = useState(false);
+  const [replayCount, setReplayCount] = useState(0);
   const [isSoundPreviewOpen, setIsSoundPreviewOpen] = useState(false);
 
   const waveTimerRef = useRef<number | null>(null);
@@ -328,12 +329,15 @@ export const AnimalSoundQuizScreen: React.FC<AnimalSoundQuizScreenProps> = ({
     };
   }, []);
 
-  const startFreshGame = (nextCount: 3 | 4 = choiceCount) => {
+  const startFreshGame = (nextMode: 'auto' | 3 | 4 = difficultyMode, isReplay = false) => {
     sounds.playPop();
+    setDifficultyMode(nextMode);
+    const nextCount: 3 | 4 = nextMode === 'auto' ? (ageGroup === 'toddler' ? 3 : 4) : nextMode;
     setChoiceCount(nextCount);
     setDeck(buildQuizDeck(nextCount));
     setRoundIdx(0);
     setWrongIds([]);
+    setHintEliminatedIds([]);
     setSolved(false);
     setScoreStars(0);
     setStreak(0);
@@ -342,20 +346,44 @@ export const AnimalSoundQuizScreen: React.FC<AnimalSoundQuizScreenProps> = ({
     setHintShown(false);
     setLastWrongAnimal(null);
     setQuizFinished(false);
-    setFeedbackMsg('Dhyan se awaaz suno aur sahi cartoon animal dabao!');
+    if (isReplay) {
+      setReplayCount((c) => c + 1);
+      onStarEarned(5);
+      speakText('Wah! Dobara khelne ka +5 bonus stars! Suno aur pehchano!');
+      setFeedbackMsg('🎁 +5 Replay Bonus! Suno aur tap karo!');
+    } else {
+      setFeedbackMsg('🔊 Suno aur tap karo!');
+    }
+  };
+
+  const revealCheerfulHint = () => {
+    if (solved || quizFinished) return;
+    sounds.playCartoonChime();
+    setHintShown(true);
+    speakText(currentRound.target.hinglishHint);
+    const wrongPool = currentRound.options
+      .filter((a) => a.id !== currentRound.target.id && !hintEliminatedIds.includes(a.id))
+      .map((a) => a.id);
+    if (wrongPool.length > 0) {
+      setHintEliminatedIds((prev) => [...prev, wrongPool[0]]);
+    }
   };
 
   const handleSelectOption = (
     animal: AnimalQuizEntry,
     e: React.MouseEvent<HTMLButtonElement>
   ) => {
-    if (solved || quizFinished) return;
+    if (solved || quizFinished || hintEliminatedIds.includes(animal.id)) return;
 
     if (animal.id === currentRound.target.id) {
-      // Correct Guess!
       const isFirstTry = wrongIds.length === 0;
       const earned = isFirstTry ? 5 : 3;
       const nextStreak = isFirstTry ? streak + 1 : 0;
+
+      // Adaptive difficulty: step up from 3->4 after 3 consecutive first-try streaks
+      if (difficultyMode === 'auto' && isFirstTry && nextStreak >= 3 && choiceCount === 3) {
+        setChoiceCount(4);
+      }
 
       setSolved(true);
       setLastWrongAnimal(null);
@@ -364,13 +392,13 @@ export const AnimalSoundQuizScreen: React.FC<AnimalSoundQuizScreenProps> = ({
       setBestStreak((prev) => Math.max(prev, nextStreak));
       if (isFirstTry) setFirstTryCount((prev) => prev + 1);
 
-      setFeedbackMsg(`Sahi Jawab! ${animal.name} (${animal.hindiName}) goes ${animal.soundWord}`);
+      setFeedbackMsg(`✨ ${animal.name}! ${animal.soundWord}`);
       sounds.playFanfare();
       triggerCelebration();
       triggerStarFlight({
         amount: earned,
         sourceElement: e.currentTarget,
-        label: `+${earned} Stars!`,
+        label: `+${earned} ★`,
       });
       onStarEarned(earned);
       recordMissionProgress('games', 1);
@@ -379,17 +407,21 @@ export const AnimalSoundQuizScreen: React.FC<AnimalSoundQuizScreenProps> = ({
         `Sahi jawab! ${animal.name} goes ${animal.soundWord.replace(/!/g, '')}. ${animal.funFact}`
       );
     } else {
-      // Gentle learning feedback on wrong tap
-      if (!wrongIds.includes(animal.id)) {
-        setWrongIds((prev) => [...prev, animal.id]);
-      }
+      const updatedWrong = wrongIds.includes(animal.id) ? wrongIds : [...wrongIds, animal.id];
+      setWrongIds(updatedWrong);
       setLastWrongAnimal(animal);
       setStreak(0);
       sounds.playBoing();
-      setFeedbackMsg(
-        `Oops! Ye toh ${animal.name} hai (${animal.soundWord}). Dobara awaaz suno!`
-      );
-      speakText(`Oops! That is ${animal.name}. Listen again!`);
+
+      // Gentle adaptive hint after 1st or 2nd miss
+      if (updatedWrong.length >= 1) {
+        setHintShown(true);
+        setFeedbackMsg(`💡 Ye toh ${animal.name} (${animal.hindiName}) tha!`);
+        speakText(`Arre nahi, woh ${animal.name} hai! Hint dekho: ${currentRound.target.hinglishHint}`);
+      }
+      if (difficultyMode === 'auto' && updatedWrong.length >= 2 && choiceCount === 4) {
+        setChoiceCount(3);
+      }
     }
   };
 
@@ -400,16 +432,17 @@ export const AnimalSoundQuizScreen: React.FC<AnimalSoundQuizScreenProps> = ({
       sounds.playMissionCompleteCheer();
       triggerCelebration();
       speakText(
-        `Shabash! You finished the Animal Sound Quiz and won ${scoreStars} sparkling stars!`
+        `Shabash! Tumne sabhi ${TOTAL_ROUNDS} jaanwaron ki awaaz pehchan li aur ${scoreStars} stars jeete!`
       );
       return;
     }
     setRoundIdx((prev) => prev + 1);
     setWrongIds([]);
+    setHintEliminatedIds([]);
     setSolved(false);
     setHintShown(false);
     setLastWrongAnimal(null);
-    setFeedbackMsg('Nayi awaaz suno aur sahi animal chuno!');
+    setFeedbackMsg('🔊 Suno aur tap karo!');
   };
 
   if (quizFinished) {
@@ -421,8 +454,16 @@ export const AnimalSoundQuizScreen: React.FC<AnimalSoundQuizScreenProps> = ({
           transition={BOUNCY_CARD_SPRING}
           className="ui-8d-surface w-full rounded-[32px] p-6 sm:p-8 border-2 border-amber-300 text-center space-y-6"
         >
-          <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-amber-300 to-orange-400 border-2 border-amber-200 border-b-4 border-b-amber-600 mx-auto flex items-center justify-center shadow-md">
-            <Trophy className="w-10 h-10 text-amber-950" />
+          <div className="relative w-24 h-24 rounded-3xl overflow-hidden border-4 border-amber-300 mx-auto shadow-lg">
+            <img
+              src={animalSoundQuizHero}
+              alt="Cheerful 3D cartoon jungle animals singing on stage celebrating quiz victory"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover"
+            />
+            <span className="absolute bottom-0 right-0 w-8 h-8 rounded-tl-xl bg-amber-400 flex items-center justify-center">
+              <Trophy className="w-4 h-4 text-amber-950" />
+            </span>
           </div>
 
           <div className="space-y-1.5">
@@ -430,7 +471,7 @@ export const AnimalSoundQuizScreen: React.FC<AnimalSoundQuizScreenProps> = ({
               Shabash, Animal Sound Star!
             </h2>
             <p className="text-sm font-semibold text-slate-600">
-              You guessed all {TOTAL_ROUNDS} animal voices like a true nature hero!
+              Tumne sabhi {TOTAL_ROUNDS} awaazein pehchan li! {replayCount > 0 ? `Replay #${replayCount}` : 'Dobara khelo +5 ★ Bonus pao!'}
             </p>
           </div>
 
@@ -461,11 +502,11 @@ export const AnimalSoundQuizScreen: React.FC<AnimalSoundQuizScreenProps> = ({
               whileHover={{ scale: 1.04, y: -2 }}
               whileTap={{ scale: 0.94, y: 2 }}
               transition={BOUNCY_TAP_SPRING}
-              onClick={() => startFreshGame(choiceCount)}
+              onClick={() => startFreshGame(choiceCount, true)}
               className="cartoon-btn-3d min-h-[48px] px-7 py-2.5 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-black text-base border-2 border-emerald-200 border-b-4 border-b-emerald-800 flex items-center gap-2 cursor-pointer whitespace-nowrap"
             >
               <RotateCcw className="w-5 h-5" />
-              <span>Play Again</span>
+              <span>Play Again (+5 ★)</span>
             </motion.button>
 
             <motion.button
@@ -490,11 +531,11 @@ export const AnimalSoundQuizScreen: React.FC<AnimalSoundQuizScreenProps> = ({
       <GameHeroBanner
         compact
         imageSrc={animalSoundQuizHero}
-        imageAlt="3D happy farm and jungle animals on a sunny quiz stage"
-        kicker="LISTEN & GUESS"
+        imageAlt="3D baby lion, elephant, and bunny singing on a live jungle concert stage"
+        kicker="LIVE 8D SOUND QUIZ"
         title="Animal Sound Quiz"
-        subtitle={`Round ${roundIdx + 1} / ${TOTAL_ROUNDS} · Earned ${scoreStars} stars · Who is making that sound?`}
-        voiceGuide="Welcome to the Animal Sound Quiz! Listen carefully to each sound and tap the matching animal friend!"
+        subtitle={`Round ${roundIdx + 1} / ${TOTAL_ROUNDS} · ${scoreStars} stars · Awaaz suno aur sahi dost chuno!`}
+        voiceGuide="Animal Sound Quiz mein swagat hai! Awaaz dhyan se suno aur sahi jaanwar par tap karo!"
         borderClassName="border-amber-200"
         bgClassName="bg-gradient-to-br from-amber-100 to-sky-100"
       />
@@ -527,25 +568,36 @@ export const AnimalSoundQuizScreen: React.FC<AnimalSoundQuizScreenProps> = ({
           <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
             <button
               type="button"
+              onClick={() => startFreshGame('auto')}
+              className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-black cursor-pointer whitespace-nowrap transition-colors ${
+                difficultyMode === 'auto'
+                  ? 'bg-amber-400 text-amber-950 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              ✨ Auto
+            </button>
+            <button
+              type="button"
               onClick={() => startFreshGame(3)}
               className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-black cursor-pointer whitespace-nowrap transition-colors ${
-                choiceCount === 3
+                difficultyMode === 3
                   ? 'bg-emerald-500 text-white shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Easy (3 Animals)
+              🌱 3
             </button>
             <button
               type="button"
               onClick={() => startFreshGame(4)}
               className={`min-h-[36px] px-3 py-1 rounded-lg text-xs font-black cursor-pointer whitespace-nowrap transition-colors ${
-                choiceCount === 4
+                difficultyMode === 4
                   ? 'bg-indigo-500 text-white shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Challenge (4 Animals)
+              🚀 4
             </button>
           </div>
         </div>
@@ -558,10 +610,10 @@ export const AnimalSoundQuizScreen: React.FC<AnimalSoundQuizScreenProps> = ({
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-lg sm:text-xl font-black text-slate-900">
-                Kaun Bol Raha Hai?
+                Who Says This?
               </h2>
               <span className="text-xs font-bold text-slate-500 whitespace-nowrap">
-                Listen &amp; Tap
+                🔊 Tap &amp; Pick
               </span>
             </div>
 
@@ -572,7 +624,7 @@ export const AnimalSoundQuizScreen: React.FC<AnimalSoundQuizScreenProps> = ({
               colorScheme="amber"
             />
 
-            {/* Main Play Sound Button + Hint Button */}
+            {/* Main Play Sound Button + Cheerful Hint Button */}
             <div className="grid grid-cols-1 sm:grid-cols-5 gap-2.5 pt-1">
               <motion.button
                 type="button"
@@ -580,7 +632,7 @@ export const AnimalSoundQuizScreen: React.FC<AnimalSoundQuizScreenProps> = ({
                 whileTap={{ scale: 0.94, y: 2 }}
                 transition={BOUNCY_TAP_SPRING}
                 onClick={() => playTargetAnimalSound(currentRound.target.id)}
-                className="sm:col-span-3 cartoon-btn-3d min-h-[52px] px-4 py-2.5 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950 font-black text-sm sm:text-base border-2 border-amber-200 border-b-4 border-b-amber-700 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
+                className="sm:col-span-3 cartoon-btn-3d min-h-[54px] px-4 py-2.5 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950 font-black text-sm sm:text-base border-2 border-amber-200 border-b-4 border-b-amber-700 flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap"
               >
                 <Volume2 className={`w-5 h-5 shrink-0 ${isPlayingWave ? 'animate-bounce' : ''}`} />
                 <span>Play Sound</span>
@@ -590,15 +642,20 @@ export const AnimalSoundQuizScreen: React.FC<AnimalSoundQuizScreenProps> = ({
                 type="button"
                 whileHover={{ scale: 1.03, y: -2 }}
                 whileTap={{ scale: 0.94, y: 2 }}
-                transition={BOUNCY_TAP_SPRING}
-                onClick={() => {
-                  sounds.playPop();
-                  setHintShown(true);
-                  speakText(currentRound.target.hinglishHint);
-                }}
-                className="sm:col-span-2 cartoon-btn-3d min-h-[52px] px-4 py-2.5 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-900 font-black text-sm border-2 border-sky-200 border-b-4 border-b-sky-400 flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                animate={wrongIds.length >= 1 && !solved ? { scale: [1, 1.06, 1] } : undefined}
+                transition={
+                  wrongIds.length >= 1 && !solved
+                    ? { repeat: Infinity, duration: 1.05 }
+                    : BOUNCY_TAP_SPRING
+                }
+                onClick={revealCheerfulHint}
+                className={`sm:col-span-2 cartoon-btn-3d min-h-[54px] px-4 py-2.5 rounded-2xl font-black text-sm border-2 border-b-4 flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap ${
+                  wrongIds.length >= 1 && !solved
+                    ? 'bg-amber-300 hover:bg-amber-200 text-amber-950 border-amber-500 border-b-amber-700 ring-2 ring-amber-400'
+                    : 'bg-sky-50 hover:bg-sky-100 text-sky-900 border-sky-200 border-b-sky-400'
+                }`}
               >
-                <Lightbulb className="w-4 h-4 text-amber-500 shrink-0" />
+                <Lightbulb className="w-4 h-4 text-amber-600 shrink-0" />
                 <span>Hint</span>
               </motion.button>
             </div>
@@ -673,29 +730,30 @@ export const AnimalSoundQuizScreen: React.FC<AnimalSoundQuizScreenProps> = ({
           >
             {currentRound.options.map((animal, idx) => {
               const isWrong = wrongIds.includes(animal.id);
+              const isEliminated = hintEliminatedIds.includes(animal.id);
               const isTargetSolved = solved && animal.id === currentRound.target.id;
-              const isDimmed = (solved && !isTargetSolved) || isWrong;
+              const isDimmed = (solved && !isTargetSolved) || isWrong || isEliminated;
 
               return (
                 <motion.button
                   key={`${roundIdx}-${animal.id}`}
                   type="button"
-                  disabled={solved}
+                  disabled={solved || isEliminated}
                   initial={{ opacity: 0, y: 12, scale: 0.95 }}
                   animate={
                     isWrong
-                      ? { x: [-6, 6, -4, 4, 0], opacity: 0.58, scale: 0.97 }
+                      ? { x: [-6, 6, -4, 4, 0], opacity: 0.5, scale: 0.96 }
                       : isTargetSolved
                       ? { opacity: 1, scale: 1.03, y: -4 }
-                      : { opacity: isDimmed ? 0.55 : 1, y: 0, scale: 1 }
+                      : { opacity: isDimmed ? 0.35 : 1, y: 0, scale: 1 }
                   }
                   transition={
                     isWrong
                       ? { type: 'tween', duration: 0.36, ease: 'easeInOut' }
                       : { ...BOUNCY_CARD_SPRING, delay: idx * 0.04 }
                   }
-                  whileHover={!solved && !isWrong ? { y: -5, scale: 1.03 } : undefined}
-                  whileTap={!solved && !isWrong ? { scale: 0.95, y: 2 } : undefined}
+                  whileHover={!solved && !isWrong && !isEliminated ? { y: -5, scale: 1.03 } : undefined}
+                  whileTap={!solved && !isWrong && !isEliminated ? { scale: 0.95, y: 2 } : undefined}
                   onClick={(e) => handleSelectOption(animal, e)}
                   className={`ui-8d-card rounded-[28px] p-4 sm:p-5 bg-gradient-to-br ${animal.cardBg} border-2 border-b-4 ${
                     isTargetSolved
@@ -703,9 +761,9 @@ export const AnimalSoundQuizScreen: React.FC<AnimalSoundQuizScreenProps> = ({
                       : isWrong
                       ? 'border-rose-300 border-b-rose-400'
                       : animal.borderAccent
-                  } flex flex-col items-center justify-center text-center gap-2.5 min-h-[168px] sm:min-h-[195px] cursor-pointer disabled:cursor-default relative overflow-hidden`}
+                  } flex flex-col items-center justify-center text-center gap-2.5 min-h-[180px] sm:min-h-[210px] cursor-pointer disabled:cursor-default relative overflow-hidden`}
                 >
-                  <div className="w-24 h-24 sm:w-28 sm:h-28 flex items-center justify-center">
+                  <div className="w-28 h-28 sm:w-32 sm:h-32 flex items-center justify-center">
                     <CartoonAnimalArt
                       animal={animal.id}
                       mood={isTargetSolved ? 'happy' : 'idle'}
@@ -716,7 +774,7 @@ export const AnimalSoundQuizScreen: React.FC<AnimalSoundQuizScreenProps> = ({
                   </div>
 
                   <div className="space-y-0.5">
-                    <div className="text-base sm:text-lg font-black text-slate-900">
+                    <div className="text-lg sm:text-xl font-black text-slate-900">
                       {animal.name}
                     </div>
                     <div className="text-xs font-bold text-slate-600">

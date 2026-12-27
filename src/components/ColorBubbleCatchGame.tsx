@@ -1,85 +1,57 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
-import { Play, RotateCcw, Trophy, Volume2, Zap, Star } from 'lucide-react';
+import { Play, RotateCcw, Sparkles, Trophy, Volume2 } from 'lucide-react';
 import { sounds, speakText } from '../services/soundEffects';
 import { markActivityCompleted } from '../services/progressDatabase';
 import { triggerCelebration } from './ConfettiExplosion';
 import { BOUNCY_TAP_SPRING } from './SpringMotion';
-import colorCatchHeroImg from '../assets/images/games_color_catch_hero_1797766652540.jpg';
+import gardenArenaBg from '../assets/images/game_arena_garden_burrows_8d_1798359495163.jpg';
+
+type GamePhase = 'ready' | 'playing' | 'done';
+
+type CritterKind = 'bunny' | 'fox' | 'frog' | 'owl' | 'golden' | 'sleepy';
+
+interface CritterSlot {
+  holeIdx: number;
+  kind: CritterKind;
+  popped: boolean;
+  hit: boolean;
+  expiresAt: number;
+}
+
+const CRITTER_META: Record<CritterKind, { emoji: string; label: string; points: number; bg: string; isBad?: boolean }> = {
+  bunny: { emoji: '🐰', label: 'Bunny!', points: 2, bg: 'from-pink-200 to-rose-300' },
+  fox: { emoji: '🦊', label: 'Fox!', points: 3, bg: 'from-orange-200 to-amber-300' },
+  frog: { emoji: '🐸', label: 'Frog!', points: 2, bg: 'from-emerald-200 to-lime-300' },
+  owl: { emoji: '🦉', label: 'Owl!', points: 4, bg: 'from-indigo-200 to-purple-300' },
+  golden: { emoji: '👑', label: 'GOLD!', points: 8, bg: 'from-yellow-200 to-amber-400' },
+  sleepy: { emoji: '😴', label: 'Oops!', points: 0, bg: 'from-slate-300 to-slate-400', isBad: true },
+};
+
+const HIGH_SCORE_KEY = 'kids_whack_critter_high_v1';
+const TOTAL_HOLES = 9;
 
 interface ColorBubbleCatchGameProps {
   onStarEarned: (count: number) => void;
 }
 
-interface ColorBubbleDef {
-  id: string;
-  name: string;
-  fill: string;
-  border: string;
-  text: string;
-  emoji: string;
-}
-
-const COLOR_POOL: ColorBubbleDef[] = [
-  { id: 'red', name: 'Red', fill: 'bg-rose-400', border: 'border-rose-600', text: 'text-rose-900', emoji: '🍎' },
-  { id: 'blue', name: 'Blue', fill: 'bg-sky-400', border: 'border-sky-600', text: 'text-sky-900', emoji: '💧' },
-  { id: 'yellow', name: 'Yellow', fill: 'bg-amber-300', border: 'border-amber-500', text: 'text-amber-900', emoji: '⭐' },
-  { id: 'green', name: 'Green', fill: 'bg-emerald-400', border: 'border-emerald-600', text: 'text-emerald-900', emoji: '🍀' },
-  { id: 'purple', name: 'Purple', fill: 'bg-purple-400', border: 'border-purple-600', text: 'text-purple-900', emoji: '🍇' },
-  { id: 'orange', name: 'Orange', fill: 'bg-orange-400', border: 'border-orange-600', text: 'text-orange-900', emoji: '🍊' },
-];
-
-const HIGH_SCORE_KEY = 'kids_color_bubble_catch_high_v1';
-
-interface RoundBubble {
-  uid: string;
-  color: ColorBubbleDef;
-  isTarget: boolean;
-  popped: boolean;
-}
-
-function buildBubbleWave(difficulty: 'easy' | 'explorer'): {
-  target: ColorBubbleDef;
-  bubbles: RoundBubble[];
-} {
-  const poolSize = difficulty === 'easy' ? 4 : 6;
-  const activeColors = COLOR_POOL.slice(0, poolSize);
-  const target = activeColors[Math.floor(Math.random() * activeColors.length)];
-  const totalBubbles = difficulty === 'easy' ? 6 : 9;
-  const targetCount = difficulty === 'easy' ? 2 : 3;
-
-  const list: RoundBubble[] = [];
-  for (let i = 0; i < targetCount; i += 1) {
-    list.push({
-      uid: `t_${Date.now()}_${i}_${Math.random()}`,
-      color: target,
-      isTarget: true,
-      popped: false,
-    });
-  }
-  const distractors = activeColors.filter((c) => c.id !== target.id);
-  while (list.length < totalBubbles) {
-    const col = distractors[Math.floor(Math.random() * distractors.length)];
-    list.push({
-      uid: `d_${Date.now()}_${list.length}_${Math.random()}`,
-      color: col,
-      isTarget: false,
-      popped: false,
-    });
-  }
-  list.sort(() => Math.random() - 0.5);
-  return { target, bubbles: list };
-}
-
 export const ColorBubbleCatchGame: React.FC<ColorBubbleCatchGameProps> = ({ onStarEarned }) => {
-  const [difficulty, setDifficulty] = useState<'easy' | 'explorer'>('easy');
-  const [phase, setPhase] = useState<'ready' | 'playing' | 'done'>('ready');
-  const [timeLeft, setTimeLeft] = useState(30);
+  const [phase, setPhase] = useState<GamePhase>('ready');
   const [score, setScore] = useState(0);
+  const [timeLeft, setTimeLeft] = useState(35);
   const [combo, setCombo] = useState(0);
-  const [wave, setWave] = useState(() => buildBubbleWave('easy'));
-  const [wrongUid, setWrongUid] = useState<string | null>(null);
+  const [replayCount, setReplayCount] = useState(0);
+  const [slots, setSlots] = useState<CritterSlot[]>(() =>
+    Array.from({ length: TOTAL_HOLES }, (_, i) => ({
+      holeIdx: i,
+      kind: 'bunny',
+      popped: false,
+      hit: false,
+      expiresAt: 0,
+    }))
+  );
+  const [popNotice, setPopNotice] = useState<{ holeIdx: number; text: string; bad?: boolean } | null>(null);
   const [highScore, setHighScore] = useState<number>(() => {
     try {
       return Number(localStorage.getItem(HIGH_SCORE_KEY) || 0) || 0;
@@ -87,280 +59,317 @@ export const ColorBubbleCatchGame: React.FC<ColorBubbleCatchGameProps> = ({ onSt
       return 0;
     }
   });
+
   const scoreRef = useRef(0);
+  const comboRef = useRef(0);
+  const feverActive = combo >= 5;
 
   const finishRound = useCallback(
     (finalScore: number) => {
       setPhase('done');
-      const starsReward = Math.max(5, Math.min(30, finalScore * 2));
+      setSlots((prev) => prev.map((s) => ({ ...s, popped: false, hit: false })));
+      const starsReward = Math.max(6, Math.min(30, Math.round(finalScore * 0.45)));
       onStarEarned(starsReward);
-      markActivityCompleted('minigame_color_catch', 'minigames', 'Mini Game: Color Bubble Catch');
+      markActivityCompleted('minigame_whack_critter', 'minigames', 'Live Game: Giggle Critter Pop');
 
-      if (finalScore > highScore) {
-        setHighScore(finalScore);
-        try {
-          localStorage.setItem(HIGH_SCORE_KEY, String(finalScore));
-        } catch {
-          // Storage fallback
+      setHighScore((prev) => {
+        if (finalScore > prev) {
+          try {
+            localStorage.setItem(HIGH_SCORE_KEY, String(finalScore));
+          } catch {
+            // ignore
+          }
+          return finalScore;
         }
-      }
-      sounds.playMissionCompleteCheer();
-      triggerCelebration({
-        title: 'Bubble Catch Hero!',
-        subtitle: `You earned +${starsReward} Stars!`,
-        icon: '🫧',
-        stars: starsReward,
+        return prev;
       });
+
+      sounds.playFanfare();
       try {
-        confetti({ particleCount: 70, spread: 85, origin: { y: 0.6 } });
+        confetti({ particleCount: 85, spread: 105, origin: { y: 0.58 } });
       } catch {
-        // Confetti fallback
+        // ignore
       }
-      speakText(`Shabash! You popped ${finalScore} bubbles and earned ${starsReward} stars!`);
+      triggerCelebration({
+        title: `Critter Pop: ${finalScore} pts!`,
+        subtitle: `Shabash Champion! Tumne +${starsReward} Stars jeete!`,
+        icon: '🐰',
+        stars: starsReward,
+        duration: 4000,
+      });
+      speakText(`Wah! Giggle Critter Pop mein ${finalScore} points aur ${starsReward} stars jeete!`);
     },
-    [highScore, onStarEarned]
+    [onStarEarned]
   );
 
+  const startGame = useCallback(
+    (isReplay = false) => {
+      sounds.playPop();
+      scoreRef.current = 0;
+      comboRef.current = 0;
+      setScore(0);
+      setCombo(0);
+      setTimeLeft(35);
+      setPopNotice(null);
+      setSlots(
+        Array.from({ length: TOTAL_HOLES }, (_, i) => ({
+          holeIdx: i,
+          kind: 'bunny',
+          popped: false,
+          hit: false,
+          expiresAt: 0,
+        }))
+      );
+      if (isReplay) {
+        setReplayCount((c) => c + 1);
+        onStarEarned(5);
+      }
+      setPhase('playing');
+      speakText(
+        isReplay
+          ? 'Replay Bonus! Plus 5 stars! Happy critters par jaldi tap karo!'
+          : 'Garden mein jo bhi cute critter nikle us par tap karo! Sleepy cloud se bachna!'
+      );
+    },
+    [onStarEarned]
+  );
+
+  // Countdown timer
   useEffect(() => {
     if (phase !== 'playing') return;
     const timer = window.setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
+      setTimeLeft((t) => {
+        if (t <= 1) {
           window.clearInterval(timer);
           finishRound(scoreRef.current);
           return 0;
         }
-        return prev - 1;
+        return t - 1;
       });
     }, 1000);
     return () => window.clearInterval(timer);
   }, [phase, finishRound]);
 
-  const startGame = (nextDiff: 'easy' | 'explorer' = difficulty) => {
-    sounds.playCartoonChime();
-    setDifficulty(nextDiff);
-    setScore(0);
-    scoreRef.current = 0;
-    setCombo(0);
-    setTimeLeft(30);
-    setWrongUid(null);
-    const nextWave = buildBubbleWave(nextDiff);
-    setWave(nextWave);
-    setPhase('playing');
-    speakText(`Pop all the ${nextWave.target.name} bubbles!`);
-  };
+  // Live burrow pop-up spawner
+  useEffect(() => {
+    if (phase !== 'playing') return;
+    const spawn = () => {
+      const now = Date.now();
+      setSlots((prev) => {
+        const next = prev.map((s) =>
+          s.popped && now > s.expiresAt ? { ...s, popped: false, hit: false } : s
+        );
+        const hidden = next.filter((s) => !s.popped);
+        const activeCount = next.filter((s) => s.popped && !s.hit).length;
+        if (hidden.length > 0 && activeCount < 3) {
+          const pick = hidden[Math.floor(Math.random() * hidden.length)];
+          const roll = Math.random();
+          let kind: CritterKind = 'bunny';
+          if (roll < 0.25) kind = 'bunny';
+          else if (roll < 0.45) kind = 'frog';
+          else if (roll < 0.65) kind = 'fox';
+          else if (roll < 0.78) kind = 'owl';
+          else if (roll < 0.87) kind = 'golden';
+          else kind = 'sleepy';
+          next[pick.holeIdx] = {
+            holeIdx: pick.holeIdx,
+            kind,
+            popped: true,
+            hit: false,
+            expiresAt: now + (kind === 'golden' ? 1450 : 1850 + Math.random() * 550),
+          };
+        }
+        return next;
+      });
+    };
+    spawn();
+    const id = window.setInterval(spawn, 620);
+    return () => window.clearInterval(id);
+  }, [phase]);
 
-  const handlePopBubble = (bubble: RoundBubble) => {
-    if (phase !== 'playing' || bubble.popped) return;
-    if (bubble.isTarget) {
-      sounds.playStarPopBurst(1 + Math.min(combo, 5) * 0.08);
-      const nextScore = score + 1;
-      scoreRef.current = nextScore;
-      setScore(nextScore);
-      setCombo((c) => c + 1);
+  const handleWhack = (slot: CritterSlot) => {
+    if (phase !== 'playing' || !slot.popped || slot.hit) return;
+    const meta = CRITTER_META[slot.kind];
 
-      const updated = wave.bubbles.map((b) =>
-        b.uid === bubble.uid ? { ...b, popped: true } : b
-      );
-      const remainingTargets = updated.filter((b) => b.isTarget && !b.popped).length;
-      if (remainingTargets === 0) {
-        window.setTimeout(() => {
-          const nextWave = buildBubbleWave(difficulty);
-          setWave(nextWave);
-          speakText(`Pop all the ${nextWave.target.name} bubbles!`);
-        }, 260);
-      }
-      setWave((prev) => ({ ...prev, bubbles: updated }));
-    } else {
+    setSlots((prev) =>
+      prev.map((s) => (s.holeIdx === slot.holeIdx ? { ...s, hit: true, expiresAt: Date.now() + 260 } : s))
+    );
+
+    if (meta.isBad) {
       sounds.playBoing();
+      comboRef.current = 0;
       setCombo(0);
-      setWrongUid(bubble.uid);
-      speakText(`Oops! Find ${wave.target.name}!`);
-      window.setTimeout(() => setWrongUid(null), 400);
+      setPopNotice({ holeIdx: slot.holeIdx, text: 'Oops!', bad: true });
+      window.setTimeout(() => setPopNotice(null), 550);
+      return;
     }
+
+    const nextCombo = comboRef.current + 1;
+    comboRef.current = nextCombo;
+    setCombo(nextCombo);
+    const mult = nextCombo >= 5 ? 2 : 1;
+    const gained = meta.points * mult;
+    scoreRef.current += gained;
+    setScore(scoreRef.current);
+
+    sounds.playStarPopBurst(1 + Math.min(0.45, nextCombo * 0.05));
+    if (nextCombo === 5) {
+      speakText('Fever mode ON! Double points!');
+    }
+    setPopNotice({
+      holeIdx: slot.holeIdx,
+      text: mult > 1 ? `+${gained} x2!` : `+${gained}`,
+    });
+    window.setTimeout(() => setPopNotice(null), 520);
   };
 
   return (
-    <div className="w-full max-w-2xl mx-auto rounded-[28px] bg-white border-2 border-[#DCE6F7] shadow-[0_14px_30px_-14px_rgba(38,54,80,0.18)] overflow-hidden">
-      {/* Fresh 3D Cartoon Hero Banner */}
-      <div className="relative h-36 sm:h-44 overflow-hidden bg-gradient-to-br from-[#DCEEFF] to-[#E3F6E8]">
-        <img
-          src={colorCatchHeroImg}
-          alt="Cute 3D puppy and kitten popping colorful soap bubbles"
-          referrerPolicy="no-referrer"
-          className="w-full h-full object-cover object-center"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#1A2438]/75 via-[#1A2438]/20 to-transparent" />
-        <div className="relative z-10 h-full flex flex-col justify-end p-4 sm:p-5 text-white">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h3 className="text-xl sm:text-2xl font-black tracking-tight leading-tight">
-                Color Bubble Catch
-              </h3>
-              <p className="text-xs sm:text-sm font-semibold text-white/90">
-                Pop only the matching color bubbles before time runs out!
-              </p>
-            </div>
-            <div className="px-3 py-1.5 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 text-xs font-extrabold flex items-center gap-1.5 shrink-0 tabular-nums">
-              <Trophy className="w-4 h-4 text-amber-300" />
-              <span>Best {highScore}</span>
-            </div>
-          </div>
+    <div className="w-full space-y-3 select-none">
+      {/* Live HUD Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-2xl px-4 py-2.5 border-2 border-emerald-200 shadow-sm">
+        <div className="flex items-center gap-3 text-xs sm:text-sm font-black tabular-nums">
+          <span className="text-emerald-950">Score: {score}</span>
+          <span aria-hidden="true" className="text-slate-300">·</span>
+          <span className="text-amber-700">Best: {highScore}</span>
+          <span aria-hidden="true" className="text-slate-300">·</span>
+          <span className={timeLeft <= 7 ? 'text-rose-600' : 'text-sky-700'}>{timeLeft}s</span>
+          {feverActive && <span className="text-fuchsia-700">FEVER x2!</span>}
         </div>
+        <button
+          type="button"
+          onClick={() => speakText('Garden mein khilte hue critters par tap karo! 5 streak se double points!')}
+          className="min-h-[36px] px-2.5 rounded-xl bg-emerald-100 text-emerald-950 font-black text-xs inline-flex items-center gap-1 cursor-pointer"
+        >
+          <Volume2 className="w-3.5 h-3.5" />
+          <span>Help</span>
+        </button>
       </div>
 
-      <div className="p-4 sm:p-6 space-y-4">
-        {phase === 'ready' && (
-          <div className="space-y-4 text-center">
-            <div className="flex items-center justify-center gap-2 bg-[#F5F8FF] p-1.5 rounded-2xl border border-[#DCE6F7] max-w-xs mx-auto">
-              <button
-                type="button"
-                onClick={() => {
-                  sounds.playTap();
-                  setDifficulty('easy');
-                }}
-                className={`flex-1 min-h-[42px] rounded-xl text-xs font-extrabold cursor-pointer transition-colors ${
-                  difficulty === 'easy'
-                    ? 'bg-[#4C91E8] text-white shadow-xs'
-                    : 'text-[#77859A] hover:text-[#263650]'
-                }`}
-              >
-                Easy (4 Colors)
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  sounds.playTap();
-                  setDifficulty('explorer');
-                }}
-                className={`flex-1 min-h-[42px] rounded-xl text-xs font-extrabold cursor-pointer transition-colors ${
-                  difficulty === 'explorer'
-                    ? 'bg-[#9274E8] text-white shadow-xs'
-                    : 'text-[#77859A] hover:text-[#263650]'
-                }`}
-              >
-                Explorer (6 Colors)
-              </button>
-            </div>
+      {/* Live 3D Garden Meadow Burrow Arena */}
+      <div className="relative w-full min-h-[350px] sm:min-h-[400px] rounded-3xl overflow-hidden border-4 border-white shadow-xl bg-emerald-300 p-4 sm:p-6 flex flex-col justify-center">
+        <img
+          src={gardenArenaBg}
+          alt="Sunny 3D cartoon backyard garden meadow"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 w-full h-full object-cover pointer-events-none select-none"
+        />
 
-            <motion.button
-              type="button"
-              whileHover={{ scale: 1.03, y: -1 }}
-              whileTap={{ scale: 0.95 }}
-              transition={BOUNCY_TAP_SPRING}
-              onClick={() => startGame(difficulty)}
-              className="cartoon-btn-3d min-h-[52px] px-8 py-3 rounded-[18px] bg-gradient-to-b from-[#4C91E8] to-[#3A7FD6] text-white font-black text-base border-b-[4px] border-b-[#2B64B0] inline-flex items-center gap-2 cursor-pointer shadow-md"
-            >
-              <Play className="w-5 h-5 fill-white" />
-              <span>Start Bubble Catch</span>
-            </motion.button>
-          </div>
-        )}
-
+        {/* Fever Progress Bar */}
         {phase === 'playing' && (
-          <div className="space-y-4">
-            {/* Live HUD */}
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#F5F8FF] border border-[#DCE6F7] rounded-2xl p-3">
-              <div className="flex items-center gap-2">
-                <span className={`w-9 h-9 rounded-full ${wave.target.fill} border-2 ${wave.target.border} shadow-sm flex items-center justify-center text-lg`}>
-                  {wave.target.emoji}
-                </span>
-                <div>
-                  <div className="text-[10px] font-bold uppercase tracking-wide text-[#77859A]">
-                    Pop Color
-                  </div>
-                  <div className={`text-base font-black ${wave.target.text} leading-none`}>
-                    {wave.target.name}
-                  </div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => speakText(`Pop all the ${wave.target.name} bubbles!`)}
-                  aria-label="Hear target color"
-                  className="w-10 h-10 rounded-xl bg-[#DCEEFF] hover:bg-[#CDE4FF] text-[#2459A6] flex items-center justify-center cursor-pointer"
-                >
-                  <Volume2 className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="flex items-center gap-3 text-xs font-extrabold tabular-nums">
-                {combo >= 2 && (
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#FFF5D6] text-[#92400E] border border-[#F4D885]">
-                    <Zap className="w-3.5 h-3.5 fill-[#F59E0B]" />
-                    {combo}×
-                  </span>
-                )}
-                <span className="px-2.5 py-1 rounded-xl bg-white border border-[#DCE6F7] text-[#263650]">
-                  Score: {score}
-                </span>
-                <span className={`px-2.5 py-1 rounded-xl border ${timeLeft <= 7 ? 'bg-rose-50 border-rose-300 text-rose-700' : 'bg-white border-[#DCE6F7] text-[#4C91E8]'}`}>
-                  {timeLeft}s
-                </span>
-              </div>
-            </div>
-
-            {/* Interactive Floating Bubble Grid */}
-            <div className="grid grid-cols-3 gap-3 sm:gap-4 p-4 rounded-3xl bg-gradient-to-b from-[#EAF5FF] via-[#F5FAFF] to-[#E9F9EE] border-2 border-[#CFE5FF] min-h-[250px] items-center justify-items-center">
-              {wave.bubbles.map((b, i) => (
-                <motion.button
-                  key={b.uid}
-                  type="button"
-                  disabled={b.popped}
-                  animate={
-                    b.popped
-                      ? { scale: 0, opacity: 0 }
-                      : wrongUid === b.uid
-                      ? { x: [-6, 6, -4, 0], scale: 0.94 }
-                      : { y: [0, i % 2 === 0 ? -6 : 6, 0], scale: 1 }
-                  }
-                  transition={
-                    b.popped
-                      ? { duration: 0.22 }
-                      : wrongUid === b.uid
-                      ? { type: 'tween', duration: 0.28 }
-                      : { duration: 2.2 + (i % 3) * 0.4, repeat: Infinity, ease: 'easeInOut' }
-                  }
-                  whileTap={{ scale: 0.88 }}
-                  onClick={() => handlePopBubble(b)}
-                  aria-label={`${b.color.name} bubble`}
-                  className={`w-20 h-20 sm:w-24 sm:h-24 rounded-full ${b.color.fill} border-4 ${b.color.border} shadow-[inset_0_8px_12px_rgba(255,255,255,0.55),0_8px_18px_-6px_rgba(38,54,80,0.3)] flex items-center justify-center text-3xl sm:text-4xl relative ${
-                    b.popped ? 'pointer-events-none' : 'cursor-pointer hover:brightness-105'
-                  }`}
-                >
-                  <span className="absolute top-2.5 left-3.5 w-4 h-2.5 rounded-full bg-white/60 -rotate-25 pointer-events-none" />
-                  <span>{b.color.emoji}</span>
-                </motion.button>
-              ))}
+          <div className="relative z-10 max-w-md mx-auto w-full mb-4 bg-white/95 rounded-full p-1 border-2 border-emerald-300 shadow-sm flex items-center gap-2">
+            <span className="text-[11px] font-black text-emerald-950 pl-2 whitespace-nowrap">
+              {feverActive ? 'FEVER x2' : `Combo ${combo}/5`}
+            </span>
+            <div className="flex-1 h-2.5 bg-emerald-100 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-gradient-to-r from-amber-400 via-pink-500 to-fuchsia-500 transition-all duration-150"
+                style={{ width: `${Math.min(100, (combo / 5) * 100)}%` }}
+              />
             </div>
           </div>
         )}
 
-        {phase === 'done' && (
-          <div className="text-center space-y-4 py-2">
-            <div className="w-16 h-16 rounded-2xl bg-[#FFF5D6] border-2 border-[#F4C86A] mx-auto flex items-center justify-center">
-              <Star className="w-9 h-9 text-[#EAB308] fill-[#FACC15]" />
-            </div>
-            <div>
-              <h4 className="text-2xl font-black text-[#263650]">Bubble Hero!</h4>
-              <p className="text-sm font-bold text-[#77859A] mt-1 tabular-nums">
-                You popped <span className="text-[#4C91E8] font-black">{score}</span> matching bubbles · Earned{' '}
-                <span className="text-[#D97706] font-black">+{Math.max(5, Math.min(30, score * 2))} ★</span>
+        {/* 3x3 Live Garden Burrows Grid */}
+        <div className="relative z-10 grid grid-cols-3 gap-3 sm:gap-5 max-w-lg mx-auto w-full">
+          {slots.map((slot) => {
+            const meta = CRITTER_META[slot.kind];
+            const notice = popNotice?.holeIdx === slot.holeIdx ? popNotice : null;
+
+            return (
+              <button
+                key={slot.holeIdx}
+                type="button"
+                onClick={() => handleWhack(slot)}
+                className="relative h-24 sm:h-28 flex flex-col items-center justify-end cursor-pointer focus:outline-none active:scale-95 transition-transform"
+              >
+                {/* Pop Notice */}
+                {notice && (
+                  <motion.span
+                    initial={{ y: 0, opacity: 1, scale: 0.7 }}
+                    animate={{ y: -26, opacity: 0, scale: 1.25 }}
+                    transition={{ duration: 0.45 }}
+                    className={`absolute -top-2 z-20 text-sm font-black px-2 py-0.5 rounded-full border border-white shadow ${
+                      notice.bad ? 'bg-rose-500 text-white' : 'bg-amber-300 text-amber-950'
+                    }`}
+                  >
+                    {notice.text}
+                  </motion.span>
+                )}
+
+                {/* Animated Critter Medallion */}
+                <div className="relative w-20 h-20 overflow-hidden flex items-end justify-center z-10 -mb-3">
+                  <motion.div
+                    initial={false}
+                    animate={{
+                      y: slot.popped && !slot.hit ? 0 : 78,
+                      scale: slot.hit ? 1.22 : slot.popped ? 1 : 0.75,
+                    }}
+                    transition={{ type: 'spring', stiffness: 420, damping: 24 }}
+                    className={`w-16 h-16 sm:w-[70px] sm:h-[70px] rounded-full bg-gradient-to-b ${meta.bg} border-[3px] border-white shadow-lg flex items-center justify-center text-4xl`}
+                  >
+                    {slot.hit ? (meta.isBad ? '💨' : '⭐') : meta.emoji}
+                  </motion.div>
+                </div>
+
+                {/* Earthy Garden Burrow Mound */}
+                <div className="w-24 sm:w-28 h-7 rounded-[50%] bg-gradient-to-b from-amber-900 to-stone-950 border-4 border-emerald-600 shadow-inner" />
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Ready Overlay */}
+        {phase === 'ready' && (
+          <div className="absolute inset-0 bg-slate-950/35 flex items-center justify-center p-4 z-20">
+            <div className="bg-white rounded-3xl p-5 sm:p-6 max-w-sm w-full border-4 border-amber-300 text-center space-y-3 shadow-2xl">
+              <div className="text-5xl">🐰👑🦊</div>
+              <h3 className="text-xl font-black text-slate-900">Giggle Critter Pop Live</h3>
+              <p className="text-xs font-bold text-slate-600">
+                Garden se bahar nikalte cute critters par fast tap karo! 👑 Crown se +8 points, 😴 sleepy se bacho!
               </p>
+              <motion.button
+                type="button"
+                whileHover={{ scale: 1.04 }}
+                whileTap={{ scale: 0.94 }}
+                transition={BOUNCY_TAP_SPRING}
+                onClick={() => startGame(false)}
+                className="cartoon-btn-3d w-full min-h-[48px] rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white font-black text-base border-b-4 border-emerald-800 inline-flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Play className="w-5 h-5 fill-current" />
+                <span>Start Popping!</span>
+              </motion.button>
             </div>
-            <motion.button
-              type="button"
-              whileHover={{ scale: 1.03 }}
-              whileTap={{ scale: 0.95 }}
-              transition={BOUNCY_TAP_SPRING}
-              onClick={() => startGame(difficulty)}
-              className="cartoon-btn-3d min-h-[50px] px-7 py-3 rounded-[18px] bg-[#34A853] hover:bg-[#2C9448] text-white font-black text-sm border-b-[4px] border-b-[#227A3A] inline-flex items-center gap-2 cursor-pointer"
-            >
-              <RotateCcw className="w-4 h-4" />
-              <span>Play Again</span>
-            </motion.button>
+          </div>
+        )}
+
+        {/* Game Over Overlay */}
+        {phase === 'done' && (
+          <div className="absolute inset-0 bg-slate-950/45 flex items-center justify-center p-4 z-20">
+            <div className="bg-white rounded-3xl p-5 sm:p-6 max-w-sm w-full border-4 border-amber-300 text-center space-y-3 shadow-2xl">
+              <Trophy className="w-12 h-12 text-amber-500 mx-auto" />
+              <h3 className="text-xl font-black text-slate-900">Garden Pop Champion!</h3>
+              <p className="text-sm font-black text-emerald-900 tabular-nums">
+                Score: {score} · Best: {highScore} {replayCount > 0 ? `· Run #${replayCount + 1}` : ''}
+              </p>
+              <button
+                type="button"
+                onClick={() => startGame(true)}
+                className="cartoon-btn-3d w-full min-h-[48px] rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-amber-950 font-black text-sm border-b-4 border-orange-700 inline-flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>Play Again (+5 ★ Bonus)</span>
+              </button>
+            </div>
           </div>
         )}
       </div>
+
+      <p className="text-center text-xs font-bold text-slate-600 flex items-center justify-center gap-1">
+        <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+        <span>Tip: 5 lagataar happy critters tap karo aur Fever x2 Bonus ON karo!</span>
+      </p>
     </div>
   );
 };
+
+export const WhackCritterGame = ColorBubbleCatchGame;

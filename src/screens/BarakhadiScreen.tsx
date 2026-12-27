@@ -15,7 +15,7 @@ import {
   buildBarakhadiRow,
   ConsonantItem,
 } from '../data/barakhadiData';
-import barakhadiHeroBanner from '../assets/images/barakhadi_hero_banner_1797418903504.jpg';
+import barakhadiHeroBanner from '../assets/images/barakhadi_8d_promax_1798207480006.jpg';
 
 interface BarakhadiScreenProps {
   onBack: () => void;

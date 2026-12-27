@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Volume2, Lightbulb, RotateCcw, Sparkles, Flame } from 'lucide-react';
+import { Volume2, Lightbulb, RotateCcw, Sparkles, Flame, Shuffle } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { sounds, speakText } from '../services/soundEffects';
 import { recordMissionProgress } from '../services/storage';
 import { AdMobBanner } from '../components/AdMobBanner';
 import { GameHeroBanner } from '../components/GameHeroBanner';
 import { triggerStarFlight } from '../components/StarRewardOverlay';
-import wordBuilderHero from '../assets/images/word_builder_owl_1797506431063.jpg';
+import arcadeWordParrotBuddy from '../assets/images/arcade_word_parrot_buddy_1798357024100.jpg';
 
 interface WordBuilderScreenProps {
   onBack: () => void;
@@ -66,7 +66,8 @@ export const WordBuilderScreen: React.FC<WordBuilderScreenProps> = ({
   const [trayTiles, setTrayTiles] = useState<TrayTile[]>([]);
   const [score, setScore] = useState(0);
   const [streak, setStreak] = useState(0);
-  const [feedback, setFeedback] = useState<string>('Tap letters in order to spell the word!');
+  const [consecutiveMisses, setConsecutiveMisses] = useState(0);
+  const [feedback, setFeedback] = useState<string>('Sahi order mein letters dabao aur word banao!');
   const [status, setStatus] = useState<'playing' | 'won' | 'wrong'>('playing');
 
   const pool = useMemo(() => WORD_BANK.filter((w) => w.tier === tier), [tier]);
@@ -91,10 +92,24 @@ export const WordBuilderScreen: React.FC<WordBuilderScreenProps> = ({
     );
     setPlacedSlots(Array(chars.length).fill(null));
     setStatus('playing');
-    setFeedback(`Spell "${entry.word}"!`);
+    setConsecutiveMisses(0);
+    setFeedback(`Chalo "${entry.word}" ki spelling banate hain!`);
     if (speakPrompt) {
-      speakText(`Can you spell ${entry.word}? ${entry.clue}`);
+      speakText(`Chalo word banayein! Kya tum ${entry.word} spell kar sakte ho? ${entry.clue}`);
     }
+  };
+
+  const handleShuffleTray = () => {
+    sounds.playPop();
+    setTrayTiles((prev) => {
+      const next = [...prev];
+      for (let i = next.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [next[i], next[j]] = [next[j], next[i]];
+      }
+      return next;
+    });
+    speakText('Letters mix ho gaye! Ab dhoondho!');
   };
 
   useEffect(() => {
@@ -119,10 +134,12 @@ export const WordBuilderScreen: React.FC<WordBuilderScreenProps> = ({
       const spelled = nextSlots.map((s) => s!.char).join('');
       if (spelled === currentWord.word) {
         setStatus('won');
+        setConsecutiveMisses(0);
         const nextStreak = streak + 1;
+        const nextScore = score + 1;
         setStreak(nextStreak);
-        setScore((prev) => prev + 1);
-        const isBonus = nextStreak % 3 === 0;
+        setScore(nextScore);
+        const isBonus = nextStreak % 3 === 0 || nextScore % 3 === 0;
         const reward = isBonus ? 5 : 3;
         sounds.playFanfare();
         confetti({ particleCount: isBonus ? 75 : 45, spread: 70, origin: { y: 0.62 } });
@@ -131,23 +148,34 @@ export const WordBuilderScreen: React.FC<WordBuilderScreenProps> = ({
         triggerStarFlight({
           amount: reward,
           sourceElement: e.currentTarget,
-          label: isBonus ? 'Word Streak!' : 'Great Spelling!',
+          label: nextScore % 3 === 0 ? 'Replay Bonus!' : isBonus ? 'Word Streak!' : 'Shabash!',
         });
         setFeedback(
           isBonus
-            ? `Super ${nextStreak}-Word Streak! "${currentWord.word}" +${reward} ⭐`
-            : `Awesome! You spelled ${currentWord.word}! +${reward} ⭐`
+            ? `Wah! ${nextStreak} Word Streak / Bonus! "${currentWord.word}" +${reward} ⭐`
+            : `Shabash! Bilkul sahi: ${currentWord.word}! +${reward} ⭐`
         );
-        speakText(`Hooray! ${currentWord.word}! ${currentWord.clue}`);
+        speakText(
+          isBonus
+            ? `Wah champion! ${currentWord.word}! Streak bonus stars mile!`
+            : `Shabash! Tumne ${currentWord.word} bilkul sahi spell kiya!`
+        );
         setTimeout(() => {
           setWordIndex((prev) => (prev + 1) % pool.length);
         }, 1650);
       } else {
         setStatus('wrong');
         setStreak(0);
+        const nextMiss = consecutiveMisses + 1;
+        setConsecutiveMisses(nextMiss);
         sounds.playBoing();
-        setFeedback('Almost! Tap Reset or tap a letter to swap it!');
-        speakText(`Oops, that says ${spelled.toLowerCase()}. Let's try spelling ${currentWord.word}!`);
+        if (nextMiss >= 2) {
+          setFeedback(`Hint: "${currentWord.word}" ka pehla letter "${currentWord.word[0]}" hai! Hint dabao!`);
+          speakText(`Ek aur try karo! Pehla letter ${currentWord.word[0]} hai!`);
+        } else {
+          setFeedback('Ek aur try karo! Letter tap karke badlo ya Reset dabao!');
+          speakText(`Ek aur try karo! Ye ${spelled.toLowerCase()} ban gaya. Chalo ${currentWord.word} banate hain!`);
+        }
         setTimeout(() => {
           setStatus('playing');
         }, 700);
@@ -186,8 +214,9 @@ export const WordBuilderScreen: React.FC<WordBuilderScreenProps> = ({
     nextSlots[nextSlotIdx] = availableTile;
     setPlacedSlots(nextSlots);
     setTrayTiles((prev) => prev.map((t) => (t.uid === availableTile.uid ? { ...t, used: true } : t)));
-    setFeedback(`Hint: Letter ${nextSlotIdx + 1} is "${neededChar}"!`);
-    speakText(`${neededChar} is for ${currentWord.word}`);
+    setConsecutiveMisses(0);
+    setFeedback(`Hint: Number ${nextSlotIdx + 1} letter "${neededChar}" hai!`);
+    speakText(`Hint! Number ${nextSlotIdx + 1} par ${neededChar} aayega!`);
 
     if (nextSlots.every((s) => s !== null)) {
       const spelled = nextSlots.map((s) => s!.char).join('');
@@ -198,8 +227,8 @@ export const WordBuilderScreen: React.FC<WordBuilderScreenProps> = ({
         confetti({ particleCount: 45, spread: 65, origin: { y: 0.62 } });
         onStarEarned(2);
         recordMissionProgress('abc', 1);
-        setFeedback(`Nice job! You spelled ${currentWord.word}! +2 ⭐`);
-        speakText(`Yay! ${currentWord.word}!`);
+        setFeedback(`Shabash! Tumne ${currentWord.word} bana diya! +2 ⭐`);
+        speakText(`Wah! ${currentWord.word}! Bahut badiya!`);
         setTimeout(() => {
           setWordIndex((prev) => (prev + 1) % pool.length);
         }, 1500);
@@ -213,13 +242,13 @@ export const WordBuilderScreen: React.FC<WordBuilderScreenProps> = ({
       {/* 3D Cartoon Hero Banner */}
       <GameHeroBanner
         compact
-        imageSrc={wordBuilderHero}
-        imageAlt="Cute 3D owl teacher with wooden alphabet letter blocks"
+        imageSrc={arcadeWordParrotBuddy}
+        imageAlt="3D emerald green baby parrot wearing golden glasses on a fluffy cloud"
         kicker="PHONICS & SPELLING"
         title="Word Builder"
-        subtitle={`Words Spelled: ${score} · Tap letters in order to build each word!`}
-        voiceGuide={`Let's build words! Can you spell ${currentWord.word}? ${currentWord.clue}`}
-        borderClassName="border-white/90"
+        subtitle={`Words Spelled: ${score} · Mix, Hint aur streak bonus ke saath spelling seekho!`}
+        voiceGuide={`Chalo word banayein! Kya tum ${currentWord.word} spell kar sakte ho? ${currentWord.clue}`}
+        borderClassName="border-white"
         bgClassName="bg-gradient-to-br from-orange-100 to-amber-200"
         rightSlot={
           <div className="min-h-[44px] px-3.5 rounded-[16px] bg-gradient-to-b from-amber-200 to-amber-400 border border-amber-300 border-b-[3px] border-b-amber-600 text-amber-950 font-black text-xs flex items-center gap-1.5 shadow-md tabular-nums">
@@ -229,8 +258,8 @@ export const WordBuilderScreen: React.FC<WordBuilderScreenProps> = ({
         }
       />
 
-      {/* Frosted Mode Switcher: Easy (3 Letters) vs Explorer (4-5 Letters) */}
-      <div className="grid grid-cols-2 gap-2 bg-white/85 backdrop-blur-xl p-1.5 rounded-[22px] border-2 border-white/95 shadow-[0_8px_20px_-10px_rgba(38,54,80,0.18)] shrink-0">
+      {/* Solid High-Contrast Mode Switcher: Easy (3 Letters) vs Explorer (4-5 Letters) */}
+      <div className="grid grid-cols-2 gap-2 bg-white p-1.5 rounded-[22px] border-2 border-orange-100 shadow-[0_8px_20px_-10px_rgba(38,54,80,0.16)] shrink-0">
         <button
           onClick={() => {
             sounds.playPop();
@@ -278,7 +307,7 @@ export const WordBuilderScreen: React.FC<WordBuilderScreenProps> = ({
           <p className="relative z-10 text-sm sm:text-base font-black text-slate-800 mt-2 max-w-md leading-snug">
             {currentWord.clue}
           </p>
-          <div className="relative z-10 mt-2 inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-extrabold text-slate-700 bg-white/75 backdrop-blur-sm px-3 py-1 rounded-full border border-white/90 shadow-xs">
+          <div className="relative z-10 mt-2 inline-flex items-center gap-1.5 text-[11px] sm:text-xs font-extrabold text-slate-700 bg-white px-3 py-1 rounded-full border border-white shadow-xs">
             <Volume2 className="w-3.5 h-3.5 text-orange-600 shrink-0" />
             <span>Phonics: {currentWord.phonics}</span>
           </div>
@@ -342,13 +371,13 @@ export const WordBuilderScreen: React.FC<WordBuilderScreenProps> = ({
         </div>
 
         {/* Helper Controls */}
-        <div className="w-full grid grid-cols-3 gap-2 pt-1">
+        <div className="w-full grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
           <button
             onClick={() => {
               sounds.playPop();
               speakText(`${currentWord.word}. ${currentWord.phonics}`);
             }}
-            className="cartoon-btn-3d min-h-[46px] rounded-2xl bg-sky-100/95 hover:bg-sky-200 text-sky-950 border border-sky-200 border-b-[3px] border-b-sky-400 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+            className="cartoon-btn-3d min-h-[46px] rounded-2xl bg-sky-100 hover:bg-sky-200 text-sky-950 border border-sky-200 border-b-[3px] border-b-sky-400 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <Volume2 className="w-4 h-4 shrink-0" />
             <span>Hear Word</span>
@@ -356,10 +385,22 @@ export const WordBuilderScreen: React.FC<WordBuilderScreenProps> = ({
 
           <button
             onClick={handleHint}
-            className="cartoon-btn-3d min-h-[46px] rounded-2xl bg-amber-100/95 hover:bg-amber-200 text-amber-950 border border-amber-200 border-b-[3px] border-b-amber-400 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+            className={`cartoon-btn-3d min-h-[46px] rounded-2xl border border-b-[3px] font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+              consecutiveMisses >= 2
+                ? 'bg-amber-400 text-amber-950 border-amber-500 border-b-amber-700 ring-4 ring-amber-200 animate-pulse'
+                : 'bg-amber-100 hover:bg-amber-200 text-amber-950 border-amber-200 border-b-amber-400'
+            }`}
           >
             <Lightbulb className="w-4 h-4 shrink-0" />
             <span>Hint</span>
+          </button>
+
+          <button
+            onClick={handleShuffleTray}
+            className="cartoon-btn-3d min-h-[46px] rounded-2xl bg-violet-100 hover:bg-violet-200 text-violet-950 border border-violet-200 border-b-[3px] border-b-violet-400 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            <Shuffle className="w-4 h-4 shrink-0" />
+            <span>Mix</span>
           </button>
 
           <button
@@ -367,7 +408,7 @@ export const WordBuilderScreen: React.FC<WordBuilderScreenProps> = ({
               sounds.playTap();
               setupRound(currentWord, false);
             }}
-            className="cartoon-btn-3d min-h-[46px] rounded-2xl bg-white/95 hover:bg-slate-100 text-slate-800 border border-slate-200 border-b-[3px] border-b-slate-300 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+            className="cartoon-btn-3d min-h-[46px] rounded-2xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-200 border-b-[3px] border-b-slate-300 font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer"
           >
             <RotateCcw className="w-4 h-4 shrink-0" />
             <span>Reset</span>

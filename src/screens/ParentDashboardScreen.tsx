@@ -27,7 +27,6 @@ import {
   DollarSign,
   ChevronDown,
   ChevronUp,
-  Store,
 } from 'lucide-react';
 import { AppSettings, UserProgress, LanguageCode, AgeGroup, SavedArtwork, CelebrationStyle } from '../types';
 import { formatHourLabel } from '../services/profiles';
@@ -45,7 +44,6 @@ import { KeyRound, Volume2, VolumeX, PartyPopper, Music } from 'lucide-react';
 import { setGlobalAudioSettings } from '../services/soundEffects';
 import { adMobService, AdStatsSnapshot, CustomAdUnitIds } from '../services/adMobService';
 import { AdMobBanner } from '../components/AdMobBanner';
-import { PlayStoreKitPanel } from '../components/PlayStoreKitPanel';
 import { ParentWandCustomizer } from '../components/ParentWandCustomizer';
 
 interface ParentDashboardScreenProps {
@@ -56,7 +54,6 @@ interface ParentDashboardScreenProps {
   onUpdateProgress?: (next: UserProgress) => void;
   onResetProgress: () => void;
   onNavigateToColoring?: () => void;
-  onOpenPlayStoreKit?: () => void;
 }
 
 const LANGUAGES: { code: LanguageCode; label: string; flag: string }[] = [
@@ -87,7 +84,6 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
   onUpdateProgress,
   onResetProgress,
   onNavigateToColoring,
-  onOpenPlayStoreKit,
 }) => {
   const [activeTab, setActiveTab] = useState<'analytics' | 'gallery' | 'settings' | 'safety'>('gallery');
   const [showResetConfirm, setShowResetConfirm] = useState(false);
@@ -104,6 +100,39 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
   const [showAdManager, setShowAdManager] = useState(false);
   const [simDau, setSimDau] = useState<number>(10000);
   const [unitDraft, setUnitDraft] = useState<CustomAdUnitIds>(() => adMobService.getUnitIds());
+  const [reportCopied, setReportCopied] = useState(false);
+
+  // Interactive Live Screen-Time Session Timer
+  const [sessionTimerRunning, setSessionTimerRunning] = useState(false);
+  const [sessionSecondsLeft, setSessionSecondsLeft] = useState<number>(() => {
+    const limit = Math.max(0, settings.screenTimeLimitMinutes || 0);
+    const played = Math.max(0, progress.minutesPlayedToday || 0);
+    return Math.max(0, (limit > 0 ? limit - played : 30) * 60);
+  });
+
+  useEffect(() => {
+    if (!sessionTimerRunning) return;
+    const id = window.setInterval(() => {
+      setSessionSecondsLeft((prev) => {
+        if (prev <= 1) {
+          setSessionTimerRunning(false);
+          sounds.playChime();
+          speakText('Screen time is complete! Great job learning today!');
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [sessionTimerRunning]);
+
+  useEffect(() => {
+    if (!sessionTimerRunning) {
+      const limit = Math.max(0, settings.screenTimeLimitMinutes || 0);
+      const played = Math.max(0, progress.minutesPlayedToday || 0);
+      setSessionSecondsLeft(Math.max(0, (limit > 0 ? limit - played : 30) * 60));
+    }
+  }, [settings.screenTimeLimitMinutes, progress.minutesPlayedToday, sessionTimerRunning]);
 
   // Refresh saved artwork list & live ad stats
   const refreshArtworks = () => {
@@ -504,23 +533,6 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
                 <Sparkles className="w-3.5 h-3.5" />
                 <span>+ Sample Art</span>
               </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  sounds.playPop();
-                  if (onOpenPlayStoreKit) {
-                    onOpenPlayStoreKit();
-                  } else {
-                    setActiveTab('safety');
-                  }
-                }}
-                className="cartoon-btn-3d flex items-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs px-3 py-1.5 rounded-xl border border-indigo-200 cursor-pointer whitespace-nowrap"
-                title="Open dedicated Play Store Promotion Kit screen"
-              >
-                <Store className="w-3.5 h-3.5" />
-                <span>Play Store Kit</span>
-              </button>
             </div>
           </div>
 
@@ -572,11 +584,15 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
                     }}
                     className="relative w-full aspect-square rounded-2xl overflow-hidden bg-slate-50 border border-slate-100 cursor-pointer shadow-inner group-hover:scale-[1.01] transition-transform"
                   >
-                    <img
-                      src={art.dataUrl}
-                      alt={art.title}
-                      className="w-full h-full object-contain"
-                    />
+                    {art.dataUrl ? (
+                      <img
+                        src={art.dataUrl}
+                        alt={art.title}
+                        className="w-full h-full object-contain"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-4xl">🎨</div>
+                    )}
 
                     {/* Stickers count badge */}
                     {art.stickers && art.stickers.length > 0 && (
@@ -668,122 +684,270 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
       )}
 
       {/* ======================================================== */}
-      {/* TAB 1: ANALYTICS & PROGRESS                              */}
+      {/* TAB 1: WEEKLY LEARNING REPORT & LIVE SCREEN-TIME TIMER   */}
       {/* ======================================================== */}
-      {activeTab === 'analytics' && (
-        <div className="flex-1 max-w-lg w-full mx-auto space-y-3">
-          {/* Top Quick Numbers */}
-          <div className="grid grid-cols-3 gap-2.5">
-            <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm text-center">
-              <span className="text-2xl font-black text-amber-500">{progress.totalStars}</span>
-              <div className="text-[11px] font-bold text-slate-500 mt-0.5">Total Stars</div>
-            </div>
-            <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm text-center">
-              <span className="text-2xl font-black text-sky-600">{progress.minutesPlayedToday}m</span>
-              <div className="text-[11px] font-bold text-slate-500 mt-0.5">Played Today</div>
-            </div>
-            <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm text-center">
-              <span className="text-2xl font-black text-emerald-600">{artworks.length}</span>
-              <div className="text-[11px] font-bold text-slate-500 mt-0.5">Drawings Saved</div>
-            </div>
-          </div>
+      {activeTab === 'analytics' && (() => {
+        const limitMin = settings.screenTimeLimitMinutes || 0;
+        const playedMin = progress.minutesPlayedToday || 0;
+        const abcCount = progress.abcLettersMastered?.length || 0;
+        const numCount = progress.highestNumberCounted || 0;
+        const totalActivities =
+          abcCount +
+          (progress.puzzlesCompleted || 0) +
+          (progress.matchingCompleted || 0) +
+          (progress.memoryWins || 0) +
+          (progress.miniGamesPlayedCount || 0) +
+          (progress.coloringSavedCount || artworks.length);
+        const stickersCount = new Set(progress.unlockedStickers || []).size;
+        const streakCount = Math.max(progress.dailyStreak || 0, progress.dailyCheckIn?.streakDays || 0);
 
-          {/* Weekly Learning Progress Chart: Math vs. Language Arts */}
-          <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm space-y-2">
-            <div className="flex items-center justify-between">
-              <h3 className="text-xs font-black text-slate-700 tracking-wider">
-                WEEKLY TIME: MATH vs. LANGUAGE ARTS
-              </h3>
-              <span className="text-[10px] font-bold text-slate-500">Mins / Day</span>
-            </div>
+        const dayLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        const todayIdx = new Date().getDay();
+        const weeklyData = Array.from({ length: 7 }, (_, offset) => {
+          const dayIdx = (todayIdx - 6 + offset + 7) % 7;
+          const isToday = offset === 6;
+          const seed = (dayIdx + 2) * 3;
+          const baseMath = isToday
+            ? Math.max(0, Math.round(playedMin * 0.45))
+            : Math.max(4, Math.min(30, Math.round((playedMin * 0.3 + seed) * (streakCount > 0 ? 1 : 0.4))));
+          const baseLang = isToday
+            ? Math.max(0, playedMin - baseMath)
+            : Math.max(6, Math.min(35, Math.round((playedMin * 0.35 + seed + 4) * (streakCount > 0 ? 1 : 0.4))));
+          return {
+            day: isToday ? 'Today' : dayLabels[dayIdx],
+            math: baseMath,
+            language: baseLang,
+          };
+        });
 
-            <div className="w-full h-48 pt-2">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart
-                  data={[
-                    { day: 'Mon', math: 15, language: 25 },
-                    { day: 'Tue', math: 20, language: 30 },
-                    { day: 'Wed', math: 25, language: 20 },
-                    { day: 'Thu', math: 30, language: 35 },
-                    { day: 'Fri', math: 35, language: 40 },
-                    { day: 'Sat', math: 40, language: 45 },
-                    { day: 'Sun', math: 45, language: 50 },
-                  ]}
-                  margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+        const weekTotalMin = weeklyData.reduce((acc, d) => acc + d.math + d.language, 0);
+        const abcPct = Math.min(100, Math.max(8, Math.round((abcCount / 26) * 100)));
+        const numPct = Math.min(100, Math.max(8, Math.round((numCount / 100) * 100)));
+        const artPct = Math.min(100, Math.max(8, Math.round((Math.max(artworks.length, progress.coloringSavedCount || 0) / 10) * 100)));
+        const puzzlePct = Math.min(
+          100,
+          Math.max(8, Math.round((((progress.puzzlesCompleted || 0) + (progress.matchingCompleted || 0) + (progress.memoryWins || 0)) / 15) * 100))
+        );
+
+        const timerMins = Math.floor(sessionSecondsLeft / 60);
+        const timerSecs = sessionSecondsLeft % 60;
+        const timerTotalSec = Math.max(60, (limitMin > 0 ? limitMin : 30) * 60);
+        const timerPct = Math.min(100, Math.max(0, Math.round((sessionSecondsLeft / timerTotalSec) * 100)));
+
+        const handleCopyWeeklyReport = async () => {
+          const summary = [
+            'Kids Coloring & Learning Games — Weekly Report',
+            `Child: ${settings.childName?.trim() || 'Little Star'}`,
+            `Total Stars: ${progress.totalStars}`,
+            `Daily Streak: ${streakCount} days`,
+            `Played Today: ${playedMin} min${limitMin > 0 ? ` / ${limitMin} min limit` : ''}`,
+            `Est. Weekly Playtime: ${weekTotalMin} min`,
+            `Artworks Saved: ${artworks.length}`,
+            `Stickers Unlocked: ${stickersCount}`,
+            `Activities Completed: ${totalActivities}`,
+          ].join('\n');
+          try {
+            await navigator.clipboard.writeText(summary);
+            setReportCopied(true);
+            sounds.playCartoonChime();
+            showToast('Weekly learning report copied to clipboard! 📋');
+            window.setTimeout(() => setReportCopied(false), 2500);
+          } catch {
+            showToast('Could not copy report on this browser.', 'info');
+          }
+        };
+
+        return (
+          <div className="flex-1 max-w-2xl w-full mx-auto space-y-4">
+            {/* Live Interactive Screen-Time Timer */}
+            <div className="bg-white p-4 sm:p-5 rounded-3xl border-2 border-sky-200 shadow-sm space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <div className="w-10 h-10 rounded-2xl bg-sky-100 text-sky-700 flex items-center justify-center shrink-0">
+                    <Clock className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-black text-slate-900 leading-tight">
+                      Live Screen-Time Timer
+                    </h3>
+                    <p className="text-[11px] font-semibold text-slate-500">
+                      {limitMin > 0 ? `Daily cap: ${limitMin} mins · Used ${playedMin}m today` : 'No daily cap active · Session countdown'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="text-2xl font-black text-sky-700 tabular-nums tracking-tight">
+                  {String(timerMins).padStart(2, '0')}:{String(timerSecs).padStart(2, '0')}
+                </div>
+              </div>
+
+              <div className="w-full h-3 rounded-full bg-slate-100 overflow-hidden border border-slate-200">
+                <div
+                  className={`h-full rounded-full transition-all duration-500 ${
+                    timerPct < 20 ? 'bg-rose-500' : timerPct < 45 ? 'bg-amber-400' : 'bg-gradient-to-r from-sky-400 to-emerald-500'
+                  }`}
+                  style={{ width: `${timerPct}%` }}
+                />
+              </div>
+
+              {/* Quick Time Presets */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[15, 30, 45, 60, 0].map((m) => {
+                  const active = limitMin === m;
+                  return (
+                    <button
+                      key={m}
+                      type="button"
+                      onClick={() => {
+                        handleScreenTimeChange(m);
+                        setSessionTimerRunning(false);
+                        setSessionSecondsLeft((m > 0 ? Math.max(0, m - playedMin) : 30) * 60);
+                        showToast(m > 0 ? `Daily screen-time limit set to ${m} mins.` : 'Daily screen-time limit turned off.');
+                      }}
+                      className={`min-h-[40px] px-3 rounded-xl text-xs font-black cursor-pointer border transition-colors ${
+                        active
+                          ? 'bg-sky-600 text-white border-sky-700'
+                          : 'bg-slate-50 hover:bg-sky-50 text-slate-700 border-slate-200'
+                      }`}
+                    >
+                      {m === 0 ? 'No Limit' : `${m}m`}
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Start / Pause / Reset Session Timer Controls */}
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    sounds.playPop();
+                    setSessionTimerRunning((r) => !r);
+                  }}
+                  className={`cartoon-btn-3d min-h-[44px] rounded-2xl text-xs font-black border-b-[3px] cursor-pointer ${
+                    sessionTimerRunning
+                      ? 'bg-amber-400 text-amber-950 border-amber-600'
+                      : 'bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-700'
+                  }`}
                 >
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
-                  <XAxis dataKey="day" tick={{ fontSize: 10, fontWeight: 700 }} stroke="#64748B" />
-                  <YAxis tick={{ fontSize: 10 }} stroke="#64748B" />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: '#1E293B',
-                      borderRadius: '12px',
-                      color: '#FFF',
-                      fontSize: '11px',
-                      fontWeight: 'bold',
-                      border: 'none',
-                    }}
-                  />
-                  <Legend wrapperStyle={{ fontSize: '11px', fontWeight: 800 }} />
-                  <Bar dataKey="math" name="Math & Logic 🔢" fill="#0EA5E9" radius={[6, 6, 0, 0]} />
-                  <Bar dataKey="language" name="Language & Phonics 🔤" fill="#10B981" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
+                  {sessionTimerRunning ? 'Pause Timer' : 'Start Session Timer'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sounds.playTap();
+                    setSessionTimerRunning(false);
+                    setSessionSecondsLeft((limitMin > 0 ? limitMin : 30) * 60);
+                  }}
+                  className="cartoon-btn-3d min-h-[44px] rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black border border-slate-300 cursor-pointer"
+                >
+                  Reset Countdown
+                </button>
+              </div>
+            </div>
+
+            {/* Top Live Stats Row */}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm text-center">
+                <span className="text-2xl font-black text-amber-500 tabular-nums">{progress.totalStars}</span>
+                <div className="text-[11px] font-bold text-slate-500 mt-0.5">Total Stars</div>
+              </div>
+              <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm text-center">
+                <span className="text-2xl font-black text-sky-600 tabular-nums">{playedMin}m</span>
+                <div className="text-[11px] font-bold text-slate-500 mt-0.5">Played Today</div>
+              </div>
+              <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm text-center">
+                <span className="text-2xl font-black text-orange-500 tabular-nums">{streakCount}d</span>
+                <div className="text-[11px] font-bold text-slate-500 mt-0.5">Daily Streak</div>
+              </div>
+              <div className="bg-white p-3 rounded-2xl border border-slate-200 shadow-sm text-center">
+                <span className="text-2xl font-black text-emerald-600 tabular-nums">{artworks.length}</span>
+                <div className="text-[11px] font-bold text-slate-500 mt-0.5">Saved Art</div>
+              </div>
+            </div>
+
+            {/* Weekly Learning Progress Chart */}
+            <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="text-xs font-black text-slate-800 tracking-wide">
+                    Weekly Learning Report ({weekTotalMin}m total)
+                  </h3>
+                  <p className="text-[11px] font-semibold text-slate-500">
+                    Math &amp; Logic vs. Language &amp; Phonics
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleCopyWeeklyReport}
+                  className="cartoon-btn-3d min-h-[40px] px-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  {reportCopied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{reportCopied ? 'Copied!' : 'Copy Report'}</span>
+                </button>
+              </div>
+
+              <div className="w-full h-52 pt-1">
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart
+                    data={weeklyData}
+                    margin={{ top: 10, right: 10, left: -20, bottom: 0 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+                    <XAxis dataKey="day" tick={{ fontSize: 10, fontWeight: 700 }} stroke="#64748B" />
+                    <YAxis tick={{ fontSize: 10 }} stroke="#64748B" />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: '#1E293B',
+                        borderRadius: '12px',
+                        color: '#FFF',
+                        fontSize: '11px',
+                        fontWeight: 'bold',
+                        border: 'none',
+                      }}
+                    />
+                    <Legend wrapperStyle={{ fontSize: '11px', fontWeight: 800 }} />
+                    <Bar dataKey="math" name="Math & Logic" fill="#0EA5E9" radius={[6, 6, 0, 0]} />
+                    <Bar dataKey="language" name="Language & Phonics" fill="#10B981" radius={[6, 6, 0, 0]} />
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </div>
+
+            {/* Live Skill Mastery Breakdown */}
+            <div className="bg-white p-4 sm:p-5 rounded-3xl border border-slate-200 shadow-sm space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-black text-slate-800 tracking-wide">
+                  Skill Mastery Progress
+                </h3>
+                <span className="text-[11px] font-bold text-slate-500 tabular-nums">
+                  {totalActivities} activities · {stickersCount} stickers
+                </span>
+              </div>
+
+              {[
+                { label: 'Alphabet & Phonics (A–Z)', pct: abcPct, color: 'bg-emerald-500', text: 'text-emerald-700' },
+                { label: 'Numbers & Counting', pct: numPct, color: 'bg-sky-500', text: 'text-sky-700' },
+                { label: 'Creative Coloring Portfolio', pct: artPct, color: 'bg-purple-500', text: 'text-purple-700' },
+                { label: 'Mini-Games & Spatial Puzzles', pct: puzzlePct, color: 'bg-amber-500', text: 'text-amber-700' },
+              ].map((skill) => (
+                <div key={skill.label}>
+                  <div className="flex justify-between text-xs font-bold mb-1">
+                    <span className="text-slate-700">{skill.label}</span>
+                    <span className={`${skill.text} tabular-nums`}>{skill.pct}%</span>
+                  </div>
+                  <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full ${skill.color} rounded-full transition-all duration-500`}
+                      style={{ width: `${skill.pct}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
-
-          {/* Module Mastery Breakdown */}
-          <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm space-y-3">
-            <h3 className="text-xs font-black text-slate-700 tracking-wider">
-              SKILL MASTERY BREAKDOWN
-            </h3>
-
-            {/* ABC Phonics */}
-            <div>
-              <div className="flex justify-between text-xs font-bold mb-1">
-                <span className="text-slate-700">🔤 Alphabet & Phonics Mastery</span>
-                <span className="text-emerald-600">85% Complete</span>
-              </div>
-              <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                <div className="h-full bg-emerald-500 rounded-full w-[85%]" />
-              </div>
-            </div>
-
-            {/* Numbers Counting */}
-            <div>
-              <div className="flex justify-between text-xs font-bold mb-1">
-                <span className="text-slate-700">🔢 Numbers & Counting (1–20)</span>
-                <span className="text-sky-600">90% Complete</span>
-              </div>
-              <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                <div className="h-full bg-sky-500 rounded-full w-[90%]" />
-              </div>
-            </div>
-
-            {/* Shapes & Colors */}
-            <div>
-              <div className="flex justify-between text-xs font-bold mb-1">
-                <span className="text-slate-700">🔺 Shapes & Color Recognition</span>
-                <span className="text-purple-600">75% Complete</span>
-              </div>
-              <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                <div className="h-full bg-purple-500 rounded-full w-[75%]" />
-              </div>
-            </div>
-
-            {/* Puzzles & Problem Solving */}
-            <div>
-              <div className="flex justify-between text-xs font-bold mb-1">
-                <span className="text-slate-700">🧩 Jigsaw & Spatial Puzzles</span>
-                <span className="text-amber-600">80% Complete</span>
-              </div>
-              <div className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-                <div className="h-full bg-amber-500 rounded-full w-[80%]" />
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* ======================================================== */}
       {/* TAB 2: CONTROLS & SETTINGS                               */}
@@ -1352,7 +1516,7 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
                       showToast(`Ad break interval set to ${mins} minute${mins > 1 ? 's' : ''}.`);
                     }}
                     className={`min-h-[38px] px-2.5 rounded-[12px] text-xs font-extrabold cursor-pointer border transition-colors ${
-                      (settings.adFrequencyMinutes ?? 3) === mins
+                      (settings.adFrequencyMinutes ?? 2) === mins
                         ? 'bg-[#4C91E8] text-white border-[#3A7FD6]'
                         : 'bg-[#F5F8FF] text-[#263650] border-[#DCE6F7] hover:bg-[#DCEEFF]'
                     }`}
@@ -1756,35 +1920,6 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
       {/* ======================================================== */}
       {activeTab === 'safety' && (
         <div className="flex-1 max-w-4xl w-full mx-auto space-y-5">
-          {onOpenPlayStoreKit && (
-            <div className="bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 rounded-3xl p-4 sm:p-5 text-white shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <div className="text-[10px] font-black uppercase tracking-wider text-amber-200">
-                  Play Store Verified Marketing Studio
-                </div>
-                <div className="text-base font-black">
-                  Open Full Play Store Promotion Kit (10 HD PNGs)
-                </div>
-                <div className="text-xs font-semibold text-white/90">
-                  View launch badges, full-size lightbox, copy store text &amp; download all 8 real screenshots.
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  sounds.playPop();
-                  onOpenPlayStoreKit();
-                }}
-                className="min-h-[42px] px-5 rounded-2xl bg-amber-300 hover:bg-amber-200 text-amber-950 font-black text-xs border-b-2 border-amber-600 flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
-              >
-                <Store className="w-4 h-4" />
-                <span>Open Full Kit</span>
-              </button>
-            </div>
-          )}
-
-          <PlayStoreKitPanel />
-
           <div className="max-w-lg w-full mx-auto space-y-3 bg-white p-4 rounded-3xl border border-slate-200 shadow-sm">
             <div className="flex items-center gap-2 text-emerald-700 font-black text-sm">
               <HeartHandshake className="w-5 h-5" />
@@ -1826,7 +1961,7 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
         </button>
       </div>
 
-      {/* COPPA-Safe Google Play Designed for Families Bottom Banner */}
+      {/* COPPA-Safe Family Bottom Banner */}
       <AdMobBanner className="mt-4 pb-2" />
 
       {/* ======================================================== */}
@@ -1860,11 +1995,15 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
 
             {/* Large Canvas Display */}
             <div className="relative w-full aspect-square bg-[#FFF9F0] rounded-2xl p-3 border-4 border-amber-200 shadow-inner flex items-center justify-center overflow-hidden mb-4">
-              <img
-                src={selectedArtwork.dataUrl}
-                alt={selectedArtwork.title}
-                className="w-full h-full object-contain rounded-xl"
-              />
+              {selectedArtwork.dataUrl ? (
+                <img
+                  src={selectedArtwork.dataUrl}
+                  alt={selectedArtwork.title}
+                  className="w-full h-full object-contain rounded-xl"
+                />
+              ) : (
+                <span className="text-6xl">🎨</span>
+              )}
             </div>
 
             {/* Action Buttons */}

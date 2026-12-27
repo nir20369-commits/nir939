@@ -7,7 +7,7 @@ import { AdMobBanner } from '../components/AdMobBanner';
 import { GameHeroBanner } from '../components/GameHeroBanner';
 import { recordMissionProgress } from '../services/storage';
 import { triggerCelebration } from '../components/ConfettiExplosion';
-import voiceAnimalHero from '../assets/images/voice_animal_guess_studio_1797584554652.jpg';
+import voiceAnimalHero from '../assets/images/live_voice_tiger_mic_8d_1798358838673.jpg';
 import {
   VOICE_EFFECTS,
   VoiceEffectId,
@@ -129,6 +129,7 @@ export const VoiceAnimalGuessGame: React.FC<VoiceAnimalGuessGameProps> = ({
   const [recordedVoiceUrl, setRecordedVoiceUrl] = useState<string | null>(null);
   const [isReplayingVoice, setIsReplayingVoice] = useState(false);
   const [micLevel, setMicLevel] = useState(0);
+  const [showClueHint, setShowClueHint] = useState(false);
 
   const recognitionRef = useRef<any>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -193,8 +194,8 @@ export const VoiceAnimalGuessGame: React.FC<VoiceAnimalGuessGameProps> = ({
     sounds.playPop();
     playAnimalVocalization(currentAnimal.soundType);
     speakText(
-      `Can you sound like a ${currentAnimal.name}? ${currentAnimal.hint}`,
-      { pitch: 1.04, rate: 0.94 }
+      `Kya aap ${currentAnimal.name} jaisi awaaz nikal sakte ho? Mic dabao aur bolo ${currentAnimal.soundName}`,
+      { pitch: 1.08, rate: 0.96 }
     );
   };
 
@@ -221,9 +222,11 @@ export const VoiceAnimalGuessGame: React.FC<VoiceAnimalGuessGameProps> = ({
     if (roundCompletedRef.current) return;
     roundCompletedRef.current = true;
     setRoundCompleted(true);
+    const nextStreak = streak + 1;
     setScore((s) => s + 1);
-    setStreak((st) => st + 1);
-    onStarEarned(5);
+    setStreak(nextStreak);
+    const streakBonus = nextStreak % 3 === 0 ? 5 : 0;
+    onStarEarned(5 + streakBonus);
     recordMissionProgress('games', 1);
 
     if (heardVia) {
@@ -235,7 +238,7 @@ export const VoiceAnimalGuessGame: React.FC<VoiceAnimalGuessGameProps> = ({
 
     try {
       confetti({
-        particleCount: 70,
+        particleCount: streakBonus > 0 ? 95 : 70,
         spread: 90,
         origin: { y: 0.6 },
         colors: ['#FACC15', '#38BDF8', '#EC4899', '#34D399', '#FFFFFF'],
@@ -244,10 +247,15 @@ export const VoiceAnimalGuessGame: React.FC<VoiceAnimalGuessGameProps> = ({
       // ignore
     }
 
-    speakText(`Awesome! That sounded just like a ${currentAnimal.name}! ${currentAnimal.fact}`, {
-      pitch: voiceEffect === 'normal' ? 1.05 : activeEffectMeta.speechPitch,
-      rate: voiceEffect === 'normal' ? 0.95 : activeEffectMeta.speechRate,
-    });
+    speakText(
+      streakBonus > 0
+        ? `Shabash! ${nextStreak} streak bonus plus 5 stars! Bilkul ${currentAnimal.name} jaisi awaaz!`
+        : `Shabash! Bilkul ${currentAnimal.name} jaisi mast awaaz!`,
+      {
+        pitch: voiceEffect === 'normal' ? 1.08 : activeEffectMeta.speechPitch,
+        rate: voiceEffect === 'normal' ? 0.96 : activeEffectMeta.speechRate,
+      }
+    );
 
     if (currentIndex + 1 >= ANIMALS_CHALLENGES.length) {
       setShowCelebration(true);
@@ -478,6 +486,7 @@ export const VoiceAnimalGuessGame: React.FC<VoiceAnimalGuessGameProps> = ({
     }
     setRoundCompleted(false);
     setTranscript('');
+    setShowClueHint(false);
   };
 
   const handlePrevAnimal = () => {
@@ -499,11 +508,11 @@ export const VoiceAnimalGuessGame: React.FC<VoiceAnimalGuessGameProps> = ({
         <GameHeroBanner
           compact
           imageSrc={voiceAnimalHero}
-          imageAlt="3D smiling cartoon animals in a playful voice microphone studio"
+          imageAlt="3D baby tiger cub hosting a joyful live radio microphone stage"
           kicker="VOICE & SOUND GAME"
           title="Voice Animal Guessing"
-          subtitle={`Score: ${score} / ${ANIMALS_CHALLENGES.length} · Streak: ${streak} · Listen and make the animal sound!`}
-          voiceGuide={`Can you make the sound of the ${currentAnimal.name}? Tap the microphone and try!`}
+          subtitle={`Score: ${score} / ${ANIMALS_CHALLENGES.length} · Streak: ${streak} · Mic mein animal sound bolo!`}
+          voiceGuide={`Kya aap ${currentAnimal.name} jaisi awaaz nikal sakte ho? Mic dabao aur bolo!`}
           borderClassName="border-amber-200"
           bgClassName="bg-gradient-to-br from-amber-100 to-yellow-200"
           rightSlot={
@@ -560,11 +569,22 @@ export const VoiceAnimalGuessGame: React.FC<VoiceAnimalGuessGameProps> = ({
           </motion.button>
 
           <h2 className="text-xl sm:text-2xl font-black text-slate-800 mt-3">
-            Sound like the {currentAnimal.name}!
+            {currentAnimal.name} jaisi awaaz nikalo!
           </h2>
           <p className="text-xs sm:text-sm font-bold text-amber-800 mt-1">
             {currentAnimal.hint}
           </p>
+          <button
+            type="button"
+            onClick={() => {
+              sounds.playChime();
+              setShowClueHint((v) => !v);
+              speakText(`Hint! ${currentAnimal.name} bolta hai ${currentAnimal.soundName}`);
+            }}
+            className="mt-2 px-3 py-1 rounded-full bg-amber-100 hover:bg-amber-200 text-amber-950 text-xs font-black border border-amber-300 cursor-pointer"
+          >
+            {showClueHint ? `Clue: "${currentAnimal.soundName}"` : 'Need a Hint?'}
+          </button>
 
           {/* Funny Pitch-Shifting Voice Effects Selector */}
           <div className="w-full mt-4 pt-3 border-t border-amber-100 space-y-1.5 text-left">
@@ -707,12 +727,20 @@ export const VoiceAnimalGuessGame: React.FC<VoiceAnimalGuessGameProps> = ({
       {/* Victory Celebration Modal */}
       <SpringModalOverlay isOpen={showCelebration} onBackdropClick={() => setShowCelebration(false)}>
         <SpringModalPanel className="bg-white rounded-3xl p-6 max-w-sm w-full border-4 border-amber-300 shadow-2xl text-center space-y-4">
-          <div className="w-16 h-16 rounded-2xl bg-amber-100 mx-auto flex items-center justify-center text-4xl">
-            <Trophy className="w-9 h-9 text-amber-500" />
+          <div className="w-24 h-24 rounded-2xl overflow-hidden mx-auto border-4 border-amber-300 shadow-md">
+            <img
+              src={voiceAnimalHero}
+              alt="Happy baby tiger celebrating"
+              referrerPolicy="no-referrer"
+              className="w-full h-full object-cover"
+            />
           </div>
-          <h2 className="text-xl font-black text-slate-800">Voice Master Champion!</h2>
+          <div className="flex items-center justify-center gap-1.5 text-amber-500">
+            <Trophy className="w-5 h-5" />
+            <h2 className="text-xl font-black text-slate-800">Shabash Voice Master!</h2>
+          </div>
           <p className="text-xs font-bold text-slate-600">
-            You guessed all {ANIMALS_CHALLENGES.length} animal voices and earned +12 bonus stars!
+            Saare {ANIMALS_CHALLENGES.length} animal sounds master kar liye! +12 bonus stars mile!
           </p>
           <motion.button
             type="button"
@@ -726,10 +754,13 @@ export const VoiceAnimalGuessGame: React.FC<VoiceAnimalGuessGameProps> = ({
               setScore(0);
               setStreak(0);
               setTranscript('');
+              setShowClueHint(false);
+              onStarEarned(5);
+              speakText('Replay bonus! Plus 5 stars! Chalo phir se khelte hain!');
             }}
             className="cartoon-btn-3d w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-sm border-b-3 border-emerald-800 cursor-pointer"
           >
-            Play Again
+            Play Again (+5 ★ Bonus)
           </motion.button>
         </SpringModalPanel>
       </SpringModalOverlay>

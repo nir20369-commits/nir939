@@ -30,7 +30,10 @@ import {
   Mic,
   MicOff,
   Shuffle,
-  Play
+  Play,
+  Zap,
+  Wand2,
+  Eye
 } from 'lucide-react';
 import { sounds, speakText } from '../services/soundEffects';
 import { markActivityCompleted } from '../services/progressDatabase';
@@ -41,9 +44,7 @@ import { ALL_STICKERS } from '../data/stickersCatalog';
 import {
   COLORING_ASSETS_265,
   CATEGORIES_META,
-  COLORING_8_CATEGORIES,
   FEATURED_AI_COLORING_PAGES,
-  AI_THUMB_TRIM_IDS,
   getColorHintForPage,
   ColoringAssetObject,
   queryColoringAssets
@@ -58,9 +59,8 @@ import { AbcIllustrationPreview } from '../components/AbcIllustrationPreview';
 import { fireWandConfetti, triggerCelebration } from '../components/ConfettiExplosion';
 import { CanvasSticker, ScreenType } from '../types';
 import { AdMobBanner } from '../components/AdMobBanner';
-import { GameHeroBanner } from '../components/GameHeroBanner';
 import { RewardedAdModal } from '../components/RewardedAdModal';
-import coloringStudioHeroPromax from '../assets/images/coloring_studio_hero_promax_1798031200519.jpg';
+import coloringPuppyArtistImg from '../assets/images/coloring_puppy_artist_1798356292246.jpg';
 
 interface ColoringBookScreenProps {
   onBack: () => void;
@@ -288,6 +288,10 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [activeCategory, setActiveCategory] = useState<string>('all');
   const [difficultyFilter, setDifficultyFilter] = useState<string>('all');
+  const [showSavedOnly, setShowSavedOnly] = useState<boolean>(false);
+  const [galleryPage, setGalleryPage] = useState<number>(1);
+  const galleryGridScrollRef = useRef<HTMLDivElement | null>(null);
+  const GALLERY_PAGE_SIZE = 20;
 
   // Tool State
   const [activeTool, setActiveTool] = useState<ToolType>('bucket');
@@ -316,8 +320,9 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
   const [tutorialIndex, setTutorialIndex] = useState<number>(0);
   const [tutorialStep, setTutorialStep] = useState<number>(1);
 
-  // Auto-color hint preview state
+  // Auto-color hint preview & ABC colored reference peek state
   const [showColorHint, setShowColorHint] = useState<boolean>(false);
+  const [showRefPeek, setShowRefPeek] = useState<boolean>(false);
 
   // Status & Feedback
   const [savedSuccess, setSavedSuccess] = useState(false);
@@ -335,6 +340,7 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
 
   // High-Resolution Double-Buffer Canvas (800x800 for crisp rendering)
   const CANVAS_SIZE = 800;
+  const studioScrollRef = useRef<HTMLDivElement | null>(null);
   const canvasFrameRef = useRef<HTMLDivElement | null>(null);
   const drawingCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const outlineCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -343,6 +349,7 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
   const isDrawing = useRef(false);
   const rainbowHue = useRef(0);
   const lastPos = useRef<{ x: number; y: number } | null>(null);
+  const lastTouchTimeRef = useRef(0);
 
   // Undo & Redo History
   const undoStack = useRef<ImageData[]>([]);
@@ -396,11 +403,15 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
    * Precompute airtight boundary mask from outline layer
    * Converts anti-aliased black lines into an impenetrable barrier mask with 1-pixel dilation pass
    */
-  const computeBoundaryMask = useCallback(() => {
+  const computeBoundaryMask = useCallback((toleranceOverride?: number) => {
     const outlineCanvas = outlineCanvasRef.current;
     if (!outlineCanvas) return;
     const ctx = outlineCanvas.getContext('2d');
     if (!ctx) return;
+
+    const tol = toleranceOverride ?? boundaryTolerance;
+    const lumThreshold = Math.min(220, Math.max(115, 130 + tol));
+    const useStrongDilation = tol <= 22;
 
     const w = outlineCanvas.width;
     const h = outlineCanvas.height;
@@ -409,18 +420,18 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
 
     const rawMask = new Uint8Array(w * h);
 
-    // Detect dark line-art strokes based on luminance & alpha
+    // Detect dark line-art strokes based on luminance, alpha & user Edge Fit sensitivity
     for (let i = 0; i < w * h; i++) {
       const idx = i * 4;
       const alpha = data[idx + 3];
       const lum = (data[idx] + data[idx + 1] + data[idx + 2]) / 3;
 
-      if (alpha > 40 && lum < 165) {
+      if (alpha > 36 && lum < lumThreshold) {
         rawMask[i] = 1;
       }
     }
 
-    // 1-pixel dilation pass to seal micro anti-aliasing gaps
+    // 1-pixel (or 2-pixel in Strict mode) dilation pass to seal micro anti-aliasing gaps
     const dilatedMask = new Uint8Array(w * h);
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
@@ -431,12 +442,23 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
           if (x < w - 1) dilatedMask[idx + 1] = 1;
           if (y > 0) dilatedMask[idx - w] = 1;
           if (y < h - 1) dilatedMask[idx + w] = 1;
+          if (useStrongDilation) {
+            if (x > 1) dilatedMask[idx - 2] = 1;
+            if (x < w - 2) dilatedMask[idx + 2] = 1;
+            if (y > 1) dilatedMask[idx - w * 2] = 1;
+            if (y < h - 2) dilatedMask[idx + w * 2] = 1;
+          }
         }
       }
     }
 
     boundaryMaskRef.current = dilatedMask;
-  }, []);
+  }, [boundaryTolerance]);
+
+  // Recompute airtight mask whenever user changes Edge Fit sensitivity
+  useEffect(() => {
+    computeBoundaryMask(boundaryTolerance);
+  }, [boundaryTolerance, computeBoundaryMask]);
 
   // Save current canvas state to Undo Stack
   const pushUndoState = () => {
@@ -520,6 +542,11 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
   const navigateToPageIndex = useCallback((newIndex: number) => {
     saveCurrentArtworkToCache();
     setCurrentPageIndex(newIndex);
+    setZoomLevel(1);
+    setSelectedStickerId(null);
+    if (studioScrollRef.current) {
+      studioScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
   }, [saveCurrentArtworkToCache]);
 
   // Dedicated Alphabet Navigation Handlers: routes to respective Learn page
@@ -582,11 +609,11 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
   // pure crisp black ink outlines over transparent background for airtight bucket flood-fill
   const outlineImgCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
 
-  const drawRasterLineArtToOutline = useCallback((ctx: CanvasRenderingContext2D, img: HTMLImageElement, size: number, forceEdgeTrim = false) => {
+  const drawRasterLineArtToOutline = useCallback((ctx: CanvasRenderingContext2D, img: HTMLImageElement, size: number) => {
     const srcW = img.naturalWidth || size;
     const srcH = img.naturalHeight || size;
 
-    // 1. Sample image on offscreen canvas to auto-trim any light-gray outer paper border frame
+    // 1. Sample image on offscreen canvas and only strip true uniform low-saturation gray mockup borders
     const temp = document.createElement('canvas');
     temp.width = srcW;
     temp.height = srcH;
@@ -604,12 +631,16 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
       let total = 0;
       for (let x = 0; x < srcW; x += step) {
         const i = (y * srcW + x) * 4;
-        const lum = 0.299 * raw[i] + 0.587 * raw[i + 1] + 0.114 * raw[i + 2];
+        const r = raw[i];
+        const g = raw[i + 1];
+        const b = raw[i + 2];
+        const sat = Math.max(r, g, b) - Math.min(r, g, b);
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
         total++;
-        if (lum >= 140 && lum <= 238) grayCount++;
-        if (lum < 140) darkCount++;
+        if (sat <= 16 && lum >= 135 && lum <= 236) grayCount++;
+        if (lum < 120) darkCount++;
       }
-      return darkCount === 0 && grayCount > total * 0.55;
+      return darkCount === 0 && grayCount > total * 0.8;
     };
     const isGrayEdgeCol = (x: number) => {
       let grayCount = 0;
@@ -618,44 +649,56 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
       let total = 0;
       for (let y = 0; y < srcH; y += step) {
         const i = (y * srcW + x) * 4;
-        const lum = 0.299 * raw[i] + 0.587 * raw[i + 1] + 0.114 * raw[i + 2];
+        const r = raw[i];
+        const g = raw[i + 1];
+        const b = raw[i + 2];
+        const sat = Math.max(r, g, b) - Math.min(r, g, b);
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
         total++;
-        if (lum >= 140 && lum <= 238) grayCount++;
-        if (lum < 140) darkCount++;
+        if (sat <= 16 && lum >= 135 && lum <= 236) grayCount++;
+        if (lum < 120) darkCount++;
       }
-      return darkCount === 0 && grayCount > total * 0.55;
+      return darkCount === 0 && grayCount > total * 0.8;
     };
 
-    const maxCropX = Math.floor(srcW * 0.22);
-    const maxCropY = Math.floor(srcH * 0.22);
+    const isWhiteEdgeCol = (x: number) => {
+      let darkCount = 0;
+      const step = Math.max(1, Math.floor(srcH / 64));
+      for (let y = 0; y < srcH; y += step) {
+        const i = (y * srcW + x) * 4;
+        const lum = 0.299 * raw[i] + 0.587 * raw[i + 1] + 0.114 * raw[i + 2];
+        if (lum < 238) darkCount++;
+      }
+      return darkCount === 0;
+    };
+
+    const maxCropX = Math.floor(srcW * 0.18);
+    const maxCropY = Math.floor(srcH * 0.18);
+    const maxOuterSliver = Math.floor(srcW * 0.06);
     let top = 0;
     let bottom = srcH - 1;
     let left = 0;
     let right = srcW - 1;
     while (top < maxCropY && isGrayEdgeRow(top)) top++;
     while (bottom > srcH - 1 - maxCropY && isGrayEdgeRow(bottom)) bottom--;
-    while (left < maxCropX && isGrayEdgeCol(left)) left++;
-    while (right > srcW - 1 - maxCropX && isGrayEdgeCol(right)) right--;
-
-    // Add tiny safety inset when a gray mockup border was detected so drop-shadows vanish completely
-    if (top > 2) top = Math.min(maxCropY, top + 6);
-    if (bottom < srcH - 3) bottom = Math.max(srcH - 1 - maxCropY, bottom - 6);
-    if (left > 2) left = Math.min(maxCropX, left + 6);
-    if (right < srcW - 3) right = Math.max(srcW - 1 - maxCropX, right - 6);
-
-    if (forceEdgeTrim) {
-      const trimX = Math.floor(srcW * 0.08);
-      const trimY = Math.floor(srcH * 0.06);
-      left = Math.max(left, trimX);
-      right = Math.min(right, srcW - 1 - Math.floor(trimX * 0.7));
-      top = Math.max(top, trimY);
-      bottom = Math.min(bottom, srcH - 1 - trimY);
+    // Handle optional thin pure-white outer sliver before a gray mockup sidebar
+    let probeL = 0;
+    while (probeL < maxOuterSliver && isWhiteEdgeCol(probeL)) probeL++;
+    if (probeL < maxCropX && isGrayEdgeCol(probeL)) {
+      left = probeL;
     }
+    while (left < maxCropX && isGrayEdgeCol(left)) left++;
+    let probeR = srcW - 1;
+    while (probeR > srcW - 1 - maxOuterSliver && isWhiteEdgeCol(probeR)) probeR--;
+    if (probeR > srcW - 1 - maxCropX && isGrayEdgeCol(probeR)) {
+      right = probeR;
+    }
+    while (right > srcW - 1 - maxCropX && isGrayEdgeCol(right)) right--;
 
     const cropW = Math.max(1, right - left + 1);
     const cropH = Math.max(1, bottom - top + 1);
 
-    // 2. Draw cropped art fitted cleanly into outlineCanvas
+    // 2. Fit the entire uncropped illustration cleanly inside the full square outlineCanvas
     ctx.clearRect(0, 0, size, size);
     const ratio = Math.min(size / cropW, size / cropH);
     const drawW = cropW * ratio;
@@ -671,15 +714,15 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
     const data = imgData.data;
     for (let i = 0; i < data.length; i += 4) {
       const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
-      if (lum >= 224) {
+      if (lum >= 228) {
         data[i + 3] = 0;
-      } else if (lum <= 125) {
+      } else if (lum <= 130) {
         data[i] = 15;
         data[i + 1] = 23;
         data[i + 2] = 42;
         data[i + 3] = 255;
       } else {
-        const edgeAlpha = Math.round(((224 - lum) / (224 - 125)) * 255);
+        const edgeAlpha = Math.round(((228 - lum) / (228 - 130)) * 255);
         data[i] = 15;
         data[i + 1] = 23;
         data[i + 2] = 42;
@@ -735,9 +778,8 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
     if (currentPage.rasterLineArtUrl) {
       const url = currentPage.rasterLineArtUrl;
       const cachedImg = outlineImgCacheRef.current.get(url);
-      const forceTrim = AI_THUMB_TRIM_IDS.has(currentPage.character);
       if (cachedImg && cachedImg.complete && cachedImg.naturalWidth > 0) {
-        drawRasterLineArtToOutline(outlineCtx, cachedImg, CANVAS_SIZE, forceTrim);
+        drawRasterLineArtToOutline(outlineCtx, cachedImg, CANVAS_SIZE);
         computeBoundaryMask();
       } else {
         const lineImg = new Image();
@@ -745,7 +787,7 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
         lineImg.onload = () => {
           outlineImgCacheRef.current.set(url, lineImg);
           if (isCancelled || thisRequestId !== loadRequestIdRef.current) return;
-          drawRasterLineArtToOutline(outlineCtx, lineImg, CANVAS_SIZE, forceTrim);
+          drawRasterLineArtToOutline(outlineCtx, lineImg, CANVAS_SIZE);
           computeBoundaryMask();
         };
         lineImg.onerror = () => {
@@ -1025,8 +1067,6 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
       return;
     }
 
-    pushUndoState();
-
     const imgData = ctx.getImageData(0, 0, w, h);
     const data32 = new Uint32Array(imgData.data.buffer);
 
@@ -1041,8 +1081,10 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
 
     if (targetVal === fillVal) return;
 
-    // Stack holds [x, y] coordinates
-    const stack = new Int32Array(32768);
+    pushUndoState();
+
+    // Large stack so complex full-page illustrations fill every region completely
+    const stack = new Int32Array(131072);
     let stackPtr = 0;
 
     stack[stackPtr++] = startX;
@@ -1100,13 +1142,103 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
     onStarEarned(1);
   };
 
-  // Canvas Coordinate Mapping (Consistent with Zoom & Pan)
+  // Magical One-Tap Auto-Color: paints major white regions inside outlines using suggested colors
+  const handleMagicAutoColor = () => {
+    const drawingCanvas = drawingCanvasRef.current;
+    const boundaryMask = boundaryMaskRef.current;
+    if (!drawingCanvas || !boundaryMask) return;
+    const ctx = drawingCanvas.getContext('2d');
+    if (!ctx) return;
+
+    const hints = getColorHintForPage(currentPage);
+    const palette = hints.length > 0 ? hints.map((h) => h.hex) : ['#F59E0B', '#38BDF8', '#EC4899', '#10B981', '#8B5CF6'];
+    const w = drawingCanvas.width;
+    const h = drawingCanvas.height;
+
+    pushUndoState();
+    const imgData = ctx.getImageData(0, 0, w, h);
+    const data32 = new Uint32Array(imgData.data.buffer);
+    const whiteVal = ((255 << 24) | (255 << 16) | (255 << 8) | 255) >>> 0;
+
+    // Sample balanced points inside the picture (avoiding outer corners)
+    const probes: [number, number][] = [];
+    for (let ry = 0.22; ry <= 0.78; ry += 0.14) {
+      for (let rx = 0.22; rx <= 0.78; rx += 0.14) {
+        probes.push([Math.floor(w * rx), Math.floor(h * ry)]);
+      }
+    }
+
+    let filledCount = 0;
+    const stack = new Int32Array(131072);
+
+    for (const [sx, sy] of probes) {
+      const sIdx = sy * w + sx;
+      if (boundaryMask[sIdx] === 1 || data32[sIdx] !== whiteVal) continue;
+      const fillHex = palette[filledCount % palette.length];
+      const rF = parseInt(fillHex.slice(1, 3), 16) || 245;
+      const gF = parseInt(fillHex.slice(3, 5), 16) || 158;
+      const bF = parseInt(fillHex.slice(5, 7), 16) || 11;
+      const fillVal = ((255 << 24) | (bF << 16) | (gF << 8) | rF) >>> 0;
+
+      let ptr = 0;
+      stack[ptr++] = sx;
+      stack[ptr++] = sy;
+      while (ptr > 0) {
+        const cy = stack[--ptr];
+        const cx = stack[--ptr];
+        const rowOff = cy * w;
+        if (boundaryMask[rowOff + cx] === 1 || data32[rowOff + cx] !== whiteVal) continue;
+        let left = cx;
+        while (left > 0 && boundaryMask[rowOff + left - 1] === 0 && data32[rowOff + left - 1] === whiteVal) left--;
+        let right = cx;
+        while (right < w - 1 && boundaryMask[rowOff + right + 1] === 0 && data32[rowOff + right + 1] === whiteVal) right++;
+        data32.fill(fillVal, rowOff + left, rowOff + right + 1);
+        for (const ny of [cy - 1, cy + 1]) {
+          if (ny >= 0 && ny < h) {
+            const nRow = ny * w;
+            let inSpan = false;
+            for (let x = left; x <= right; x++) {
+              if (boundaryMask[nRow + x] === 0 && data32[nRow + x] === whiteVal) {
+                if (!inSpan && ptr + 2 <= stack.length) {
+                  stack[ptr++] = x;
+                  stack[ptr++] = ny;
+                  inSpan = true;
+                }
+              } else {
+                inSpan = false;
+              }
+            }
+          }
+        }
+      }
+      filledCount += 1;
+      if (filledCount >= 10) break;
+    }
+
+    ctx.putImageData(imgData, 0, 0);
+    sounds.playFanfare();
+    fireWandConfetti({ particleCount: 45, spread: 60, origin: { y: 0.6 } });
+    speakText(`Magic paint complete on ${currentPage.title}!`);
+    onStarEarned(2);
+  };
+
+  // Canvas Coordinate Mapping (Consistent across Zoom, Scroll & DPR)
   const getCanvasCoords = (e: React.MouseEvent | React.TouchEvent) => {
     const canvas = drawingCanvasRef.current;
     if (!canvas) return null;
     const rect = canvas.getBoundingClientRect();
-    const clientX = 'touches' in e ? e.touches[0].clientX : (e as React.MouseEvent).clientX;
-    const clientY = 'touches' in e ? e.touches[0].clientY : (e as React.MouseEvent).clientY;
+    if (!rect.width || !rect.height) return null;
+    let clientX: number;
+    let clientY: number;
+    if ('touches' in e) {
+      const touch = e.touches[0] || e.changedTouches[0];
+      if (!touch) return null;
+      clientX = touch.clientX;
+      clientY = touch.clientY;
+    } else {
+      clientX = (e as React.MouseEvent).clientX;
+      clientY = (e as React.MouseEvent).clientY;
+    }
 
     const x = Math.floor(((clientX - rect.left) / rect.width) * CANVAS_SIZE);
     const y = Math.floor(((clientY - rect.top) / rect.height) * CANVAS_SIZE);
@@ -1118,6 +1250,12 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
   };
 
   const handlePointerDown = (e: React.MouseEvent | React.TouchEvent) => {
+    if ('touches' in e) {
+      lastTouchTimeRef.current = Date.now();
+    } else if (Date.now() - lastTouchTimeRef.current < 500) {
+      // Ignore synthetic mouse event fired right after touch on mobile/tablet WebViews
+      return;
+    }
     const coords = getCanvasCoords(e);
     if (!coords) return;
 
@@ -1134,6 +1272,7 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
 
   const handlePointerMove = (e: React.MouseEvent | React.TouchEvent) => {
     if (!isDrawing.current) return;
+    if (!('touches' in e) && Date.now() - lastTouchTimeRef.current < 500) return;
     const coords = getCanvasCoords(e);
     if (!coords) return;
     drawStroke(coords.x, coords.y);
@@ -1152,6 +1291,8 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over';
     ctx.lineWidth = brushSize;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -1183,6 +1324,7 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
       ctx.fillStyle = ctx.strokeStyle;
       ctx.fill();
     }
+    ctx.restore();
 
     lastPos.current = { x, y };
   };
@@ -1512,34 +1654,67 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
 
   // Robust Asset Loader Query (Filtering 265 assets or ABC items)
   const filteredPages = useMemo(() => {
-    if (activeCatalog === 'abc') {
-      return ABC_COLORING_PAGES.filter(p =>
-        p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.character.toLowerCase().includes(searchQuery.toLowerCase())
-      );
-    }
-    return queryColoringAssets({
-      category: activeCategory,
-      search: searchQuery,
-      difficulty: difficultyFilter,
-      favoriteIds,
-      recentIds,
-    });
-  }, [activeCatalog, activeCategory, searchQuery, difficultyFilter, favoriteIds, recentIds]);
-
-  // Category-specific filtered list (HD AI cartoon pages always surfaced first)
-  const currentCategoryPages = useMemo(() => {
     const base =
-      activeCategory === 'all'
-        ? COLORING_ASSETS_265
-        : activeCategory === 'ai'
-        ? COLORING_ASSETS_265.filter((p) => Boolean(p.isAiCartoon))
-        : COLORING_ASSETS_265.filter((p) => p.category === activeCategory);
-    return [...base].sort((a, b) => Number(Boolean(b.isAiCartoon)) - Number(Boolean(a.isAiCartoon)));
-  }, [activeCategory]);
+      activeCatalog === 'abc'
+        ? ABC_COLORING_PAGES.filter((p) =>
+            p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+            p.character.toLowerCase().includes(searchQuery.toLowerCase())
+          )
+        : queryColoringAssets({
+            category: activeCategory,
+            search: searchQuery,
+            difficulty: difficultyFilter,
+            favoriteIds,
+            recentIds,
+          });
+    if (showSavedOnly) {
+      return base.filter((p) => Boolean(localStorage.getItem(getSavedDrawingKey(p.id))));
+    }
+    return base;
+  }, [activeCatalog, activeCategory, searchQuery, difficultyFilter, favoriteIds, recentIds, showSavedOnly]);
+
+  const totalGalleryPages = Math.max(1, Math.ceil(filteredPages.length / GALLERY_PAGE_SIZE));
+  const safeGalleryPage = Math.min(galleryPage, totalGalleryPages);
+  const paginatedGalleryPages = useMemo(() => {
+    const start = (safeGalleryPage - 1) * GALLERY_PAGE_SIZE;
+    return filteredPages.slice(start, start + GALLERY_PAGE_SIZE);
+  }, [filteredPages, safeGalleryPage]);
+
+  useEffect(() => {
+    setGalleryPage(1);
+    if (galleryGridScrollRef.current) {
+      galleryGridScrollRef.current.scrollTop = 0;
+    }
+  }, [activeCatalog, activeCategory, searchQuery, difficultyFilter, showSavedOnly]);
+
+  const goToGalleryPage = useCallback((nextPage: number) => {
+    sounds.playPop();
+    const clamped = Math.max(1, Math.min(totalGalleryPages, nextPage));
+    setGalleryPage(clamped);
+    if (galleryGridScrollRef.current) {
+      galleryGridScrollRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [totalGalleryPages]);
+
+  const openGalleryWithCategory = useCallback((category: string) => {
+    sounds.playTap();
+    setShowSavedOnly(false);
+    if (activeCatalog !== 'all265' && category !== 'current') {
+      saveCurrentArtworkToCache();
+      setActiveCatalog('all265');
+    }
+    if (category !== 'current') {
+      setActiveCategory(category);
+    }
+    setGalleryPage(1);
+    setIsCatalogOpen(true);
+  }, [activeCatalog, saveCurrentArtworkToCache]);
 
   return (
-    <div className="flex-1 w-full p-3.5 sm:p-5 flex flex-col gap-3.5 overflow-y-auto select-none relative">
+    <div
+      ref={studioScrollRef}
+      className="flex-1 w-full p-2.5 sm:p-4 flex flex-col gap-2.5 sm:gap-3 overflow-y-auto select-none relative"
+    >
       <RewardedAdModal
         isOpen={isRewardedAdOpen}
         onClose={() => setIsRewardedAdOpen(false)}
@@ -1552,160 +1727,167 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
         boostMinutes={10}
       />
 
-      {/* Ultra-HD Pro Max Coloring Studio Hero Header */}
-      <div className="max-w-6xl w-full mx-auto">
-        <GameHeroBanner
-          compact
-          imageSrc={coloringStudioHeroPromax}
-          imageAlt="3D bunny artist painting with smiling rainbow crayons and floating paintbrushes"
-          kicker="CREATIVE ART STUDIO"
-          title="Coloring Studio Pro Max"
-          subtitle={`Page ${currentPageIndex + 1} / ${currentPool.length} · Magic bucket, rainbow brush, neon glow & stickers`}
-          voiceGuide={`Welcome to Coloring Studio! Let's color ${currentPage.title} with bright crayons and magic sparkles!`}
-          borderClassName="border-amber-200/90"
-          bgClassName="bg-gradient-to-br from-amber-100 to-rose-100"
-        />
-      </div>
-
-      {/* 1. Always-Visible Animated Coloring Studio Mode & Action Hub */}
-      <div className="max-w-6xl w-full mx-auto ks-home-section-glass rounded-[26px] p-3.5 sm:p-4 space-y-3">
+      {/* Compact Frosted Promo-Card Studio Toolbar (Zero wasted vertical space!) */}
+      <div className="max-w-7xl w-full mx-auto promo-card-frame bg-white rounded-[22px] p-2 sm:p-2.5 space-y-2 border-2 border-white shadow-[0_10px_28px_-10px_rgba(30,41,59,0.22)]">
+        {/* Row 1: Current Picture Info + Mode Switch + Gallery Launchers */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="font-['Fredoka','Nunito','Noto_Sans_Devanagari',sans-serif] text-sm sm:text-base font-bold text-[#1A2B49] truncate">
-              {currentPage.icon} {currentPage.title}
-            </span>
-            <span className="text-slate-300" aria-hidden="true">·</span>
-            <span className="text-xs font-bold text-slate-500 tabular-nums whitespace-nowrap">
-              Page {currentPageIndex + 1} / {currentPool.length}
-            </span>
-          </div>
-
-          {returnToScreen === 'abc' && (
             <button
               type="button"
-              onClick={handleExit}
-              className="ui-option-tile min-h-[42px] flex items-center gap-1.5 bg-gradient-to-b from-emerald-400 to-emerald-600 text-white px-4 py-1.5 rounded-2xl font-black text-xs shadow-xs border-b-3 border-emerald-800 cursor-pointer whitespace-nowrap"
-              title="Back to ABC Lesson"
+              onClick={() => openGalleryWithCategory('current')}
+              className="w-11 h-11 rounded-[14px] bg-white border-2 border-rose-200 p-0.5 shrink-0 flex items-center justify-center overflow-hidden shadow-xs hover:border-rose-400 cursor-pointer"
+              title="Open 265-Page Gallery"
             >
-              <span className="ui-option-icon"><Check className="w-4 h-4 stroke-[3]" /></span>
-              <span>Done &amp; Return</span>
+              <img
+                src={coloringPuppyArtistImg}
+                alt="Cute golden puppy painter buddy"
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-cover rounded-[10px]"
+              />
             </button>
-          )}
+            <div className="min-w-0">
+              <div className="font-['Fredoka','Nunito','Noto_Sans_Devanagari',sans-serif] text-sm sm:text-base font-bold text-[#1A2B49] truncate leading-tight flex items-center gap-1.5">
+                <span className="truncate">{currentPage.title}</span>
+                {currentPage.isAiCartoon && (
+                  <span className="px-1.5 py-0.5 rounded-md bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white text-[9px] font-black leading-none shrink-0">
+                    HD
+                  </span>
+                )}
+              </div>
+              <div className="text-[11px] font-bold text-rose-600 tabular-nums leading-tight">
+                Page {currentPageIndex + 1} / {currentPool.length} · AI Cartoon Studio
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {returnToScreen === 'abc' && (
+              <button
+                type="button"
+                onClick={handleExit}
+                className="ui-option-tile min-h-[40px] flex items-center gap-1.5 bg-gradient-to-b from-emerald-400 to-emerald-600 text-white px-3 py-1.5 rounded-xl font-black text-xs shadow-xs border-b-3 border-emerald-800 cursor-pointer whitespace-nowrap"
+                title="Back to ABC Lesson"
+              >
+                <Check className="w-4 h-4 stroke-[3]" />
+                <span>Done</span>
+              </button>
+            )}
+
+            {/* Mode Segmented Pills */}
+            <div
+              role="tablist"
+              aria-label="Coloring Book Modes"
+              className="flex items-center gap-1 bg-slate-100/90 p-1 rounded-xl border border-slate-200/80"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeCatalog === 'all265' && !isTutorialMode}
+                onClick={() => {
+                  sounds.playTap();
+                  setIsTutorialMode(false);
+                  if (activeCatalog !== 'all265') {
+                    saveCurrentArtworkToCache();
+                    setActiveCatalog('all265');
+                    setCurrentPageIndex(0);
+                  }
+                  speakText('265 Coloring Pages Studio');
+                }}
+                className={`min-h-[34px] px-2.5 rounded-lg text-[11px] font-black whitespace-nowrap cursor-pointer transition-all ${
+                  activeCatalog === 'all265' && !isTutorialMode
+                    ? 'bg-gradient-to-b from-rose-500 to-pink-600 text-white shadow-xs'
+                    : 'text-slate-700 hover:bg-white'
+                }`}
+              >
+                🎨 265
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeCatalog === 'abc'}
+                onClick={() => {
+                  sounds.playTap();
+                  setIsTutorialMode(false);
+                  saveCurrentArtworkToCache();
+                  setActiveCatalog('abc');
+                  setCurrentPageIndex(0);
+                  speakText('A! A is for Apple!');
+                }}
+                className={`min-h-[34px] px-2.5 rounded-lg text-[11px] font-black whitespace-nowrap cursor-pointer transition-all ${
+                  activeCatalog === 'abc'
+                    ? 'bg-gradient-to-b from-amber-400 to-orange-500 text-white shadow-xs'
+                    : 'text-slate-700 hover:bg-white'
+                }`}
+              >
+                🔤 A–Z
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={isTutorialMode}
+                onClick={() => {
+                  sounds.playPop();
+                  const nextMode = !isTutorialMode;
+                  setIsTutorialMode(nextMode);
+                  if (nextMode) {
+                    setTutorialStep(1);
+                    speakText(`Drawing Tutorial: ${DRAWING_TUTORIALS[tutorialIndex].title}. Step 1.`);
+                  }
+                }}
+                className={`min-h-[34px] px-2.5 rounded-lg text-[11px] font-black whitespace-nowrap cursor-pointer transition-all ${
+                  isTutorialMode
+                    ? 'bg-gradient-to-b from-purple-500 to-indigo-600 text-white shadow-xs'
+                    : 'text-slate-700 hover:bg-white'
+                }`}
+              >
+                ✏️ Trace
+              </button>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => openGalleryWithCategory('ai')}
+              className="ui-option-tile min-h-[40px] px-3 py-1.5 rounded-xl bg-gradient-to-b from-purple-500 to-fuchsia-600 text-white border-b-3 border-purple-800 text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap"
+              title="Browse HD AI Cartoon Pages"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-yellow-200" />
+              <span>AI HD ({FEATURED_AI_COLORING_PAGES.length})</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => openGalleryWithCategory('current')}
+              className="ui-option-tile min-h-[40px] px-3.5 py-1.5 rounded-xl bg-gradient-to-b from-rose-500 to-pink-600 text-white border-b-3 border-rose-800 text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-sm whitespace-nowrap"
+              title="Browse All 265 Coloring Pages"
+            >
+              <Grid className="w-4 h-4 text-amber-200" />
+              <span>All {currentPool.length} Pics</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (currentPool.length <= 1) return;
+                sounds.playCartoonChime();
+                let nextIdx = currentPageIndex;
+                while (nextIdx === currentPageIndex) {
+                  nextIdx = Math.floor(Math.random() * currentPool.length);
+                }
+                navigateToPageIndex(nextIdx);
+                const nextTitle = currentPool[nextIdx]?.title || 'Surprise Picture';
+                speakText(`Surprise! Let's color ${nextTitle}!`);
+              }}
+              className="ui-option-tile min-h-[40px] px-3 py-1.5 rounded-xl bg-gradient-to-b from-teal-400 to-emerald-600 text-white border-b-3 border-teal-800 text-xs font-black flex items-center gap-1 cursor-pointer shadow-xs whitespace-nowrap"
+              title="Open a random surprise coloring page"
+            >
+              <Shuffle className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">Surprise</span>
+            </button>
+          </div>
         </div>
 
-        {/* All 5 Primary Studio Options Clearly Visible Together */}
-        <div
-          role="tablist"
-          aria-label="Coloring Book Modes"
-          className="grid grid-cols-2 sm:grid-cols-5 gap-2 w-full"
-        >
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeCatalog === 'all265'}
-            onClick={() => {
-              sounds.playTap();
-              saveCurrentArtworkToCache();
-              setActiveCatalog('all265');
-              setCurrentPageIndex(0);
-              speakText('265 Coloring Pages');
-            }}
-            className={`ui-option-tile min-h-[58px] px-2.5 py-2 rounded-2xl border-2 border-b-4 flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
-              activeCatalog === 'all265'
-                ? 'ui-option-tile-active bg-gradient-to-b from-rose-400 to-pink-600 border-rose-800 text-white shadow-[0_6px_14px_-4px_rgba(244,63,94,0.45)]'
-                : 'bg-rose-50/85 hover:bg-rose-100 text-rose-950 border-rose-200/90'
-            }`}
-          >
-            <span className="ui-option-icon text-lg leading-none" aria-hidden="true">🎨</span>
-            <span className="text-xs font-black leading-tight whitespace-nowrap">265 Pages</span>
-            <span className={`text-[10px] font-bold leading-none ${activeCatalog === 'all265' ? 'text-white/90' : 'text-slate-500'}`}>All Art</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeCatalog === 'abc'}
-            onClick={() => {
-              sounds.playTap();
-              saveCurrentArtworkToCache();
-              setActiveCatalog('abc');
-              setCurrentPageIndex(0);
-              speakText('A! A is for Apple!');
-            }}
-            className={`ui-option-tile min-h-[58px] px-2.5 py-2 rounded-2xl border-2 border-b-4 flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
-              activeCatalog === 'abc'
-                ? 'ui-option-tile-active bg-gradient-to-b from-amber-400 to-orange-500 border-orange-700 text-white shadow-[0_6px_14px_-4px_rgba(245,158,11,0.45)]'
-                : 'bg-amber-50/85 hover:bg-amber-100 text-amber-950 border-amber-200/90'
-            }`}
-          >
-            <span className="ui-option-icon text-lg leading-none" aria-hidden="true">🔤</span>
-            <span className="text-xs font-black leading-tight whitespace-nowrap">A–Z Mode</span>
-            <span className={`text-[10px] font-bold leading-none ${activeCatalog === 'abc' ? 'text-white/90' : 'text-slate-500'}`}>Alphabet</span>
-          </button>
-
-          <button
-            type="button"
-            role="tab"
-            aria-selected={isTutorialMode}
-            onClick={() => {
-              sounds.playPop();
-              const nextMode = !isTutorialMode;
-              setIsTutorialMode(nextMode);
-              if (nextMode) {
-                setTutorialStep(1);
-                speakText(`Drawing Tutorial: ${DRAWING_TUTORIALS[tutorialIndex].title}. Step 1.`);
-              }
-            }}
-            className={`ui-option-tile min-h-[58px] px-2.5 py-2 rounded-2xl border-2 border-b-4 flex flex-col items-center justify-center gap-0.5 cursor-pointer ${
-              isTutorialMode
-                ? 'ui-option-tile-active bg-gradient-to-b from-purple-400 to-indigo-600 border-indigo-800 text-white shadow-[0_6px_14px_-4px_rgba(99,102,241,0.45)]'
-                : 'bg-purple-50/85 hover:bg-purple-100 text-purple-950 border-purple-200/90'
-            }`}
-            title="Drawing Tutorial Mode: Step-by-step trace animation"
-          >
-            <span className="ui-option-icon text-lg leading-none" aria-hidden="true">✏️</span>
-            <span className="text-xs font-black leading-tight whitespace-nowrap">Tutorial</span>
-            <span className={`text-[10px] font-bold leading-none ${isTutorialMode ? 'text-white/90' : 'text-slate-500'}`}>Step Draw</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              sounds.playTap();
-              setIsCatalogOpen(true);
-            }}
-            className="ui-option-tile min-h-[58px] px-2.5 py-2 rounded-2xl border-2 border-b-4 bg-sky-50/85 hover:bg-sky-100 text-sky-950 border-sky-200/90 flex flex-col items-center justify-center gap-0.5 cursor-pointer"
-          >
-            <span className="ui-option-icon"><Grid className="w-5 h-5 text-sky-600" /></span>
-            <span className="text-xs font-black leading-tight whitespace-nowrap">Gallery</span>
-            <span className="text-[10px] font-bold leading-none text-slate-500 tabular-nums">{currentPool.length} Pics</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              if (currentPool.length <= 1) return;
-              sounds.playCartoonChime();
-              saveCurrentArtworkToCache();
-              let nextIdx = currentPageIndex;
-              while (nextIdx === currentPageIndex) {
-                nextIdx = Math.floor(Math.random() * currentPool.length);
-              }
-              setCurrentPageIndex(nextIdx);
-              const nextTitle = currentPool[nextIdx]?.title || 'Surprise Picture';
-              speakText(`Surprise! Let's color ${nextTitle}!`);
-            }}
-            className="ui-option-tile col-span-2 sm:col-span-1 min-h-[58px] px-2.5 py-2 rounded-2xl border-2 border-b-4 bg-gradient-to-b from-emerald-50 to-teal-100 hover:from-emerald-100 hover:to-teal-200 text-teal-950 border-teal-300/90 flex flex-col items-center justify-center gap-0.5 cursor-pointer"
-            title="Open a random surprise coloring page"
-          >
-            <span className="ui-option-icon"><Shuffle className="w-5 h-5 text-teal-600" /></span>
-            <span className="text-xs font-black leading-tight whitespace-nowrap">Surprise</span>
-            <span className="text-[10px] font-bold leading-none text-teal-700">Random</span>
-          </button>
-        </div>
-
-        {/* All 9 Studio Action Buttons — Big, Clear & Toddler-Friendly (Ages 2–6) */}
-        <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-9 gap-2 w-full">
+        {/* Row 2: Compact Scroll-Safe Studio Actions Bar */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 border-t border-slate-100 pt-2">
           <button
             type="button"
             onClick={() => {
@@ -1717,124 +1899,164 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
                 speakText(`Color Hint ON! Try ${hints.map(h => h.colorName).slice(0, 3).join(', ')}!`);
               }
             }}
-            className={`ui-option-tile min-h-[56px] px-2 py-2 rounded-2xl border-2 border-b-4 flex flex-col items-center justify-center gap-1 cursor-pointer ${
+            className={`min-h-[38px] px-3 py-1.5 rounded-xl border border-b-2 flex items-center gap-1.5 text-xs font-black cursor-pointer whitespace-nowrap shrink-0 transition-all ${
               showColorHint
-                ? 'ui-option-tile-active bg-gradient-to-b from-fuchsia-400 to-purple-600 text-white border-purple-800 shadow-sm'
-                : 'bg-purple-50 hover:bg-purple-100 text-purple-950 border-purple-300'
+                ? 'bg-gradient-to-b from-fuchsia-500 to-purple-600 text-white border-purple-800 shadow-xs'
+                : 'bg-purple-50 hover:bg-purple-100 text-purple-900 border-purple-200'
             }`}
             title="Show Suggested Color Ideas"
           >
-            <span className="ui-option-icon"><Sparkles className={`w-5 h-5 ${showColorHint ? 'text-yellow-100' : 'text-purple-600'}`} /></span>
-            <span className="text-[11px] font-black leading-none whitespace-nowrap">Hint</span>
+            <Sparkles className={`w-3.5 h-3.5 ${showColorHint ? 'text-yellow-100' : 'text-purple-600'}`} />
+            <span>Hint</span>
           </button>
+
+          <button
+            type="button"
+            onClick={handleMagicAutoColor}
+            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-amber-950 border border-b-2 border-amber-700 flex items-center gap-1.5 text-xs font-black cursor-pointer whitespace-nowrap shrink-0"
+            title="Magic Auto-Color Picture"
+          >
+            <Wand2 className="w-3.5 h-3.5" />
+            <span>Magic Paint</span>
+          </button>
+
+          {activeCatalog === 'abc' && currentAbcManifest && (
+            <button
+              type="button"
+              onClick={() => {
+                sounds.playPop();
+                setShowRefPeek((p) => !p);
+              }}
+              className={`min-h-[38px] px-3 py-1.5 rounded-xl border border-b-2 flex items-center gap-1.5 text-xs font-black cursor-pointer whitespace-nowrap shrink-0 ${
+                showRefPeek
+                  ? 'bg-sky-500 text-white border-sky-700'
+                  : 'bg-sky-50 text-sky-900 border-sky-200 hover:bg-sky-100'
+              }`}
+              title="Peek Colored AI Cartoon Reference"
+            >
+              <Eye className="w-3.5 h-3.5" />
+              <span>Ref</span>
+            </button>
+          )}
 
           <button
             type="button"
             onClick={() => {
               sounds.playTap();
               speakText(
-                `Coloring Studio! Currently coloring ${currentPage.title}. Niche se rang chuno aur chitra par tap karke bharo!`
+                `Coloring Studio! Currently coloring ${currentPage.title}. Right side se rang chuno aur chitra par tap karke bharo!`
               );
             }}
-            className="ui-option-tile min-h-[56px] px-2 py-2 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-950 border-2 border-b-4 border-amber-300 flex flex-col items-center justify-center gap-1 cursor-pointer"
+            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-950 border border-b-2 border-amber-300 flex items-center gap-1.5 text-xs font-black cursor-pointer whitespace-nowrap shrink-0"
             title="Read Instructions Aloud for Kids"
           >
-            <span className="ui-option-icon"><Volume2 className="w-5 h-5 text-amber-700" /></span>
-            <span className="text-[11px] font-black leading-none whitespace-nowrap">Guide</span>
+            <Volume2 className="w-3.5 h-3.5 text-amber-700" />
+            <span>Guide</span>
           </button>
 
           <button
             type="button"
             onClick={() => toggleFavorite(currentPage.id)}
-            className={`ui-option-tile min-h-[56px] px-2 py-2 rounded-2xl border-2 border-b-4 flex flex-col items-center justify-center gap-1 cursor-pointer ${
+            className={`min-h-[38px] px-3 py-1.5 rounded-xl border border-b-2 flex items-center gap-1.5 text-xs font-black cursor-pointer whitespace-nowrap shrink-0 ${
               isCurrentFavorite
                 ? 'bg-rose-100 border-rose-400 text-rose-700'
                 : 'bg-white border-rose-200 text-slate-700 hover:bg-rose-50'
             }`}
             title="Mark Favorite"
           >
-            <span className="ui-option-icon">
-              <Heart className={`w-5 h-5 ${isCurrentFavorite ? 'fill-rose-500 text-rose-500' : ''}`} />
-            </span>
-            <span className="text-[11px] font-black leading-none whitespace-nowrap">
-              {isCurrentFavorite ? 'Liked' : 'Like'}
-            </span>
+            <Heart className={`w-3.5 h-3.5 ${isCurrentFavorite ? 'fill-rose-500 text-rose-500' : ''}`} />
+            <span>{isCurrentFavorite ? 'Liked' : 'Like'}</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowToleranceSlider(!showToleranceSlider)}
-            className={`ui-option-tile min-h-[56px] px-2 py-2 rounded-2xl border-2 border-b-4 flex flex-col items-center justify-center gap-1 cursor-pointer ${
+            className={`min-h-[38px] px-3 py-1.5 rounded-xl border border-b-2 flex items-center gap-1.5 text-xs font-black cursor-pointer whitespace-nowrap shrink-0 ${
               showToleranceSlider
                 ? 'bg-purple-100 text-purple-800 border-purple-400'
                 : 'bg-white text-slate-700 border-slate-200 hover:bg-purple-50'
             }`}
             title="Fill Boundary Tolerance"
           >
-            <span className="ui-option-icon"><Sliders className="w-5 h-5" /></span>
-            <span className="text-[11px] font-black leading-none whitespace-nowrap">Edge Fit</span>
+            <Sliders className="w-3.5 h-3.5" />
+            <span>Edge Fit</span>
           </button>
 
           <button
             type="button"
             onClick={handleUndo}
             disabled={!canUndo}
-            className={`ui-option-tile min-h-[56px] px-2 py-2 rounded-2xl border-2 border-b-4 flex flex-col items-center justify-center gap-1 ${
+            className={`min-h-[38px] px-3 py-1.5 rounded-xl border border-b-2 flex items-center gap-1.5 text-xs font-black whitespace-nowrap shrink-0 ${
               canUndo ? 'bg-white text-slate-800 border-slate-300 hover:bg-slate-50 cursor-pointer' : 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed'
             }`}
             title="Undo"
           >
-            <span className="ui-option-icon"><RotateCcw className="w-5 h-5" /></span>
-            <span className="text-[11px] font-black leading-none whitespace-nowrap">Undo</span>
+            <RotateCcw className="w-3.5 h-3.5" />
+            <span>Undo</span>
           </button>
 
           <button
             type="button"
             onClick={handleRedo}
             disabled={!canRedo}
-            className={`ui-option-tile min-h-[56px] px-2 py-2 rounded-2xl border-2 border-b-4 flex flex-col items-center justify-center gap-1 ${
+            className={`min-h-[38px] px-3 py-1.5 rounded-xl border border-b-2 flex items-center gap-1.5 text-xs font-black whitespace-nowrap shrink-0 ${
               canRedo ? 'bg-white text-slate-800 border-slate-300 hover:bg-slate-50 cursor-pointer' : 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed'
             }`}
             title="Redo"
           >
-            <span className="ui-option-icon"><RotateCw className="w-5 h-5" /></span>
-            <span className="text-[11px] font-black leading-none whitespace-nowrap">Redo</span>
+            <RotateCw className="w-3.5 h-3.5" />
+            <span>Redo</span>
           </button>
 
           <button
             type="button"
             onClick={() => setShowResetConfirm(true)}
-            className="ui-option-tile min-h-[56px] px-2 py-2 rounded-2xl bg-white border-2 border-b-4 border-rose-200 text-rose-600 flex flex-col items-center justify-center gap-1 cursor-pointer hover:bg-rose-50"
+            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-white border border-b-2 border-rose-200 text-rose-600 flex items-center gap-1.5 text-xs font-black cursor-pointer hover:bg-rose-50 whitespace-nowrap shrink-0"
             title="Reset Picture"
           >
-            <span className="ui-option-icon"><Trash2 className="w-5 h-5" /></span>
-            <span className="text-[11px] font-black leading-none whitespace-nowrap">Clear</span>
+            <Trash2 className="w-3.5 h-3.5" />
+            <span>Clear</span>
           </button>
 
           <button
             type="button"
+            onClick={() => {
+              sounds.playTap();
+              setIsStickerDrawerOpen(true);
+            }}
+            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-amber-300 hover:bg-amber-400 text-amber-950 border border-b-2 border-amber-600 flex items-center gap-1.5 text-xs font-black cursor-pointer whitespace-nowrap shrink-0"
+            title="Add Fun Stickers"
+          >
+            <Smile className="w-3.5 h-3.5" />
+            <span>Stickers</span>
+          </button>
+
+          <div className="flex-1 min-w-1" />
+
+          <button
+            type="button"
             onClick={handleExportHighResPng}
-            className="ui-option-tile min-h-[56px] px-2 py-2 rounded-2xl bg-gradient-to-b from-sky-400 to-sky-600 text-white border-2 border-b-4 border-sky-800 flex flex-col items-center justify-center gap-1 cursor-pointer shadow-sm"
+            className="min-h-[38px] px-3 py-1.5 rounded-xl bg-gradient-to-b from-sky-400 to-sky-600 text-white border border-b-2 border-sky-800 flex items-center gap-1.5 text-xs font-black cursor-pointer shadow-xs whitespace-nowrap shrink-0"
             title="Export 2048x2048 PNG"
           >
-            <span className="ui-option-icon"><Share2 className="w-5 h-5" /></span>
-            <span className="text-[11px] font-black leading-none whitespace-nowrap">HD PNG</span>
+            <Share2 className="w-3.5 h-3.5" />
+            <span>HD PNG</span>
           </button>
 
           <button
             type="button"
             onClick={handleSaveArtwork}
-            className="ui-option-tile min-h-[56px] px-2 py-2 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950 border-2 border-b-4 border-amber-700 flex flex-col items-center justify-center gap-1 cursor-pointer shadow-sm"
+            className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950 border border-b-2 border-amber-700 flex items-center gap-1.5 text-xs font-black cursor-pointer shadow-xs whitespace-nowrap shrink-0"
           >
-            <span className="ui-option-icon"><Download className="w-5 h-5 stroke-[2.5]" /></span>
-            <span className="text-[11px] font-black leading-none whitespace-nowrap">Save Art</span>
+            <Download className="w-3.5 h-3.5 stroke-[2.5]" />
+            <span>Save Art</span>
           </button>
         </div>
       </div>
 
       {/* Auto-Color Hint Preview Panel for Kids */}
       {showColorHint && (
-        <div className="max-w-6xl w-full mx-auto ks-home-section-glass rounded-[26px] p-3.5 space-y-2.5 animate-pop-in">
+        <div className="max-w-7xl w-full mx-auto ks-home-section-glass rounded-[26px] p-3.5 space-y-2.5 animate-pop-in">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs sm:text-sm font-black text-purple-950">
               Color Hint Ideas for {currentPage.title} — tap any color to pick it!
@@ -1886,7 +2108,7 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
 
       {/* Boundary Tolerance Mini Bar */}
       {showToleranceSlider && (
-        <div className="ks-home-section-glass rounded-[20px] p-2.5 max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-2 text-xs font-black">
+        <div className="ks-home-section-glass rounded-[20px] p-2.5 max-w-7xl w-full mx-auto flex flex-wrap items-center justify-between gap-2 text-xs font-black">
           <span className="text-purple-900 flex items-center gap-1.5">
             <Sliders className="w-3.5 h-3.5 text-purple-600" />
             <span>Fill Boundary Sensitivity: {boundaryTolerance}</span>
@@ -1910,13 +2132,13 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
         </div>
       )}
 
-      {/* 2. Two-Column Coloring Studio Workspace */}
-      <div className="max-w-6xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5 items-start flex-1">
+      {/* 2. Two-Column Full-Focus Coloring Studio Workspace (Zero scrolling to reach tools!) */}
+      <div className="max-w-7xl w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-3.5 sm:gap-4 items-start flex-1">
         {/* LEFT COLUMN: Drawing Canvas + Tutorial Overlay + Page Stepper */}
-        <div className="lg:col-span-7 flex flex-col items-center gap-3 w-full">
+        <div className="lg:col-span-7 flex flex-col items-center gap-2.5 w-full">
           {/* Drawing Tutorial Mode Controls & Step Navigator */}
           {isTutorialMode && (
-            <div className="w-full max-w-[500px] space-y-2">
+            <div className="w-full max-w-[min(100%,600px)] space-y-2">
               <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
                 {DRAWING_TUTORIALS.map((tut, idx) => (
                   <button
@@ -2014,12 +2236,12 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
           )}
 
           {/* Main Dual-Buffer Painting Canvas Container */}
-          <div className="w-full max-w-[500px] relative flex flex-col items-center">
-            <div className="w-full flex items-center justify-between gap-2 mb-2 px-1">
-              <span className="text-xs font-bold text-slate-600">
-                Rang chuno aur chitra par tap karo!
+          <div className="w-full max-w-[min(100%,600px,max(240px,calc(100dvh-215px)))] min-w-0 relative flex flex-col items-center">
+            <div className="w-full flex flex-wrap items-center justify-between gap-2 mb-1.5 px-1">
+              <span className="text-xs font-extrabold text-slate-700 bg-white/80 px-2.5 py-1 rounded-full border border-white shadow-xs">
+                Tap karke rang bharo ✨
               </span>
-              <div className="flex items-center gap-1 ks-home-section-glass p-1 rounded-xl">
+              <div className="flex items-center gap-1 ks-home-section-glass p-1 rounded-xl shrink-0">
                 <button
                   type="button"
                   onClick={handleZoomOut}
@@ -2063,15 +2285,18 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
               </div>
             </div>
 
-            <div className="ui-8d-card-spring w-full overflow-hidden rounded-[28px] border-4 border-white shadow-[0_18px_40px_-14px_rgba(244,63,94,0.28)] bg-white">
+            <div
+              className={`ui-8d-card-spring w-full aspect-square rounded-[28px] border-4 border-white shadow-[0_18px_40px_-14px_rgba(244,63,94,0.28)] bg-white ${
+                zoomLevel > 1 ? 'overflow-auto' : 'overflow-hidden'
+              }`}
+            >
               <div
                 ref={canvasFrameRef}
                 style={{
-                  transform: `scale(${zoomLevel})`,
-                  transformOrigin: 'center center',
-                  transition: 'transform 0.15s ease-out',
+                  width: `${Math.round(zoomLevel * 100)}%`,
+                  transition: 'width 0.15s ease-out',
                 }}
-                className="relative w-full aspect-square bg-white overflow-hidden"
+                className="relative aspect-square bg-white overflow-hidden"
               >
                 {renderError && (
                   <div className="absolute inset-0 z-50 bg-rose-50 p-6 flex flex-col items-center justify-center text-center text-rose-700">
@@ -2208,7 +2433,7 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
                         className="opacity-90"
                       />
                     </svg>
-                    <div className="absolute top-3 right-3 bg-purple-600/90 backdrop-blur-xs text-white text-[10px] font-black px-2.5 py-1 rounded-full shadow-md flex items-center gap-1.5">
+                    <div className="absolute top-3 right-3 bg-purple-600/95 text-white text-[10px] font-black px-2.5 py-1 rounded-full shadow-md flex items-center gap-1.5">
                       <span>✏️</span>
                       <span>Trace the lines!</span>
                     </div>
@@ -2219,12 +2444,12 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
           </div>
 
           {/* Bottom Previous & Next Page Navigation Bar — Big Buttons for Ages 2–6 */}
-          <div className="ks-home-section-glass rounded-[26px] p-3 w-full max-w-[500px] flex items-center justify-between gap-2.5">
+          <div className="promo-card-frame bg-white border-2 border-white rounded-[22px] p-2 w-full max-w-[min(100%,600px)] flex items-center justify-between gap-2 shadow-sm">
             <button
               type="button"
               onClick={handlePrevPage}
               disabled={activeCatalog === 'abc' && currentPageIndex <= 0}
-              className={`cartoon-btn-3d min-h-[54px] flex items-center gap-1.5 px-4 sm:px-5 py-2.5 rounded-2xl font-black text-sm border-2 border-b-4 transition-all cursor-pointer ${
+              className={`cartoon-btn-3d min-h-[48px] flex items-center gap-1 px-3.5 sm:px-4 py-2 rounded-xl font-black text-xs sm:text-sm border-2 border-b-4 transition-all cursor-pointer ${
                 activeCatalog === 'abc' && currentPageIndex <= 0
                   ? 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed opacity-50'
                   : 'bg-white hover:bg-slate-50 text-slate-800 border-slate-300 shadow-xs active:scale-95'
@@ -2236,31 +2461,45 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
               <span>Prev</span>
             </button>
 
-            <div className="flex-1 text-center truncate px-1">
+            <button
+              type="button"
+              onClick={() => openGalleryWithCategory('current')}
+              className="flex-1 text-center truncate px-2 py-1 rounded-xl hover:bg-rose-50 transition-colors cursor-pointer"
+              title="Tap to pick any page from all 265 pictures"
+            >
               <div className="text-xs sm:text-sm font-black text-slate-800 truncate flex items-center justify-center gap-1">
                 <span className="truncate">{currentPage.title}</span>
-                <button
-                  type="button"
-                  onClick={() => {
+                <span
+                  role="button"
+                  tabIndex={0}
+                  onClick={(e) => {
+                    e.stopPropagation();
                     sounds.playPop();
                     speakText(currentPage.title);
                   }}
-                  className="p-1.5 rounded-full text-rose-500 hover:bg-rose-100 cursor-pointer"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.stopPropagation();
+                      sounds.playPop();
+                      speakText(currentPage.title);
+                    }
+                  }}
+                  className="p-1 rounded-full text-rose-500 hover:bg-rose-100 cursor-pointer shrink-0"
                   title="Hear Title"
                 >
                   <Volume2 className="w-4 h-4" />
-                </button>
+                </span>
               </div>
               <div className="text-[11px] font-bold text-rose-600 tabular-nums">
-                Page {currentPageIndex + 1} of {currentPool.length}
+                Page {currentPageIndex + 1} of {currentPool.length} · Tap for Gallery
               </div>
-            </div>
+            </button>
 
             <button
               type="button"
               onClick={handleNextPage}
               disabled={activeCatalog === 'abc' && currentPageIndex >= ABC_COLORING_PAGES.length - 1}
-              className={`cartoon-btn-3d min-h-[54px] flex items-center gap-1.5 px-4 sm:px-5 py-2.5 rounded-2xl font-black text-sm text-white shadow-md border-2 border-b-4 transition-all cursor-pointer ${
+              className={`cartoon-btn-3d min-h-[48px] flex items-center gap-1 px-3.5 sm:px-4 py-2 rounded-xl font-black text-xs sm:text-sm text-white shadow-md border-2 border-b-4 transition-all cursor-pointer ${
                 activeCatalog === 'abc' && currentPageIndex >= ABC_COLORING_PAGES.length - 1
                   ? 'bg-slate-200 text-slate-400 border-slate-300 cursor-not-allowed opacity-50'
                   : 'bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 border-emerald-700 active:scale-95'
@@ -2274,8 +2513,8 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
           </div>
         </div>
 
-        {/* RIGHT COLUMN: Page & Category Browser + Brushes & 24-Color Studio */}
-        <aside className="lg:col-span-5 flex flex-col gap-3.5 w-full">
+        {/* RIGHT COLUMN: Immediate Tools & 24-Color Palette + Compact Picture Switcher (Zero scrolling!) */}
+        <aside className="lg:col-span-5 flex flex-col gap-2.5 w-full lg:sticky lg:top-1">
           {/* A–Z Alphabet Reference & Letter Strip */}
           {activeCatalog === 'abc' && currentAbcManifest && (
             <div className="ui-8d-card-spring rounded-[26px] p-3.5 sm:p-4 border border-white/95 space-y-2.5">
@@ -2370,222 +2609,51 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
             </div>
           )}
 
-          {/* 8 Categories & Real AI Cartoon Page Browser (All 265 Mode) */}
+          {/* Compact Active Picture Switcher Card (Replaces bloated inline 265-image scroll wall) */}
           {activeCatalog === 'all265' && (
-            <div className="ui-8d-card-spring rounded-[26px] p-3.5 sm:p-4 border border-white/95 space-y-3">
-              {/* Featured Real Cartoon AI Coloring Book Showcase */}
-              <div className="space-y-2 pb-2.5 border-b border-rose-100">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-black text-rose-950 flex items-center gap-1.5">
-                    <span>Real Cartoon AI Pages</span>
-                  </span>
-                  <span className="text-[11px] font-bold text-rose-600 tabular-nums">
-                    {FEATURED_AI_COLORING_PAGES.length} HD Ready
-                  </span>
+            <div className="promo-card-frame bg-white border-2 border-white rounded-[22px] p-2.5 flex items-center gap-2.5 shadow-sm">
+              <button
+                type="button"
+                onClick={() => openGalleryWithCategory('current')}
+                className="w-14 h-14 rounded-2xl bg-white border-2 border-rose-200 p-1 shrink-0 flex items-center justify-center overflow-hidden shadow-xs hover:border-rose-400 cursor-pointer"
+                title="Change Coloring Picture"
+              >
+                {currentPage.rasterLineArtUrl ? (
+                  <img
+                    src={currentPage.rasterLineArtUrl}
+                    alt={`${currentPage.title} coloring page`}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-contain"
+                  />
+                ) : (
+                  <span className="text-2xl leading-none">{currentPage.icon}</span>
+                )}
+              </button>
+              <div className="flex-1 min-w-0">
+                <div className="text-xs font-black text-slate-900 truncate leading-tight">
+                  {currentPage.title}
                 </div>
-                <div className="grid grid-cols-3 sm:grid-cols-4 gap-2 max-h-[300px] overflow-y-auto pr-1">
-                  {FEATURED_AI_COLORING_PAGES.map((aiPage) => {
-                    const globalIdx = COLORING_ASSETS_265.findIndex((p) => p.id === aiPage.id);
-                    const isSelected = currentPage.id === aiPage.id;
-                    const needsTrim = AI_THUMB_TRIM_IDS.has(aiPage.character);
-                    return (
-                      <motion.button
-                        key={aiPage.id}
-                        type="button"
-                        whileHover={{ y: -4, scale: 1.07, rotate: 1.8 }}
-                        whileTap={{ scale: 0.84, rotate: -2.5 }}
-                        animate={{ scale: isSelected ? 1.05 : 1 }}
-                        transition={{ type: 'spring', stiffness: 460, damping: 14, mass: 0.65 }}
-                        onClick={() => {
-                          sounds.playCartoonChime();
-                          if (globalIdx >= 0) {
-                            navigateToPageIndex(globalIdx);
-                            speakText(`${aiPage.title}! Tap karke rang bharo!`);
-                          }
-                        }}
-                        className={`ui-option-tile p-1.5 rounded-2xl border-2 border-b-4 flex flex-col items-center gap-1 cursor-pointer bg-white ${
-                          isSelected
-                            ? 'ui-option-tile-active border-rose-500 ring-2 ring-rose-300 shadow-md'
-                            : 'border-rose-200/80 hover:border-rose-400'
-                        }`}
-                        title={`Color ${aiPage.title}`}
-                      >
-                        <div className="w-full aspect-square rounded-xl bg-white overflow-hidden border border-slate-100 flex items-center justify-center p-0.5">
-                          <img
-                            src={aiPage.rasterLineArtUrl}
-                            alt={`${aiPage.title} cartoon coloring page`}
-                            referrerPolicy="no-referrer"
-                            loading="lazy"
-                            className={`w-full h-full object-contain ${needsTrim ? 'scale-[1.22]' : ''}`}
-                          />
-                        </div>
-                        <span className="text-[10px] font-black text-slate-800 truncate w-full text-center leading-tight">
-                          {aiPage.title
-                            .replace(' & Candles', '')
-                            .replace('Royal ', '')
-                            .replace('Smiling Big ', '')
-                            .replace('Hatching ', '')
-                            .replace('Magic Sparkling ', '')
-                            .replace('Friendly ', '')
-                            .replace('Classic ', '')
-                            .replace('Spotted ', '')
-                            .replace('Yellow ', '')
-                            .replace('Wise ', '')
-                            .replace(' Giant', '')}
-                        </span>
-                      </motion.button>
-                    );
-                  })}
+                <div className="text-[10px] font-bold text-slate-500 capitalize truncate">
+                  {currentPage.isAiCartoon ? 'AI HD Cartoon' : currentPage.category} · {currentPageIndex + 1}/{currentPool.length}
                 </div>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black text-slate-800">
-                  Choose Category &amp; Picture
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setIsCatalogOpen(true)}
-                  className="text-xs font-black text-rose-600 hover:underline cursor-pointer"
-                >
-                  Open Full Gallery
-                </button>
-              </div>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    sounds.playTap();
-                    setActiveCategory('ai');
-                    speakText(`${FEATURED_AI_COLORING_PAGES.length} HD AI Cartoon Coloring Pages`);
-                    if (FEATURED_AI_COLORING_PAGES[0]) {
-                      const firstAiIdx = COLORING_ASSETS_265.findIndex((p) => p.id === FEATURED_AI_COLORING_PAGES[0].id);
-                      if (firstAiIdx >= 0) navigateToPageIndex(firstAiIdx);
-                    }
-                  }}
-                  className={`ui-option-tile min-h-[46px] px-3 py-2 rounded-2xl text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 cursor-pointer border-b-2 ${
-                    activeCategory === 'ai'
-                      ? 'ui-option-tile-active bg-gradient-to-b from-purple-500 to-fuchsia-600 text-white border-purple-800 shadow-xs'
-                      : 'bg-purple-50 text-purple-900 border border-purple-200 hover:bg-purple-100'
-                  }`}
-                >
-                  <span className="ui-option-icon text-base">✨</span>
-                  <span className="truncate">AI HD ({FEATURED_AI_COLORING_PAGES.length})</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    sounds.playTap();
-                    setActiveCategory('all');
-                    speakText('All 265 Coloring Pages');
-                  }}
-                  className={`ui-option-tile min-h-[46px] px-3 py-2 rounded-2xl text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 cursor-pointer border-b-2 ${
-                    activeCategory === 'all'
-                      ? 'ui-option-tile-active bg-gradient-to-b from-rose-400 to-rose-600 text-white border-rose-800 shadow-xs'
-                      : 'bg-rose-50 text-slate-700 border border-rose-200 hover:bg-rose-100'
-                  }`}
-                >
-                  <span className="ui-option-icon text-base">🎨</span>
-                  <span className="truncate">All (265)</span>
-                </button>
-                {COLORING_8_CATEGORIES.map((cat) => (
+                <div className="flex items-center gap-1.5 mt-1.5">
                   <button
-                    key={cat.id}
                     type="button"
-                    onClick={() => {
-                      sounds.playTap();
-                      setActiveCategory(cat.id);
-                      speakText(`${cat.name} Coloring Pages`);
-                      const firstCatPages = COLORING_ASSETS_265.filter((p) => p.category === cat.id)
-                        .sort((a, b) => Number(Boolean(b.isAiCartoon)) - Number(Boolean(a.isAiCartoon)));
-                      const firstIdx = firstCatPages[0]
-                        ? COLORING_ASSETS_265.findIndex((p) => p.id === firstCatPages[0].id)
-                        : -1;
-                      if (firstIdx >= 0) {
-                        navigateToPageIndex(firstIdx);
-                      }
-                    }}
-                    className={`ui-option-tile min-h-[46px] px-3 py-2 rounded-2xl text-xs sm:text-sm font-black flex items-center justify-center gap-1.5 cursor-pointer border-b-2 ${
-                      activeCategory === cat.id
-                        ? 'ui-option-tile-active bg-gradient-to-b from-rose-400 to-rose-600 text-white border-rose-800 shadow-xs'
-                        : 'bg-rose-50 text-slate-700 border border-rose-200 hover:bg-rose-100'
-                    }`}
+                    onClick={() => openGalleryWithCategory('all')}
+                    className="flex-1 min-h-[34px] px-2.5 py-1 rounded-xl bg-gradient-to-r from-rose-500 to-pink-600 text-white text-[11px] font-black border-b-2 border-rose-800 flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
                   >
-                    <span className="ui-option-icon text-base">{cat.icon}</span>
-                    <span className="truncate">{cat.name}</span>
+                    <Grid className="w-3.5 h-3.5 shrink-0" />
+                    <span>Pick From 265</span>
                   </button>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-3 gap-1.5 max-h-[240px] overflow-y-auto pr-1 pt-0.5">
-                {currentCategoryPages.map((page) => {
-                  const globalIdx = currentPool.findIndex((p) => p.id === page.id);
-                  const isSelected = currentPage.id === page.id;
-                  const hasSaved = Boolean(localStorage.getItem(getSavedDrawingKey(page.id)));
-                  const needsTrim = AI_THUMB_TRIM_IDS.has(page.character);
-
-                  return (
-                    <motion.button
-                      key={page.id}
-                      type="button"
-                      whileHover={{ y: -3, scale: 1.07, rotate: 1.5 }}
-                      whileTap={{ scale: 0.85, rotate: -2 }}
-                      animate={{ scale: isSelected ? 1.04 : 1 }}
-                      transition={{ type: 'spring', stiffness: 460, damping: 14, mass: 0.65 }}
-                      onClick={() => {
-                        sounds.playPop();
-                        if (globalIdx >= 0) {
-                          navigateToPageIndex(globalIdx);
-                          speakText(page.title);
-                        }
-                      }}
-                      className={`ui-option-tile p-1.5 rounded-2xl text-[10px] font-black flex flex-col items-center gap-1 cursor-pointer relative border-2 ${
-                        isSelected
-                          ? 'ui-option-tile-active bg-rose-50 border-rose-500 text-rose-900 shadow-sm'
-                          : 'bg-white border-slate-200 hover:border-rose-300 text-slate-700'
-                      }`}
-                      title={page.title}
-                    >
-                      <div className="w-full aspect-square rounded-xl bg-white border border-slate-100 overflow-hidden flex items-center justify-center p-0.5">
-                        {page.rasterLineArtUrl ? (
-                          <img
-                            src={page.rasterLineArtUrl}
-                            alt={`${page.title} coloring page`}
-                            referrerPolicy="no-referrer"
-                            loading="lazy"
-                            className={`w-full h-full object-contain ${needsTrim ? 'scale-[1.22]' : ''}`}
-                          />
-                        ) : (
-                          <canvas
-                            width={96}
-                            height={96}
-                            ref={(el) => {
-                              if (el && el.dataset.drawnId !== page.id) {
-                                const ctx = el.getContext('2d');
-                                if (ctx) {
-                                  ctx.fillStyle = '#ffffff';
-                                  ctx.fillRect(0, 0, 96, 96);
-                                  page.renderOutline(ctx, 96, 96);
-                                  el.dataset.drawnId = page.id;
-                                }
-                              }
-                            }}
-                            className="w-full h-full object-contain"
-                          />
-                        )}
-                      </div>
-                      <span className="truncate w-full text-center leading-tight">{page.title}</span>
-                      {page.isAiCartoon && (
-                        <span className="absolute top-1 left-1 text-[8px] font-black px-1 py-0.5 rounded bg-purple-600 text-white leading-none">
-                          HD
-                        </span>
-                      )}
-                      {hasSaved && (
-                        <Check className="w-3.5 h-3.5 text-emerald-600 absolute top-1 right-1 bg-white rounded-full" />
-                      )}
-                    </motion.button>
-                  );
-                })}
+                  <button
+                    type="button"
+                    onClick={() => openGalleryWithCategory('ai')}
+                    className="min-h-[34px] px-2.5 py-1 rounded-xl bg-gradient-to-r from-purple-500 to-fuchsia-600 text-white text-[11px] font-black border-b-2 border-purple-800 flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap shrink-0"
+                  >
+                    <Sparkles className="w-3 h-3 text-yellow-200 shrink-0" />
+                    <span>AI ({FEATURED_AI_COLORING_PAGES.length})</span>
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -2659,25 +2727,25 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
             </div>
           )}
 
-          {/* Tool Arsenal & 24-Color Palette Studio */}
-          <div className="ui-8d-card-spring rounded-[26px] p-4 border border-white/95 space-y-3.5">
+          {/* Tool Arsenal & 24-Color Palette Studio (Immediately visible next to canvas!) */}
+          <div className="promo-card-frame bg-white rounded-[24px] p-3 sm:p-3.5 border-2 border-white shadow-[0_12px_28px_-10px_rgba(30,41,59,0.2)] space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 w-full">
+              <div className="grid grid-cols-5 gap-1.5 w-full">
                 <button
                   type="button"
                   onClick={() => {
                     sounds.playTap();
                     setActiveTool('bucket');
                   }}
-                  className={`ui-option-tile min-h-[64px] flex flex-col items-center justify-center gap-0.5 px-2.5 py-2.5 rounded-2xl font-black text-sm cursor-pointer border-2 border-b-4 ${
+                  className={`ui-option-tile min-h-[60px] flex flex-col items-center justify-center gap-0.5 px-1 py-2 rounded-2xl font-black text-[11px] sm:text-xs cursor-pointer border-2 border-b-4 ${
                     activeTool === 'bucket'
                       ? 'ui-option-tile-active bg-gradient-to-b from-rose-400 to-rose-600 text-white border-rose-800 shadow-sm'
                       : 'bg-rose-50/70 text-rose-950 border-rose-200 hover:bg-rose-100'
                   }`}
                 >
-                  <span className="ui-option-icon"><PaintBucket className="w-5 h-5 shrink-0" /></span>
+                  <span className="ui-option-icon"><PaintBucket className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" /></span>
                   <span>Fill</span>
-                  <span className={`text-[10px] font-bold ${activeTool === 'bucket' ? 'text-white/90' : 'text-slate-500'}`}>Tap Color</span>
+                  <span className={`text-[9.5px] font-bold ${activeTool === 'bucket' ? 'text-white/90' : 'text-slate-500'}`}>Tap</span>
                 </button>
 
                 <button
@@ -2686,15 +2754,15 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
                     sounds.playTap();
                     setActiveTool('brush');
                   }}
-                  className={`ui-option-tile min-h-[64px] flex flex-col items-center justify-center gap-0.5 px-2.5 py-2.5 rounded-2xl font-black text-sm cursor-pointer border-2 border-b-4 ${
+                  className={`ui-option-tile min-h-[60px] flex flex-col items-center justify-center gap-0.5 px-1 py-2 rounded-2xl font-black text-[11px] sm:text-xs cursor-pointer border-2 border-b-4 ${
                     activeTool === 'brush'
                       ? 'ui-option-tile-active bg-gradient-to-b from-sky-400 to-blue-600 text-white border-blue-800 shadow-sm'
                       : 'bg-sky-50/70 text-sky-950 border-sky-200 hover:bg-sky-100'
                   }`}
                 >
-                  <span className="ui-option-icon"><Brush className="w-5 h-5 shrink-0" /></span>
-                  <span>Marker</span>
-                  <span className={`text-[10px] font-bold ${activeTool === 'brush' ? 'text-white/90' : 'text-slate-500'}`}>Free Draw</span>
+                  <span className="ui-option-icon"><Brush className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" /></span>
+                  <span>Brush</span>
+                  <span className={`text-[9.5px] font-bold ${activeTool === 'brush' ? 'text-white/90' : 'text-slate-500'}`}>Draw</span>
                 </button>
 
                 <button
@@ -2703,16 +2771,34 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
                     sounds.playTap();
                     setActiveTool('rainbow');
                   }}
-                  className={`ui-option-tile min-h-[64px] flex flex-col items-center justify-center gap-0.5 px-2.5 py-2.5 rounded-2xl font-black text-sm cursor-pointer border-2 border-b-4 ${
+                  className={`ui-option-tile min-h-[60px] flex flex-col items-center justify-center gap-0.5 px-1 py-2 rounded-2xl font-black text-[11px] sm:text-xs cursor-pointer border-2 border-b-4 ${
                     activeTool === 'rainbow'
                       ? 'ui-option-tile-active bg-gradient-to-r from-red-500 via-amber-400 to-indigo-500 text-white border-purple-800 shadow-sm'
                       : 'bg-amber-50/70 text-amber-950 border-amber-200 hover:bg-amber-100'
                   }`}
                   title="Rainbow Sparkle Brush"
                 >
-                  <span className="ui-option-icon"><Sparkles className={`w-5 h-5 shrink-0 ${activeTool === 'rainbow' ? 'text-yellow-100' : 'text-amber-500'}`} /></span>
+                  <span className="ui-option-icon"><Sparkles className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${activeTool === 'rainbow' ? 'text-yellow-100' : 'text-amber-500'}`} /></span>
                   <span>Rainbow</span>
-                  <span className={`text-[10px] font-bold ${activeTool === 'rainbow' ? 'text-white/90' : 'text-slate-500'}`}>Magic Glow</span>
+                  <span className={`text-[9.5px] font-bold ${activeTool === 'rainbow' ? 'text-white/90' : 'text-slate-500'}`}>Magic</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    sounds.playTap();
+                    setActiveTool('neon');
+                  }}
+                  className={`ui-option-tile min-h-[60px] flex flex-col items-center justify-center gap-0.5 px-1 py-2 rounded-2xl font-black text-[11px] sm:text-xs cursor-pointer border-2 border-b-4 ${
+                    activeTool === 'neon'
+                      ? 'ui-option-tile-active bg-gradient-to-b from-emerald-400 to-teal-600 text-white border-teal-800 shadow-sm'
+                      : 'bg-emerald-50/70 text-emerald-950 border-emerald-200 hover:bg-emerald-100'
+                  }`}
+                  title="Glowing Neon Brush"
+                >
+                  <span className="ui-option-icon"><Zap className={`w-4 h-4 sm:w-5 sm:h-5 shrink-0 ${activeTool === 'neon' ? 'text-yellow-200' : 'text-emerald-600'}`} /></span>
+                  <span>Neon</span>
+                  <span className={`text-[9.5px] font-bold ${activeTool === 'neon' ? 'text-white/90' : 'text-slate-500'}`}>Glow</span>
                 </button>
 
                 <button
@@ -2721,15 +2807,15 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
                     sounds.playTap();
                     setActiveTool('eraser');
                   }}
-                  className={`ui-option-tile min-h-[64px] flex flex-col items-center justify-center gap-0.5 px-2.5 py-2.5 rounded-2xl font-black text-sm cursor-pointer border-2 border-b-4 ${
+                  className={`ui-option-tile min-h-[60px] flex flex-col items-center justify-center gap-0.5 px-1 py-2 rounded-2xl font-black text-[11px] sm:text-xs cursor-pointer border-2 border-b-4 ${
                     activeTool === 'eraser'
                       ? 'ui-option-tile-active bg-gradient-to-b from-purple-400 to-indigo-600 text-white border-indigo-800 shadow-sm'
                       : 'bg-slate-100/90 text-slate-800 border-slate-200 hover:bg-slate-200'
                   }`}
                 >
-                  <span className="ui-option-icon"><Eraser className="w-5 h-5 shrink-0" /></span>
+                  <span className="ui-option-icon"><Eraser className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" /></span>
                   <span>Eraser</span>
-                  <span className={`text-[10px] font-bold ${activeTool === 'eraser' ? 'text-white/90' : 'text-slate-500'}`}>Clean Up</span>
+                  <span className={`text-[9.5px] font-bold ${activeTool === 'eraser' ? 'text-white/90' : 'text-slate-500'}`}>Clean</span>
                 </button>
               </div>
 
@@ -2834,7 +2920,7 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
                 </button>
               </div>
 
-              <div className="grid grid-cols-6 gap-2.5">
+              <div className="grid grid-cols-6 gap-2">
                 {PALETTE_COLORS.map((color) => (
                   <motion.button
                     key={color}
@@ -2861,7 +2947,7 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
                     }}
                     style={{ backgroundColor: color }}
                     aria-label={`Color ${color}`}
-                    className={`w-full min-h-[44px] aspect-square rounded-full border-3 cursor-pointer ${
+                    className={`w-full min-h-[40px] max-h-[50px] aspect-square rounded-full border-3 cursor-pointer ${
                       activeColor === color && activeTool !== 'eraser'
                         ? 'scale-110 border-slate-900 shadow-md ring-3 ring-rose-400'
                         : 'border-white shadow-sm'
@@ -2931,7 +3017,7 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
       </div>
 
       {/* Bottom Family-Safe Ad & Bonus Stars Strip */}
-      <div className="max-w-6xl w-full mx-auto pt-1 pb-12 lg:pb-6 space-y-2.5 shrink-0">
+      <div className="max-w-7xl w-full mx-auto pt-1 pb-12 lg:pb-6 space-y-2.5 shrink-0">
         <div className="ks-home-section-glass rounded-[22px] p-3 flex flex-wrap items-center justify-between gap-2.5">
           <div>
             <p className="text-xs sm:text-sm font-black text-slate-900">
@@ -2964,6 +3050,42 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
         </div>
       )}
 
+      {/* ABC Colored Reference Peek Modal */}
+      <SpringModalOverlay isOpen={showRefPeek && Boolean(currentAbcManifest)} onBackdropClick={() => setShowRefPeek(false)}>
+        <SpringModalPanel className="bg-white rounded-3xl p-5 max-w-sm w-full text-center border-4 border-sky-200 shadow-2xl space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="font-['Fredoka','Nunito',sans-serif] text-lg font-bold text-[#1A2B49]">
+              {currentAbcManifest?.upperLower} — {currentAbcManifest?.objectName}
+            </h3>
+            <button
+              type="button"
+              onClick={() => setShowRefPeek(false)}
+              className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center cursor-pointer"
+              aria-label="Close reference"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          {currentAbcManifest && currentAbcManifest.coloredImagePath && (
+            <div className="w-full aspect-square rounded-2xl bg-sky-50 border border-sky-200 p-2 overflow-hidden flex items-center justify-center">
+              <img
+                src={currentAbcManifest.coloredImagePath}
+                alt={currentAbcManifest.objectName}
+                referrerPolicy="no-referrer"
+                className="w-full h-full object-contain"
+              />
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowRefPeek(false)}
+            className="w-full min-h-[44px] rounded-2xl bg-sky-500 text-white font-black text-sm border-b-3 border-sky-700 cursor-pointer"
+          >
+            Back to Coloring
+          </button>
+        </SpringModalPanel>
+      </SpringModalOverlay>
+
       {/* Reset Confirmation Modal */}
       <SpringModalOverlay isOpen={showResetConfirm} onBackdropClick={() => setShowResetConfirm(false)}>
         <SpringModalPanel className="bg-white rounded-3xl p-6 max-w-xs w-full text-center border-4 border-rose-300 shadow-2xl space-y-3">
@@ -2993,114 +3115,149 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
         </SpringModalPanel>
       </SpringModalOverlay>
 
-      {/* Searchable, Categorized Grid Gallery Modal */}
+      {/* Full-Screen Searchable 265-Page & AI HD Gallery Modal */}
       <SpringModalOverlay isOpen={isCatalogOpen} onBackdropClick={() => setIsCatalogOpen(false)}>
-        <SpringModalPanel className="bg-white rounded-3xl w-full max-w-lg h-[92vh] flex flex-col overflow-hidden border-4 border-rose-400 shadow-2xl">
+        <SpringModalPanel className="bg-white rounded-3xl w-full max-w-5xl h-[92dvh] sm:h-[90vh] flex flex-col overflow-hidden border-4 border-white shadow-[0_24px_64px_-12px_rgba(30,41,59,0.4)]">
             {/* Gallery Header */}
-            <div className="p-3 bg-gradient-to-r from-rose-500 via-pink-500 to-rose-600 text-white flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-black flex items-center gap-1.5">
-                  <Grid className="w-4 h-4 text-amber-200" />
-                  Coloring Book Gallery
+            <div className="p-3 sm:p-4 bg-gradient-to-r from-rose-500 via-fuchsia-500 to-amber-500 text-white flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <h3 className="text-base sm:text-lg font-black flex items-center gap-2">
+                  <Grid className="w-5 h-5 text-amber-200 shrink-0" />
+                  <span className="truncate">Coloring Book Gallery</span>
                 </h3>
-                <span className="text-[11px] font-bold text-rose-100">
-                  {filteredPages.length} of {currentPool.length} Pages Available
+                <span className="text-[11px] sm:text-xs font-bold text-white/90">
+                  Showing {filteredPages.length} of {currentPool.length} pages · Tap any picture to start coloring!
                 </span>
               </div>
               <button
+                type="button"
                 onClick={() => setIsCatalogOpen(false)}
-                className="w-8 h-8 rounded-full bg-white/20 hover:bg-white/30 text-white flex items-center justify-center cursor-pointer"
+                className="w-10 h-10 rounded-full bg-white/25 hover:bg-white/40 text-white flex items-center justify-center cursor-pointer shrink-0 border border-white/40"
+                aria-label="Close Gallery"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Catalog Switcher */}
-            <div className="flex items-center gap-1 p-2 bg-slate-100 border-b border-slate-200">
+            <div className="flex items-center gap-2 p-2.5 bg-slate-100/90 border-b border-slate-200">
               <button
+                type="button"
                 onClick={() => {
                   sounds.playTap();
                   saveCurrentArtworkToCache();
                   setActiveCatalog('all265');
                   setCurrentPageIndex(0);
                 }}
-                className={`flex-1 py-1.5 rounded-xl font-black text-xs transition-all cursor-pointer ${
+                className={`flex-1 min-h-[40px] py-1.5 rounded-xl font-black text-xs sm:text-sm transition-all cursor-pointer ${
                   activeCatalog === 'all265'
-                    ? 'bg-rose-500 text-white shadow-xs'
-                    : 'bg-white text-slate-700'
+                    ? 'bg-gradient-to-r from-rose-500 to-pink-600 text-white shadow-xs'
+                    : 'bg-white text-slate-700 border border-slate-200'
                 }`}
               >
-                265 Theme Pages
+                🎨 265 Theme Pages
               </button>
               <button
+                type="button"
                 onClick={() => {
                   sounds.playTap();
                   saveCurrentArtworkToCache();
                   setActiveCatalog('abc');
                   setCurrentPageIndex(0);
                 }}
-                className={`flex-1 py-1.5 rounded-xl font-black text-xs transition-all cursor-pointer ${
+                className={`flex-1 min-h-[40px] py-1.5 rounded-xl font-black text-xs sm:text-sm transition-all cursor-pointer ${
                   activeCatalog === 'abc'
-                    ? 'bg-rose-500 text-white shadow-xs'
-                    : 'bg-white text-slate-700'
+                    ? 'bg-gradient-to-r from-amber-400 to-orange-500 text-white shadow-xs'
+                    : 'bg-white text-slate-700 border border-slate-200'
                 }`}
               >
-                26 A–Z Alphabet Pages
+                🔤 26 A–Z Alphabet Pages
               </button>
             </div>
 
-            {/* Search Bar & Quick Filters */}
-            <div className="p-2 border-b border-slate-100 flex items-center gap-2">
+            {/* Search Bar & Favorites Filter */}
+            <div className="p-2.5 border-b border-slate-100 flex items-center gap-2 bg-white">
               <div className="relative flex-1">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  placeholder="Search 265 pages (e.g. Elephant, Rocket, Donut)..."
+                  placeholder="Search 265 pages (e.g. Lion, Panda, Rocket, Princess)..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-3 py-1.5 rounded-xl bg-slate-100 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-rose-400"
+                  className="w-full min-h-[40px] pl-9 pr-9 py-1.5 rounded-xl bg-slate-100 text-xs sm:text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-rose-400"
                 />
+                {searchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="w-7 h-7 rounded-full hover:bg-slate-200 text-slate-500 flex items-center justify-center absolute right-1.5 top-1/2 -translate-y-1/2 cursor-pointer"
+                    aria-label="Clear search"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
               </div>
 
-              {/* Quick Tabs: Favorites & Recent */}
               <button
+                type="button"
                 onClick={() => setActiveCategory(activeCategory === 'favorites' ? 'all' : 'favorites')}
-                className={`p-1.5 px-2.5 rounded-xl text-xs font-black flex items-center gap-1 cursor-pointer ${
-                  activeCategory === 'favorites' ? 'bg-rose-100 text-rose-700 border border-rose-300' : 'bg-slate-100 text-slate-600'
+                className={`min-h-[40px] px-3 rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 border ${
+                  activeCategory === 'favorites'
+                    ? 'bg-rose-100 text-rose-700 border-rose-300'
+                    : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-rose-50'
                 }`}
                 title="Favorites"
               >
                 <Heart className="w-3.5 h-3.5 fill-rose-500 text-rose-500" />
                 <span className="hidden sm:inline">Favorites</span> ({favoriteIds.length})
               </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  sounds.playTap();
+                  setShowSavedOnly((prev) => !prev);
+                }}
+                className={`min-h-[40px] px-3 rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 border ${
+                  showSavedOnly
+                    ? 'bg-emerald-100 text-emerald-800 border-emerald-400'
+                    : 'bg-slate-100 text-slate-600 border-slate-200 hover:bg-emerald-50'
+                }`}
+                title="Show My Colored Pages"
+              >
+                <Check className="w-3.5 h-3.5 text-emerald-600 stroke-[3]" />
+                <span className="hidden sm:inline">Saved</span>
+              </button>
             </div>
 
-            {/* Category Grid (Always Visible Together for 265 Pages) */}
+            {/* Category Chips */}
             {activeCatalog === 'all265' && (
-              <div className="p-3 flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50">
+              <div className="p-2.5 flex items-center gap-1.5 overflow-x-auto border-b border-slate-100 bg-slate-50/90 shrink-0">
                 <button
+                  type="button"
                   onClick={() => {
                     sounds.playTap();
                     setActiveCategory('ai');
                     speakText(`${FEATURED_AI_COLORING_PAGES.length} AI HD Cartoon Pages`);
                   }}
-                  className={`ui-option-tile min-h-[44px] px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm font-black cursor-pointer ${
+                  className={`ui-option-tile min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer whitespace-nowrap shrink-0 ${
                     activeCategory === 'ai'
-                      ? 'ui-option-tile-active bg-purple-600 text-white'
+                      ? 'ui-option-tile-active bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white shadow-xs'
                       : 'bg-purple-50 text-purple-900 border border-purple-200 hover:bg-purple-100'
                   }`}
                 >
                   ✨ AI HD ({FEATURED_AI_COLORING_PAGES.length})
                 </button>
                 <button
+                  type="button"
                   onClick={() => {
                     sounds.playTap();
                     setActiveCategory('all');
                     speakText('All 265 Coloring Pages');
                   }}
-                  className={`ui-option-tile min-h-[44px] px-3.5 py-1.5 rounded-2xl text-xs sm:text-sm font-black cursor-pointer ${
+                  className={`ui-option-tile min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-black cursor-pointer whitespace-nowrap shrink-0 ${
                     activeCategory === 'all'
-                      ? 'ui-option-tile-active bg-slate-900 text-white'
+                      ? 'ui-option-tile-active bg-slate-900 text-white shadow-xs'
                       : 'bg-white text-slate-700 border border-slate-200 hover:bg-rose-50'
                   }`}
                 >
@@ -3109,96 +3266,202 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
                 {CATEGORIES_META.map((cat) => (
                   <button
                     key={cat.id}
+                    type="button"
                     onClick={() => {
                       sounds.playTap();
                       setActiveCategory(cat.id);
                       speakText(`${cat.name}, ${cat.count} pages`);
                     }}
-                    className={`ui-option-tile min-h-[44px] px-3 py-1.5 rounded-2xl text-xs sm:text-sm font-black flex items-center gap-1.5 cursor-pointer ${
+                    className={`ui-option-tile min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-black flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 ${
                       activeCategory === cat.id
-                        ? 'ui-option-tile-active bg-gradient-to-b from-rose-400 to-rose-600 text-white'
+                        ? 'ui-option-tile-active bg-gradient-to-b from-rose-400 to-rose-600 text-white shadow-xs'
                         : 'bg-white text-slate-700 border border-slate-200 hover:bg-rose-50'
                     }`}
                   >
-                    <span className="ui-option-icon text-base">{cat.icon}</span>
+                    <span className="text-sm leading-none">{cat.icon}</span>
                     <span>{cat.name} ({cat.count})</span>
                   </button>
                 ))}
               </div>
             )}
 
-            {/* Gallery Grid */}
-            <div className="flex-1 overflow-y-auto p-3 grid grid-cols-3 sm:grid-cols-4 gap-2">
-              {filteredPages.map((page) => {
-                const globalIndex = currentPool.findIndex(p => p.id === page.id);
-                const isFav = favoriteIds.includes(page.id);
-                const needsTrim = AI_THUMB_TRIM_IDS.has(page.character);
-                return (
-                  <motion.button
-                    key={page.id}
+            {/* Full-Page Uncropped Paginated Gallery Grid */}
+            <div
+              ref={galleryGridScrollRef}
+              className="flex-1 overflow-y-auto p-3 sm:p-4 bg-gradient-to-b from-sky-50/50 to-rose-50/40"
+            >
+              {filteredPages.length === 0 ? (
+                <div className="h-full min-h-[220px] flex flex-col items-center justify-center text-center gap-2 text-slate-500">
+                  <span className="text-4xl">🔍</span>
+                  <p className="text-sm font-black text-slate-700">No coloring pages found</p>
+                  <button
                     type="button"
-                    whileHover={{ y: -4, scale: 1.07, rotate: 1.5 }}
-                    whileTap={{ scale: 0.85, rotate: -2 }}
-                    transition={{ type: 'spring', stiffness: 460, damping: 14, mass: 0.65 }}
                     onClick={() => {
-                      sounds.playPop();
-                      navigateToPageIndex(globalIndex);
-                      setIsCatalogOpen(false);
+                      setSearchQuery('');
+                      setActiveCategory('all');
+                      setShowSavedOnly(false);
                     }}
-                    className={`cartoon-btn-3d p-2 rounded-2xl bg-white border-2 flex flex-col items-center text-center cursor-pointer relative ${
-                      currentPage.id === page.id
-                        ? 'border-rose-500 bg-rose-50 ring-2 ring-rose-300'
-                        : 'border-slate-200 hover:border-rose-300'
+                    className="px-4 py-2 rounded-xl bg-rose-500 text-white text-xs font-black cursor-pointer"
+                  >
+                    Show All 265 Pages
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-3 content-start">
+                  {paginatedGalleryPages.map((page) => {
+                    const globalIndex = currentPool.findIndex((p) => p.id === page.id);
+                    const isFav = favoriteIds.includes(page.id);
+                    const hasSaved = Boolean(localStorage.getItem(getSavedDrawingKey(page.id)));
+                    return (
+                      <motion.button
+                        key={page.id}
+                        type="button"
+                        whileHover={{ y: -4, scale: 1.05 }}
+                        whileTap={{ scale: 0.92 }}
+                        transition={{ type: 'spring', stiffness: 520, damping: 16, mass: 0.6 }}
+                        onClick={(e) => {
+                          triggerMagicBurstFromElement(e.currentTarget, 'card', '#a855f7');
+                          sounds.playPop();
+                          if (globalIndex >= 0) {
+                            navigateToPageIndex(globalIndex);
+                          }
+                          setIsCatalogOpen(false);
+                          speakText(`${page.title}! Tap karke rang bharo!`);
+                        }}
+                        className={`promo-card-frame p-2 rounded-2xl bg-white border-2 flex flex-col items-center text-center cursor-pointer relative shadow-xs ${
+                          currentPage.id === page.id
+                            ? 'border-rose-500 bg-rose-50 ring-2 ring-rose-300'
+                            : 'border-white hover:border-rose-300'
+                        }`}
+                      >
+                        {page.isAiCartoon && (
+                          <span className="absolute top-1.5 left-1.5 text-[8px] font-black px-1.5 py-0.5 rounded-md bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white leading-none z-10">
+                            HD
+                          </span>
+                        )}
+                        <div className="absolute top-1.5 right-1.5 flex items-center gap-1 z-10">
+                          {hasSaved && (
+                            <span className="w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-xs">
+                              <Check className="w-2.5 h-2.5 stroke-[3]" />
+                            </span>
+                          )}
+                          {isFav && <span className="text-xs leading-none">❤️</span>}
+                        </div>
+                        <div className="w-full aspect-square rounded-xl bg-white border border-amber-100 p-1 mb-1.5 flex items-center justify-center overflow-hidden">
+                          {page.rasterLineArtUrl ? (
+                            <img
+                              src={page.rasterLineArtUrl}
+                              alt={`${page.title} cartoon coloring page`}
+                              referrerPolicy="no-referrer"
+                              loading="lazy"
+                              decoding="async"
+                              className="w-full h-full object-contain"
+                            />
+                          ) : (
+                            <canvas
+                              width={110}
+                              height={110}
+                              ref={(el) => {
+                                if (el && el.dataset.drawnId !== page.id) {
+                                  const ctx = el.getContext('2d');
+                                  if (ctx) {
+                                    ctx.fillStyle = '#ffffff';
+                                    ctx.fillRect(0, 0, 110, 110);
+                                    page.renderOutline(ctx, 110, 110);
+                                    el.dataset.drawnId = page.id;
+                                  }
+                                }
+                              }}
+                              className="w-full h-full object-contain"
+                            />
+                          )}
+                        </div>
+                        <span className="text-[11px] font-black text-slate-800 line-clamp-1 w-full">
+                          {page.title}
+                        </span>
+                        <span className="text-[9px] text-slate-500 font-bold capitalize">
+                          {page.isAiCartoon ? 'AI Cartoon HD' : page.difficulty}
+                        </span>
+                      </motion.button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Smooth Pagination Bar (Zero endless scrolling!) */}
+            {filteredPages.length > GALLERY_PAGE_SIZE && (
+              <div className="p-2.5 sm:p-3 bg-white border-t border-slate-200 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => goToGalleryPage(safeGalleryPage - 1)}
+                  disabled={safeGalleryPage <= 1}
+                  className={`min-h-[40px] px-3.5 rounded-xl font-black text-xs flex items-center gap-1 border-b-2 transition-all ${
+                    safeGalleryPage <= 1
+                      ? 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed'
+                      : 'bg-white hover:bg-rose-50 text-slate-800 border border-slate-300 cursor-pointer'
+                  }`}
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                  <span>Prev</span>
+                </button>
+
+                <div className="flex items-center gap-1 overflow-x-auto max-w-full py-0.5">
+                  {Array.from({ length: totalGalleryPages }, (_, i) => i + 1)
+                    .filter((num) => {
+                      if (totalGalleryPages <= 7) return true;
+                      return (
+                        num === 1 ||
+                        num === totalGalleryPages ||
+                        Math.abs(num - safeGalleryPage) <= 1
+                      );
+                    })
+                    .map((num, idx, arr) => {
+                      const prev = arr[idx - 1];
+                      const showGap = prev !== undefined && num - prev > 1;
+                      return (
+                        <React.Fragment key={num}>
+                          {showGap && (
+                            <span className="px-1 text-xs font-black text-slate-400">…</span>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => goToGalleryPage(num)}
+                            className={`min-w-[34px] h-[34px] px-2 rounded-xl text-xs font-black tabular-nums cursor-pointer transition-all ${
+                              num === safeGalleryPage
+                                ? 'bg-gradient-to-b from-rose-500 to-pink-600 text-white shadow-xs scale-105'
+                                : 'bg-slate-100 hover:bg-rose-100 text-slate-700'
+                            }`}
+                          >
+                            {num}
+                          </button>
+                        </React.Fragment>
+                      );
+                    })}
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <span className="hidden sm:inline text-[11px] font-bold text-slate-500 tabular-nums">
+                    {(safeGalleryPage - 1) * GALLERY_PAGE_SIZE + 1}–
+                    {Math.min(safeGalleryPage * GALLERY_PAGE_SIZE, filteredPages.length)} of{' '}
+                    {filteredPages.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => goToGalleryPage(safeGalleryPage + 1)}
+                    disabled={safeGalleryPage >= totalGalleryPages}
+                    className={`min-h-[40px] px-3.5 rounded-xl font-black text-xs flex items-center gap-1 border-b-2 transition-all ${
+                      safeGalleryPage >= totalGalleryPages
+                        ? 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed'
+                        : 'bg-gradient-to-r from-emerald-500 to-green-600 hover:from-emerald-600 hover:to-green-700 text-white border-emerald-700 cursor-pointer'
                     }`}
                   >
-                    {page.isAiCartoon && (
-                      <span className="absolute top-1.5 left-1.5 text-[8px] font-black px-1 py-0.5 rounded bg-purple-600 text-white leading-none">
-                        HD
-                      </span>
-                    )}
-                    {isFav && (
-                      <span className="absolute top-1.5 right-1.5 text-xs">
-                        ❤️
-                      </span>
-                    )}
-                    <div className="w-16 h-16 sm:w-18 sm:h-18 rounded-xl bg-white border border-amber-200 p-0.5 mb-1 flex items-center justify-center overflow-hidden">
-                      {page.rasterLineArtUrl ? (
-                        <img
-                          src={page.rasterLineArtUrl}
-                          alt={`${page.title} cartoon coloring page`}
-                          referrerPolicy="no-referrer"
-                          loading="lazy"
-                          className={`w-full h-full object-contain ${needsTrim ? 'scale-[1.22]' : ''}`}
-                        />
-                      ) : (
-                        <canvas
-                          width={110}
-                          height={110}
-                          ref={(el) => {
-                            if (el && el.dataset.drawnId !== page.id) {
-                              const ctx = el.getContext('2d');
-                              if (ctx) {
-                                ctx.fillStyle = '#ffffff';
-                                ctx.fillRect(0, 0, 110, 110);
-                                page.renderOutline(ctx, 110, 110);
-                                el.dataset.drawnId = page.id;
-                              }
-                            }
-                          }}
-                          className="w-full h-full object-contain"
-                        />
-                      )}
-                    </div>
-                    <span className="text-[10px] font-black text-slate-800 line-clamp-1">
-                      {page.title}
-                    </span>
-                    <span className="text-[9px] text-slate-400 font-semibold capitalize">
-                      {page.isAiCartoon ? 'AI Cartoon' : page.difficulty}
-                    </span>
-                  </motion.button>
-                );
-              })}
-            </div>
+                    <span>Next</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            )}
           </SpringModalPanel>
       </SpringModalOverlay>
 

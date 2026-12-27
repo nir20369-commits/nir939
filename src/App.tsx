@@ -6,6 +6,7 @@
 import React, { useState, useEffect, useRef, useCallback, Suspense, lazy } from 'react';
 import { motion, MotionConfig } from 'framer-motion';
 import { ScreenType, AppSettings, UserProgress, SavedArtwork, CanvasSticker } from './types';
+import type { MiniGameId } from './screens/MiniGamesScreen';
 import {
   getStoredProgress,
   saveStoredProgress,
@@ -13,7 +14,7 @@ import {
   getStoredSettings,
   saveStoredSettings,
 } from './services/storage';
-import { sounds, setGlobalAudioSettings, speakScreenWelcome } from './services/soundEffects';
+import { sounds, setGlobalAudioSettings, speakScreenWelcome, shouldSkipAutoWelcome } from './services/soundEffects';
 import { translations } from './services/localization';
 import { getChildAvatarById } from './data/childAvatars';
 import { isWithinBedtimeWindow, syncActiveProfileSnapshot } from './services/profiles';
@@ -36,6 +37,8 @@ import { SplashScreen } from './screens/SplashScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { MagicSkyBackdrop } from './components/MagicSkyBackdrop';
 import { GlobalMagicTapFX } from './components/MagicSpellBurst';
+import { OfflineIndicator } from './components/OfflineIndicator';
+import { registerSW } from 'virtual:pwa-register';
 
 const ColoringBookScreen = lazy(() => import('./screens/ColoringBookScreen').then((m) => ({ default: m.ColoringBookScreen })));
 const ABCLearningScreen = lazy(() => import('./screens/ABCLearningScreen').then((m) => ({ default: m.ABCLearningScreen })));
@@ -71,7 +74,6 @@ const MagicalStickerBookScreen = lazy(() => import('./screens/MagicalStickerBook
 const KidStoryMakerScreen = lazy(() => import('./screens/KidStoryMakerScreen').then((m) => ({ default: m.KidStoryMakerScreen })));
 const AnimalSoundQuizScreen = lazy(() => import('./screens/AnimalSoundQuizScreen').then((m) => ({ default: m.AnimalSoundQuizScreen })));
 const PartyDecorScreen = lazy(() => import('./screens/PartyDecorScreen').then((m) => ({ default: m.PartyDecorScreen })));
-const PlayStoreKitScreen = lazy(() => import('./screens/PlayStoreKitScreen').then((m) => ({ default: m.PlayStoreKitScreen })));
 
 const ScreenLoadingFallback: React.FC = () => (
   <div className="flex-1 w-full flex flex-col items-center justify-center p-8 gap-3 select-none ui-8d-canvas">
@@ -86,7 +88,7 @@ export default function App() {
   const [currentScreen, setCurrentScreen] = useState<ScreenType>(() => {
     try {
       const sp = new URLSearchParams(window.location.search).get('screen');
-      if (sp && ['splash', 'home', 'abc', 'numbers', 'barakhadi', 'coloring', 'stories_poems', 'magical_sticker_book', 'rewards', 'animal_sound_quiz', 'pet_buddy', 'party_decor', 'jigsaw', 'minigames', 'music_piano', 'soundboard', 'voice_studio', 'parent_dashboard', 'playstore_kit'].includes(sp)) {
+      if (sp && ['splash', 'home', 'abc', 'numbers', 'barakhadi', 'coloring', 'stories_poems', 'magical_sticker_book', 'rewards', 'animal_sound_quiz', 'pet_buddy', 'party_decor', 'jigsaw', 'matching', 'memory', 'minigames', 'music_piano', 'soundboard', 'voice_studio', 'parent_dashboard'].includes(sp)) {
         return sp as ScreenType;
       }
     } catch {}
@@ -101,6 +103,7 @@ export default function App() {
   const [bedtimeSnoozeUntil, setBedtimeSnoozeUntil] = useState<number>(0);
   const [isBedtimeWindowActive, setIsBedtimeWindowActive] = useState<boolean>(false);
   const [pendingBedtimeUnlock, setPendingBedtimeUnlock] = useState(false);
+  const [initialMiniGame, setInitialMiniGame] = useState<MiniGameId | undefined>(undefined);
   const hasInteractedRef = useRef(false);
   const lastAnnouncedScreenRef = useRef<ScreenType | null>(null);
 
@@ -108,6 +111,15 @@ export default function App() {
     progressRef.current = progress;
     syncActiveProfileSnapshot(progress, settings);
   }, [progress, settings]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+    try {
+      registerSW({ immediate: true });
+    } catch {
+      // Service worker registration skipped in unsupported environments
+    }
+  }, []);
 
   useEffect(() => {
     const checkBedtime = () => {
@@ -186,7 +198,7 @@ export default function App() {
       speechRate: settings.speechRate,
     });
     adMobService.setAdsEnabled(settings.adsEnabled !== false);
-    adMobService.setMinIntervalMinutes(settings.adFrequencyMinutes ?? 3);
+    adMobService.setMinIntervalMinutes(settings.adFrequencyMinutes ?? 2);
     if (!settings.isMuted) {
       sounds.startBackgroundMusic(settings.musicVolume);
     } else {
@@ -206,8 +218,9 @@ export default function App() {
     if (!settings.speechEnabled || settings.isMuted) return;
 
     const timer = window.setTimeout(() => {
+      if (shouldSkipAutoWelcome(3600)) return;
       speakScreenWelcome(currentScreen, settings.ageGroup);
-    }, 260);
+    }, 320);
     return () => window.clearTimeout(timer);
   }, [currentScreen, settings.ageGroup, settings.speechEnabled, settings.isMuted]);
 
@@ -368,8 +381,6 @@ export default function App() {
         return 'Party Decor Studio';
       case 'parent_dashboard':
         return t.parents;
-      case 'playstore_kit':
-        return 'Play Store Kit';
       default:
         return '';
     }
@@ -401,6 +412,7 @@ export default function App() {
           <GlobalMagicTapFX currentScreen={currentScreen} />
           <AdMobInterstitialModal />
           <AppOpenAdModal />
+          <OfflineIndicator />
 
           {/* 8D HD Pro Max Animated Magical Sky World Background */}
           {currentScreen !== 'splash' && currentScreen !== 'parent_dashboard' && (
@@ -410,11 +422,14 @@ export default function App() {
             />
           )}
 
-          {/* Top Header (hidden on splash and full-screen studio play modes) */}
+          {/* Top Header (hidden on splash and full-screen studio/brain-game play modes) */}
           {currentScreen !== 'splash' &&
             currentScreen !== 'music_piano' &&
             currentScreen !== 'soundboard' &&
-            currentScreen !== 'voice_studio' && (
+            currentScreen !== 'voice_studio' &&
+            currentScreen !== 'jigsaw' &&
+            currentScreen !== 'matching' &&
+            currentScreen !== 'memory' && (
             <AppHeader
               currentScreen={currentScreen}
               onNavigate={handleNavigateWithAd}
@@ -513,12 +528,12 @@ export default function App() {
             configuredPin={settings.parentPin || '1234'}
           />
 
-          {/* Non-Blocking Snappy Screen Router */}
+          {/* Smooth Animated Screen Router (GPU-only transform & opacity) */}
           <motion.div
             key={currentScreen}
-            initial={{ opacity: 0.92 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.16, ease: 'easeOut' }}
+            initial={{ opacity: 0.88, y: 10, scale: 0.992 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="relative z-10 flex-1 w-full flex flex-col"
           >
             <ErrorBoundary>
@@ -540,6 +555,10 @@ export default function App() {
                 {currentScreen === 'home' && (
                   <HomeScreen
                     onNavigate={handleNavigateWithAd}
+                    onOpenMiniGame={(gameId) => {
+                      setInitialMiniGame(gameId);
+                      handleNavigateWithAd('minigames');
+                    }}
                     progress={progress}
                     onOpenParentGate={() => setIsParentGateOpen(true)}
                     onOpenAllWorlds={() => setIsAllWorldsOpen(true)}
@@ -650,6 +669,7 @@ export default function App() {
                   <MiniGamesScreen
                     onBack={() => handleNavigateWithAd('home')}
                     onStarEarned={handleStarEarned}
+                    initialGame={initialMiniGame}
                     onOpenBalloonCounting={() => handleNavigateWithAd('balloon_counting')}
                     onOpenVoiceAnimalGuess={() => handleNavigateWithAd('voice_animal_guess')}
                     onOpenVoiceStudio={() => handleNavigateWithAd('voice_studio')}
@@ -855,13 +875,6 @@ export default function App() {
                     onUpdateProgress={(next) => setProgress(next)}
                     onResetProgress={handleResetProgress}
                     onNavigateToColoring={() => setCurrentScreen('coloring')}
-                    onOpenPlayStoreKit={() => setCurrentScreen('playstore_kit')}
-                  />
-                )}
-
-                {currentScreen === 'playstore_kit' && (
-                  <PlayStoreKitScreen
-                    onBack={() => setCurrentScreen('parent_dashboard')}
                   />
                 )}
               </Suspense>

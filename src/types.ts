@@ -40,8 +40,7 @@ export type ScreenType =
   | 'kid_story_maker'
   | 'animal_sound_quiz'
   | 'pet_buddy'
-  | 'party_decor'
-  | 'playstore_kit';
+  | 'party_decor';
 
 export type AgeGroup = 'toddler' | 'preschool' | 'grade';
 

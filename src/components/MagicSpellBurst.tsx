@@ -74,15 +74,33 @@ function getParticles(
   const palette = accent ? [accent, '#FFFFFF', ...basePalette.slice(0, 3)] : basePalette;
 
   if (variant === 'spark') {
-    return Array.from({ length: 8 }, (_, i) => {
-      const angle = (i / 8) * Math.PI * 2 + 0.2;
-      const dist = 30 + (i % 2) * 18;
-      const size = i % 2 === 0 ? 12 : 8;
+    return Array.from({ length: 6 }, (_, i) => {
+      const angle = (i / 6) * Math.PI * 2 + 0.2;
+      const dist = 28 + (i % 2) * 16;
+      const size = i % 2 === 0 ? 11 : 8;
       return {
         id: i,
         tx: Math.cos(angle) * dist,
         ty: Math.sin(angle) * dist - 6,
-        rotate: (i % 2 === 0 ? 1 : -1) * 120,
+        rotate: (i % 2 === 0 ? 1 : -1) * 90,
+        size,
+        color: palette[i % palette.length],
+        delay: (i % 3) * 0.012,
+        isDot: i % 2 === 1,
+      };
+    });
+  }
+
+  if (variant === 'card') {
+    return Array.from({ length: 10 }, (_, i) => {
+      const angle = (i / 10) * Math.PI * 2 + (i % 2 === 0 ? 0.07 : -0.05);
+      const dist = 48 + (i % 3) * 22;
+      const size = i % 3 === 0 ? 16 : i % 2 === 0 ? 12 : 8;
+      return {
+        id: i,
+        tx: Math.cos(angle) * dist,
+        ty: Math.sin(angle) * dist - 12,
+        rotate: (i % 2 === 0 ? 1 : -1) * (120 + (i % 3) * 25),
         size,
         color: palette[i % palette.length],
         delay: (i % 3) * 0.015,
@@ -91,37 +109,19 @@ function getParticles(
     });
   }
 
-  if (variant === 'card') {
-    return Array.from({ length: 14 }, (_, i) => {
-      const angle = (i / 14) * Math.PI * 2 + (i % 2 === 0 ? 0.07 : -0.05);
-      const dist = 54 + (i % 3) * 28;
-      const size = i % 3 === 0 ? 18 : i % 2 === 0 ? 13 : 9;
-      return {
-        id: i,
-        tx: Math.cos(angle) * dist,
-        ty: Math.sin(angle) * dist - 14,
-        rotate: (i % 2 === 0 ? 1 : -1) * (135 + (i % 3) * 30),
-        size,
-        color: palette[i % palette.length],
-        delay: (i % 4) * 0.018,
-        isDot: i % 4 === 3,
-      };
-    });
-  }
-
   // Grand 'spell' burst
-  return Array.from({ length: 18 }, (_, i) => {
-    const angle = (i / 18) * Math.PI * 2 + (i % 2 === 0 ? 0.08 : -0.06);
-    const dist = 86 + (i % 3) * 48;
-    const size = i % 3 === 0 ? 24 : i % 2 === 0 ? 17 : 12;
+  return Array.from({ length: 14 }, (_, i) => {
+    const angle = (i / 14) * Math.PI * 2 + (i % 2 === 0 ? 0.08 : -0.06);
+    const dist = 76 + (i % 3) * 40;
+    const size = i % 3 === 0 ? 22 : i % 2 === 0 ? 16 : 11;
     return {
       id: i,
       tx: Math.cos(angle) * dist,
-      ty: Math.sin(angle) * dist - 18,
-      rotate: (i % 2 === 0 ? 1 : -1) * (140 + (i % 4) * 35),
+      ty: Math.sin(angle) * dist - 16,
+      rotate: (i % 2 === 0 ? 1 : -1) * (130 + (i % 4) * 30),
       size,
       color: palette[i % palette.length],
-      delay: (i % 4) * 0.022,
+      delay: (i % 3) * 0.018,
       isDot: false,
     };
   });
@@ -136,10 +136,10 @@ const BurstCluster: React.FC<{
   wandRingColor?: string;
 }> = ({ x, y, variant, accent, wandPalette, wandRingColor }) => {
   const particles = getParticles(variant, accent, wandPalette);
-  const ringSize = variant === 'spell' ? 92 : variant === 'card' ? 68 : 40;
-  const ringScale = variant === 'spell' ? 3.1 : variant === 'card' ? 2.45 : 2.15;
+  const ringSize = variant === 'spell' ? 84 : variant === 'card' ? 62 : 36;
+  const ringScale = variant === 'spell' ? 2.8 : variant === 'card' ? 2.3 : 2.0;
   const ringColor = accent || wandRingColor || '#FFE17D';
-  const duration = variant === 'spell' ? 0.92 : variant === 'card' ? 0.7 : 0.48;
+  const duration = variant === 'spell' ? 0.78 : variant === 'card' ? 0.6 : 0.42;
 
   return (
     <div style={{ left: x, top: y }} className="absolute w-0 h-0">
@@ -153,12 +153,11 @@ const BurstCluster: React.FC<{
           width: `${ringSize}px`,
           height: `${ringSize}px`,
           borderColor: ringColor,
-          boxShadow: `0 0 22px ${ringColor}B3`,
         }}
         className="absolute -translate-x-1/2 -translate-y-1/2 rounded-full border-[2.5px]"
       />
 
-      {/* Radiating twinkling 4-point stars & fairy dots */}
+      {/* Radiating twinkling 4-point stars & fairy dots (pure GPU transform/opacity) */}
       {particles.map((p) =>
         p.isDot ? (
           <motion.span
@@ -181,7 +180,6 @@ const BurstCluster: React.FC<{
               marginLeft: `-${p.size / 2}px`,
               marginTop: `-${p.size / 2}px`,
               backgroundColor: p.color,
-              boxShadow: `0 0 8px ${p.color}`,
             }}
             className="absolute left-0 top-0 rounded-full"
           />
@@ -194,7 +192,7 @@ const BurstCluster: React.FC<{
             animate={{
               x: p.tx,
               y: p.ty,
-              scale: [0.45, 1.2, 0],
+              scale: [0.45, 1.15, 0],
               opacity: [1, 1, 0],
               rotate: p.rotate,
             }}
@@ -208,7 +206,6 @@ const BurstCluster: React.FC<{
               height: `${p.size}px`,
               marginLeft: `-${p.size / 2}px`,
               marginTop: `-${p.size / 2}px`,
-              filter: `drop-shadow(0 0 6px ${p.color})`,
             }}
             className="absolute left-0 top-0"
           >

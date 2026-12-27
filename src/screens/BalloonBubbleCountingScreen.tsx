@@ -7,7 +7,7 @@ import { AdMobBanner } from '../components/AdMobBanner';
 import { GameHeroBanner } from '../components/GameHeroBanner';
 import { triggerCelebration } from '../components/ConfettiExplosion';
 import { recordMissionProgress } from '../services/storage';
-import balloonPopHero from '../assets/images/ui_8d_balloon_pop_1797424483228.jpg';
+import balloonPopHero from '../assets/images/live_balloon_monkey_8d_1798358837337.jpg';
 
 interface BalloonBubbleCountingScreenProps {
   onBack: () => void;
@@ -82,8 +82,10 @@ export const BalloonBubbleCountingScreen: React.FC<BalloonBubbleCountingScreenPr
   const [roundWon, setRoundWon] = useState<boolean>(false);
   const [wrongId, setWrongId] = useState<number | null>(null);
   const [hintBanner, setHintBanner] = useState<string>(
-    'Pop the bouncy balloons and bubbles in order: 1, 2, 3...'
+    'Ginti se balloons aur bubbles phodo: 1, 2, 3...'
   );
+  const [replayCount, setReplayCount] = useState<number>(0);
+  const [pulseHint, setPulseHint] = useState<boolean>(false);
   const [items, setItems] = useState<FloatingItem[]>([]);
   const [sparks, setSparks] = useState<PopSpark[]>([]);
   const rafRef = useRef<number | null>(null);
@@ -146,15 +148,15 @@ export const BalloonBubbleCountingScreen: React.FC<BalloonBubbleCountingScreenPr
       setWrongId(null);
 
       if (nextMode === 'order') {
-        const msg = `Pop in order from 1 to ${nextLimit}! Tap number 1 first!`;
+        const msg = `1 se ${nextLimit} tak order mein phodo! Pehle number 1 dabao!`;
         setHintBanner(msg);
         speakText(msg, { pitch: 1.24, rate: 0.98 });
       } else if (nextMode === 'bounce_party') {
-        const msg = `Bounce Party! Pop ${goal} balloons & catch the Golden Star!`;
+        const msg = `Bounce Party! ${goal} balloons phodo aur Golden Star pakdo!`;
         setHintBanner(msg);
         speakText(msg, { pitch: 1.24, rate: 0.98 });
       } else {
-        const msg = `Count and pop ${goal} bouncy balloons or bubbles!`;
+        const msg = `Ginti karo aur ${goal} balloons ya bubbles phodo!`;
         setHintBanner(msg);
         speakText(msg, { pitch: 1.24, rate: 0.98 });
       }
@@ -171,7 +173,11 @@ export const BalloonBubbleCountingScreen: React.FC<BalloonBubbleCountingScreenPr
   useEffect(() => {
     let lastTime = performance.now();
     const tick = (now: number) => {
-      const dt = Math.min(32, now - lastTime) / 16.67;
+      if (now - lastTime < 28) {
+        rafRef.current = window.requestAnimationFrame(tick);
+        return;
+      }
+      const dt = Math.min(48, now - lastTime) / 16.67;
       lastTime = now;
 
       setItems((prev) => {
@@ -296,8 +302,9 @@ export const BalloonBubbleCountingScreen: React.FC<BalloonBubbleCountingScreenPr
       sounds.playCartoonBoing();
       setCombo(0);
       setWrongId(item.id);
-      setHintBanner(`Find number ${nextExpected} (${NUMBER_WORDS[nextExpected] || nextExpected}) next!`);
-      speakText(`Oops! Tap number ${nextExpected}!`, { pitch: 1.24, rate: 1.0 });
+      setPulseHint(true);
+      setHintBanner(`Ab number ${nextExpected} (${NUMBER_WORDS[nextExpected] || nextExpected}) dhoondho!`);
+      speakText(`Arre nahi! Ab number ${nextExpected} par tap karo!`, { pitch: 1.24, rate: 1.0 });
       window.setTimeout(() => setWrongId(null), 500);
       return;
     }
@@ -313,8 +320,16 @@ export const BalloonBubbleCountingScreen: React.FC<BalloonBubbleCountingScreenPr
     setItems((prev) => prev.map((it) => (it.id === item.id ? { ...it, popped: true } : it)));
     setPoppedInRound(nextCount);
     setPoppedNumbers((prev) => [...prev, spokenNum]);
-    setStarsEarnedRound((s) => s + starGain);
-    setCombo((c) => c + 1);
+    const nextCombo = combo + 1;
+    const isStreakBonus = nextCombo > 0 && nextCombo % 5 === 0;
+    const totalGain = starGain + (isStreakBonus ? 3 : 0);
+    setStarsEarnedRound((s) => s + totalGain);
+    setCombo(nextCombo);
+    setPulseHint(false);
+    if (isStreakBonus) {
+      onStarEarned(3);
+      speakText(`Wah! ${nextCombo} combo streak! Plus 3 bonus stars!`, { pitch: 1.25, rate: 1.0 });
+    }
 
     const sparkId = Date.now() + item.id;
     setSparks((prev) => [
@@ -372,9 +387,9 @@ export const BalloonBubbleCountingScreen: React.FC<BalloonBubbleCountingScreenPr
       if (mode === 'order') {
         const upcoming = nextExpected + 1;
         setNextExpected(upcoming);
-        setHintBanner(`Great! Now pop number ${upcoming}!`);
+        setHintBanner(`Shabash! Ab number ${upcoming} phodo!`);
       } else {
-        setHintBanner(`Count: ${nextCount} of ${targetGoal} popped!`);
+        setHintBanner(`Ginti: ${nextCount} / ${targetGoal} done!`);
       }
     }
   };
@@ -484,13 +499,33 @@ export const BalloonBubbleCountingScreen: React.FC<BalloonBubbleCountingScreenPr
       <div className="bg-white/95 rounded-2xl px-3 py-2 border-2 border-amber-300 space-y-1.5 shadow-xs shrink-0">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs sm:text-sm font-black text-slate-800">{hintBanner}</span>
-          <button
-            onClick={() => speakText(hintBanner, { pitch: 1.24, rate: 0.98 })}
-            className="w-8 h-8 rounded-xl bg-amber-100 text-amber-900 flex items-center justify-center shrink-0 cursor-pointer"
-            aria-label="Speak prompt"
-          >
-            <Volume2 className="w-4 h-4" />
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {mode === 'order' && !roundWon && (
+              <button
+                type="button"
+                onClick={() => {
+                  sounds.playChime();
+                  setPulseHint(true);
+                  speakText(`Hint! Glowing number ${nextExpected} (${NUMBER_WORDS[nextExpected] || nextExpected}) par tap karo!`, { pitch: 1.24, rate: 0.98 });
+                }}
+                className={`h-8 px-2.5 rounded-xl text-[11px] font-black flex items-center gap-1 cursor-pointer border transition-colors ${
+                  pulseHint
+                    ? 'bg-amber-400 text-amber-950 border-amber-600 animate-pulse'
+                    : 'bg-amber-100 text-amber-900 border-amber-300'
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Hint</span>
+              </button>
+            )}
+            <button
+              onClick={() => speakText(hintBanner, { pitch: 1.24, rate: 0.98 })}
+              className="w-8 h-8 rounded-xl bg-sky-100 text-sky-900 flex items-center justify-center shrink-0 cursor-pointer border border-sky-200"
+              aria-label="Speak prompt"
+            >
+              <Volume2 className="w-4 h-4" />
+            </button>
+          </div>
         </div>
 
         {/* Visual Number Counting Track */}
@@ -519,11 +554,14 @@ export const BalloonBubbleCountingScreen: React.FC<BalloonBubbleCountingScreenPr
       </div>
 
       {/* Interactive Sky & Bubble Playfield */}
-      <div className="relative flex-1 min-h-[300px] rounded-3xl bg-gradient-to-b from-sky-300/65 via-cyan-200/55 to-emerald-100/75 border-4 border-white shadow-inner overflow-hidden">
-        {/* Decorative sun & clouds */}
-        <div className="absolute top-3 right-5 text-4xl opacity-85 pointer-events-none">☀️</div>
-        <div className="absolute top-5 left-6 text-3xl opacity-75 pointer-events-none">☁️</div>
-        <div className="absolute top-12 left-1/2 text-2xl opacity-65 pointer-events-none">☁️</div>
+      <div className="relative flex-1 min-h-[300px] rounded-3xl bg-sky-100 border-4 border-white shadow-inner overflow-hidden">
+        <img
+          src={balloonPopHero}
+          alt="Sunny live cartoon balloon meadow backdrop"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 w-full h-full object-cover opacity-35 pointer-events-none select-none"
+        />
+        <div className="absolute inset-0 bg-gradient-to-b from-sky-200/55 via-cyan-100/35 to-emerald-100/55 pointer-events-none" />
 
         {/* Floating Bouncy Balloons & Soap Bubbles */}
         {items.map((item) => {
@@ -593,7 +631,7 @@ export const BalloonBubbleCountingScreen: React.FC<BalloonBubbleCountingScreenPr
                       ? 'radial-gradient(circle at 30% 25%, rgba(255,255,255,0.95), rgba(253,224,71,0.72) 55%, rgba(245,158,11,0.55))'
                       : 'radial-gradient(circle at 30% 25%, rgba(255,255,255,0.92), rgba(125,211,252,0.45) 55%, rgba(244,114,182,0.35))',
                   }}
-                  className={`w-full h-full rounded-full border-2 shadow-md flex flex-col items-center justify-center relative backdrop-blur-[1px] ${
+                  className={`w-full h-full rounded-full border-2 shadow-md flex flex-col items-center justify-center relative ${
                     item.isGolden
                       ? 'border-amber-200 ring-3 ring-amber-300'
                       : isNextTarget
@@ -629,24 +667,28 @@ export const BalloonBubbleCountingScreen: React.FC<BalloonBubbleCountingScreenPr
 
         {/* Round Victory Overlay Card */}
         {roundWon && (
-          <div className="absolute inset-0 bg-slate-900/35 backdrop-blur-[2px] flex items-center justify-center p-4 z-20">
+          <div className="absolute inset-0 bg-slate-900/45 flex items-center justify-center p-4 z-20">
             <div className="bg-white rounded-3xl p-5 max-w-xs w-full border-4 border-amber-300 shadow-2xl text-center space-y-3">
               <div className="w-16 h-16 rounded-2xl bg-amber-100 mx-auto flex items-center justify-center text-4xl">
                 <Trophy className="w-9 h-9 text-amber-500" />
               </div>
-              <h2 className="text-lg font-black text-slate-800">Counting Superstar!</h2>
+              <h2 className="text-lg font-black text-slate-800">Shabash Counting Superstar!</h2>
               <p className="text-xs font-bold text-slate-600">
-                You popped all the bouncy balloons &amp; bubbles and earned +{starsEarnedRound} stars!
+                Saare bouncy balloons phod diye! +{starsEarnedRound} stars mile!
               </p>
               <button
                 onClick={() => {
                   sounds.playPop();
+                  const nextReplay = replayCount + 1;
+                  setReplayCount(nextReplay);
+                  onStarEarned(5);
+                  speakText('Replay bonus! Plus 5 stars! Chalo naya round khelte hain!', { pitch: 1.24, rate: 1.0 });
                   startRound(mode, maxNumber);
                 }}
                 className="cartoon-btn-3d w-full py-2.5 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-black text-sm border-b-3 border-emerald-800 flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <Sparkles className="w-4 h-4" />
-                <span>Play Next Round!</span>
+                <span>Next Round (+5 ★ Bonus)</span>
               </button>
             </div>
           </div>

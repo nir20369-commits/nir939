@@ -1,7 +1,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Play, X, Sparkles, CheckCircle2, ShieldCheck, Zap } from 'lucide-react';
-import { adMobService, FAMILY_AD_CREATIVES, FamilyAdCreative } from '../services/adMobService';
+import {
+  adMobService,
+  FAMILY_AD_CREATIVES,
+  FamilyAdCreative,
+  getChildSafeAdRequestConfig,
+} from '../services/adMobService';
 import { sounds } from '../services/soundEffects';
 import { SpringModalOverlay, SpringModalPanel, BOUNCY_TAP_SPRING, BOUNCY_CARD_SPRING } from './SpringMotion';
 import dailyBoostChestImg from '../assets/images/daily_boost_chest_promax_1797762060319.jpg';
@@ -67,16 +72,31 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
     setCountdown(5);
   };
 
+  const slotId = adMobService.getUnitIds().rewardedSlotId;
+  const isTestUnit = slotId.includes('3940256099942544');
+  const policyFlags = getChildSafeAdRequestConfig();
+
   return (
     <SpringModalOverlay
       isOpen={isOpen}
       onBackdropClick={!isPlaying ? onClose : undefined}
       backdropClassName="bg-[#1A2438]/72 backdrop-blur-sm"
     >
-      <SpringModalPanel className="bg-white rounded-[28px] p-5 sm:p-6 max-w-sm w-full border border-[#DCE6F7] shadow-2xl relative text-center space-y-4">
+      <SpringModalPanel
+        data-ad-slot={slotId}
+        data-ad-format="rewarded"
+        data-ad-test-mode={isTestUnit ? 'true' : 'false'}
+        data-npa={policyFlags.npa}
+        data-tag-for-child-directed-treatment={policyFlags.tag_for_child_directed_treatment}
+        data-tag-for-under-age-of-consent={policyFlags.tag_for_under_age_of_consent}
+        data-max-rating={policyFlags.max_ad_content_rating}
+        data-coppa-compliant="true"
+        data-designed-for-families="true"
+        className="bg-white rounded-[28px] p-5 sm:p-6 max-w-sm w-full border border-[#DCE6F7] shadow-2xl relative text-center space-y-4"
+      >
         <div className="flex items-center justify-center gap-1.5 text-[11px] font-extrabold text-[#2E8B57] bg-[#E3F6E8] px-3 py-1 rounded-full border border-[#BBE8C7] w-fit mx-auto">
           <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
-          <span>COPPA Safe · Non-Personalized</span>
+          <span>{isTestUnit ? 'Test Ad · ' : ''}COPPA Safe · Non-Personalized</span>
         </div>
 
         {/* Close button */}

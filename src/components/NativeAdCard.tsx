@@ -68,35 +68,44 @@ export const NativeAdCard: React.FC<NativeAdCardProps> = ({ className = '' }) =>
       <div
         data-ad-format="native"
         data-ad-slot={slotId}
+        data-ad-test-mode={slotId.includes('3940256099942544') ? 'true' : 'false'}
         data-npa={policyFlags.npa}
-        className={`ui-8d-card w-full rounded-[24px] border border-white/95 overflow-hidden select-none ${className}`}
+        data-tag-for-child-directed-treatment={policyFlags.tag_for_child_directed_treatment}
+        data-tag-for-under-age-of-consent={policyFlags.tag_for_under_age_of_consent}
+        data-max-rating={policyFlags.max_ad_content_rating}
+        data-coppa-compliant="true"
+        data-designed-for-families="true"
+        className={`ui-8d-card w-full rounded-[22px] border-2 border-[#D5E3F8] overflow-hidden select-none ${className}`}
       >
-        <div className="flex items-center justify-between px-4 py-2 bg-[#F5F9FF]/90 border-b border-[#E6EEF9] text-[11px] font-bold text-[#64748B]">
-          <span className="inline-flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-[#9274E8]" />
-            Sponsored · Family-Safe Native Ad
+        <div className="flex items-center justify-between gap-2 px-4 py-2 bg-[#F4F8FF] border-b border-[#E2ECFA] text-[11px] font-bold text-[#435775]">
+          <span className="inline-flex items-center gap-1.5 min-w-0">
+            <span className="px-1.5 py-0.5 rounded-md bg-white border border-[#C6DDFC] text-[10px] font-extrabold text-[#1D4ED8] shrink-0">
+              {slotId.includes('3940256099942544') ? 'Test Ad' : 'Ad'}
+            </span>
+            <Sparkles className="w-3.5 h-3.5 text-[#7C3AED] shrink-0" />
+            <span className="truncate">Sponsored · Family-Safe Native</span>
           </span>
-          <span className="inline-flex items-center gap-1 text-[#2E8B57] font-extrabold">
+          <span className="inline-flex items-center gap-1 text-[#15803D] font-extrabold">
             <ShieldCheck className="w-3.5 h-3.5" />
             G-Rated · COPPA
           </span>
         </div>
 
         <div className="p-4 sm:p-5 flex flex-col sm:flex-row items-center gap-4">
-          <div className="w-full sm:w-44 aspect-[16/10] rounded-[16px] overflow-hidden bg-[#DCEEFF] border border-[#DCE6F7] shrink-0">
+          <div className="w-full sm:w-44 aspect-[16/10] rounded-[15px] overflow-hidden bg-[#DCEEFF] border border-[#D4E2F6] shrink-0">
             <img
               src={creative.image}
               alt={creative.title}
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover object-center"
+              className="w-full h-full object-cover object-center contrast-[1.04]"
             />
           </div>
 
           <div className="flex-1 min-w-0 text-center sm:text-left space-y-1">
-            <h4 className="text-base sm:text-lg font-extrabold text-[#263650] leading-tight">
+            <h4 className="text-base sm:text-lg font-extrabold text-[#111F38] leading-tight">
               {creative.title}
             </h4>
-            <p className="text-xs sm:text-sm font-semibold text-[#77859A]">
+            <p className="text-xs sm:text-sm font-semibold text-[#435775]">
               {creative.subtitle} · Non-personalized child-safe recommendation.
             </p>
           </div>
@@ -104,7 +113,7 @@ export const NativeAdCard: React.FC<NativeAdCardProps> = ({ className = '' }) =>
           <button
             type="button"
             onClick={openGate}
-            className="cartoon-btn-3d min-h-[48px] px-5 py-2.5 rounded-[16px] bg-gradient-to-b from-[#4C91E8] to-[#3A7FD6] text-white font-extrabold text-xs sm:text-sm border-b-[3px] border-b-[#2B64B0] inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
+            className="cartoon-btn-3d min-h-[46px] px-5 py-2.5 rounded-[14px] bg-gradient-to-b from-[#3B82F6] to-[#2563EB] text-white font-extrabold text-xs sm:text-sm border-b-[3px] border-b-[#1D4ED8] inline-flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0"
           >
             <Lock className="w-4 h-4" />
             <span>Parent Info</span>

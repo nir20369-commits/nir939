@@ -136,6 +136,11 @@ export const RewardsScreen: React.FC<RewardsScreenProps> = ({
   const [adsEnabled, setAdsEnabled] = useState(() => adMobService.getAdsEnabled());
   const [boostRemainingSec, setBoostRemainingSec] = useState(0);
   const [isBonusChestOpen, setIsBonusChestOpen] = useState(false);
+  const [bonusChestConfig, setBonusChestConfig] = useState({
+    rewardTitle: '50 Bonus Stars + 10m 2× Stars',
+    rewardStars: 50,
+    boostMinutes: 10,
+  });
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -601,21 +606,44 @@ export const RewardsScreen: React.FC<RewardsScreenProps> = ({
                           </p>
                         </div>
                       </div>
-                      <motion.button
-                        type="button"
-                        whileHover={{ scale: 1.02, y: -1 }}
-                        whileTap={{ scale: 0.96 }}
-                        onClick={() => {
-                          sounds.playPop();
-                          setIsBonusChestOpen(true);
-                        }}
-                        className="cartoon-btn-3d w-full min-h-[46px] px-4 py-2.5 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 hover:from-amber-200 hover:to-amber-400 text-amber-950 font-black text-xs sm:text-sm border border-amber-300 border-b-[3px] border-b-amber-700 shadow-sm flex items-center justify-center gap-2 cursor-pointer"
-                      >
-                        <Play className="w-4 h-4 fill-amber-950 shrink-0" />
-                        <span>
-                          {boostRemainingSec > 0 ? 'Extend 2× + 50 ★' : 'Open Bonus Chest (+50 ★)'}
-                        </span>
-                      </motion.button>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <motion.button
+                          type="button"
+                          whileHover={{ scale: 1.02, y: -1 }}
+                          whileTap={{ scale: 0.96 }}
+                          onClick={() => {
+                            sounds.playPop();
+                            setBonusChestConfig({
+                              rewardTitle: '50 Bonus Stars + 10m 2× Stars',
+                              rewardStars: 50,
+                              boostMinutes: 10,
+                            });
+                            setIsBonusChestOpen(true);
+                          }}
+                          className="cartoon-btn-3d w-full min-h-[44px] px-3 py-2 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950 font-black text-xs border-b-[3px] border-b-amber-700 shadow-sm flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                        >
+                          <Play className="w-3.5 h-3.5 fill-amber-950 shrink-0" />
+                          <span>+50 ★ &amp; 10m 2×</span>
+                        </motion.button>
+                        <motion.button
+                          type="button"
+                          whileHover={{ scale: 1.02, y: -1 }}
+                          whileTap={{ scale: 0.96 }}
+                          onClick={() => {
+                            sounds.playPop();
+                            setBonusChestConfig({
+                              rewardTitle: '100 Super Stars + 15m 2× Stars',
+                              rewardStars: 100,
+                              boostMinutes: 15,
+                            });
+                            setIsBonusChestOpen(true);
+                          }}
+                          className="cartoon-btn-3d w-full min-h-[44px] px-3 py-2 rounded-2xl bg-gradient-to-b from-violet-500 to-indigo-600 text-white font-black text-xs border-b-[3px] border-b-indigo-800 shadow-sm flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
+                        >
+                          <Zap className="w-3.5 h-3.5 fill-yellow-300 text-yellow-200 shrink-0" />
+                          <span>+100 ★ &amp; 15m 2×</span>
+                        </motion.button>
+                      </div>
                     </div>
                   )}
 
@@ -1073,9 +1101,9 @@ export const RewardsScreen: React.FC<RewardsScreenProps> = ({
         isOpen={isBonusChestOpen}
         onClose={() => setIsBonusChestOpen(false)}
         onRewardEarned={handleRewardedChestClaim}
-        rewardTitle="50 Bonus Stars + 10m 2× Stars"
-        rewardStars={50}
-        boostMinutes={10}
+        rewardTitle={bonusChestConfig.rewardTitle}
+        rewardStars={bonusChestConfig.rewardStars}
+        boostMinutes={bonusChestConfig.boostMinutes}
       />
     </div>
   );

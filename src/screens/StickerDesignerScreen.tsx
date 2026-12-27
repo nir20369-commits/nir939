@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { AdMobBanner } from '../components/AdMobBanner';
 import { GameHeroBanner } from '../components/GameHeroBanner';
-import stickerStudioHero from '../assets/images/ui_8d_sticker_studio_1797424482538.jpg';
+import stickerUnicornLiveHero from '../assets/images/studio_sticker_unicorn_live_1798357823177.jpg';
 import {
   ArrowLeft,
   Sparkles,
@@ -224,7 +224,7 @@ export const StickerDesignerScreen: React.FC<StickerDesignerScreenProps> = ({
     setColorIdx(randColorIdx);
     setCustomName(`${randAcc.label} ${randBase.name}`);
     triggerPreviewBounce();
-    speakText(`Ta-da! ${randAcc.label} ${randBase.name}!`);
+    speakText(`Ta-da! Naya sticker ready hai: ${randAcc.label} ${randBase.name}!`);
   };
 
   const handleSaveSticker = () => {
@@ -255,14 +255,14 @@ export const StickerDesignerScreen: React.FC<StickerDesignerScreenProps> = ({
     setSavedStickers(updated);
     sounds.playMissionCompleteCheer();
     onStarEarned(5);
-    setJustSavedMsg(`Saved "${newSticker.name}"! Added to your Sticker Album & Coloring Book! +5 ⭐`);
+    setJustSavedMsg(`Wah! "${newSticker.name}" save ho gaya! Album & Coloring Book mein ready! +5 ⭐`);
     triggerCelebration({
-      title: 'Custom Sticker Created!',
-      subtitle: `"${newSticker.name}" is ready in your Sticker Album & Coloring Studio!`,
+      title: 'Custom Sticker Ready!',
+      subtitle: `"${newSticker.name}" ab Sticker Album aur Coloring Book mein milega!`,
       icon: activeBase.emoji,
       stars: 5,
     });
-    speakText(`Awesome! You designed a ${newSticker.name} sticker!`);
+    speakText(`Shabash! Tumhara ${newSticker.name} sticker save ho gaya!`);
     window.setTimeout(() => setJustSavedMsg(null), 4000);
   };
 
@@ -286,12 +286,12 @@ export const StickerDesignerScreen: React.FC<StickerDesignerScreenProps> = ({
       {/* 3D Cartoon Hero Banner */}
       <GameHeroBanner
         compact
-        imageSrc={stickerStudioHero}
-        imageAlt="3D sticker craft studio with colorful cartoon badges and sparkles"
-        kicker="MAKE YOUR OWN STICKERS"
+        imageSrc={stickerUnicornLiveHero}
+        imageAlt="3D pastel unicorn waving a glowing star wand surrounded by jewel stickers"
+        kicker="LIVE 8D STICKER MAKER"
         title="Custom Sticker Designer"
-        subtitle="Mix cute characters, hats, frames, and sparkles to craft your own stickers!"
-        voiceGuide="Welcome to Custom Sticker Designer! Pick a character, add a sparkly frame, and tap Save!"
+        subtitle="Character chuno, hat lagao, aur apna magical sticker banao!"
+        voiceGuide="Custom Sticker Designer mein swagat hai! Character aur sparkly frame chuno aur Save dabao!"
         borderClassName="border-fuchsia-200"
         bgClassName="bg-gradient-to-br from-fuchsia-100 to-pink-200"
         rightSlot={

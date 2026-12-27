@@ -6,11 +6,11 @@ import firebaseConfig from '../firebase-applet-config.json';
 const app = initializeApp(firebaseConfig);
 
 // CRITICAL: Pass firestoreDatabaseId explicitly to connect to the provisioned Enterprise database.
-// Auto-detect buffering proxies while keeping fast streaming first to prevent 10s handshake stalls.
+// Force long-polling to avoid 10s WebChannel streaming hangs inside sandboxed iframes, proxies, and Android WebView.
 export const db = initializeFirestore(
   app,
   {
-    experimentalAutoDetectLongPolling: true,
+    experimentalForceLongPolling: true,
     ignoreUndefinedProperties: true,
   },
   firebaseConfig.firestoreDatabaseId
@@ -71,33 +71,40 @@ export function handleFirestoreError(
   throw new Error(JSON.stringify(errInfo));
 }
 
-// Validate Firestore connectivity on app startup
+// Validate Firestore connectivity on app startup without triggering spurious 10s offline stalls
 async function testConnection() {
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
     return;
   }
+
+  // Fast REST probe verifies network reachability and config validity in <4s
+  let probeStatus: number | null = null;
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
-  } catch (error) {
-    // permission-denied means the Firestore backend responded properly over the network
-    const code = (error as { code?: string })?.code;
-    if (code === 'permission-denied') return;
-    if (error instanceof Error && error.message.includes('the client is offline')) {
-      // Verify via fast HTTPS REST probe before concluding configuration is invalid
-      try {
-        const controller = new AbortController();
-        const timer = window.setTimeout(() => controller.abort(), 3500);
-        const probeUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/${firebaseConfig.firestoreDatabaseId}/documents/test/connection?key=${firebaseConfig.apiKey}`;
-        const res = await fetch(probeUrl, { signal: controller.signal });
-        window.clearTimeout(timer);
-        // 403 or 200 confirms valid project, databaseId, and API key
-        if (res.status === 403 || res.status === 200) return;
-      } catch {
-        // Network blocked/offline — app continues working seamlessly with local persistence
-        return;
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 4000);
+    const probeUrl = `https://firestore.googleapis.com/v1/projects/${firebaseConfig.projectId}/databases/${firebaseConfig.firestoreDatabaseId}/documents/test/connection?key=${firebaseConfig.apiKey}`;
+    const res = await fetch(probeUrl, { signal: controller.signal });
+    window.clearTimeout(timer);
+    probeStatus = res.status;
+  } catch {
+    // Device or sandbox cannot reach Firestore right now — operate seamlessly with local persistence
+    return;
+  }
+
+  // Only invoke the SDK server check when the endpoint actually responded
+  if (probeStatus === 200 || probeStatus === 403) {
+    try {
+      await getDocFromServer(doc(db, 'test', 'connection'));
+    } catch (error) {
+      // permission-denied (403) confirms the Firestore backend is live and security rules are active
+      const code = (error as { code?: string })?.code;
+      if (code === 'permission-denied' || code === 'unavailable') return;
+      if (error instanceof Error && error.message.includes('the client is offline')) {
+        console.error('Please check your Firebase configuration.');
       }
-      console.error('Please check your Firebase configuration.');
     }
+  } else {
+    console.error('Please check your Firebase configuration.');
   }
 }
 testConnection();

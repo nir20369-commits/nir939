@@ -27,6 +27,12 @@ import poemButterflyImg from '../assets/images/poem_butterfly_garden_17975018589
 import storyMagicPaintbrushImg from '../assets/images/story_magic_paintbrush_1797502469396.jpg';
 import storyBraveDolphinImg from '../assets/images/story_brave_dolphin_1797502469214.jpg';
 import storyGoldenMangoTreeImg from '../assets/images/story_golden_mango_tree_1797502468678.jpg';
+import woodcutterHonestAxesImg from '../assets/images/story_woodcutter_honest_axes_1798123149107.jpg';
+import storyFoxGrapesBasketImg from '../assets/images/story_fox_grapes_basket_1798123144305.jpg';
+import storyAppuRainbowSprayImg from '../assets/images/story_appu_rainbow_spray_1798123145233.jpg';
+import storyMimiRainbowBridgeImg from '../assets/images/story_mimi_rainbow_bridge_1798123144767.jpg';
+import storyDolphinTurtleCoveImg from '../assets/images/story_dolphin_turtle_cove_1798123145048.jpg';
+import storyMangoOrchardShareImg from '../assets/images/story_mango_orchard_share_1798123145735.jpg';
 import type { StorySvgSceneId } from '../components/StorySceneIllustration';
 import type { VoiceCharacterRole } from '../services/soundEffects';
 
@@ -716,7 +722,7 @@ export const KIDS_STORIES: KidsStory[] = [
     pageVisuals: [
       { pageImage: woodcutterRiverDropImg, sceneEmoji: '🪓💧😮', soundCue: 'pop' },
       { pageImage: honestWoodcutterImg, sceneEmoji: '✨🪓🌊', soundCue: 'chime' },
-      { pageImage: honestWoodcutterImg, imageClassName: 'object-left scale-110', sceneEmoji: '🙋‍♂️✅🪓', soundCue: 'pop' },
+      { pageImage: woodcutterHonestAxesImg, sceneEmoji: '🙋‍♂️✅🪓', soundCue: 'pop' },
       { pageImage: woodcutterGiftImg, sceneEmoji: '🌟💖🏆', soundCue: 'chime' },
     ],
     translations: {
@@ -868,10 +874,10 @@ export const KIDS_STORIES: KidsStory[] = [
     gradient: 'from-orange-100 via-amber-100 to-lime-100',
     castRoles: ['narrator', 'ants', 'grasshopper'],
     pageVisuals: [
-      { pageImage: antsHarvestImg, sceneEmoji: '🐜🌾🏡', soundCue: 'pop' },
-      { pageImage: antsHarvestImg, imageClassName: 'object-right scale-115', sceneEmoji: '🦗🎵🍂', soundCue: 'chime' },
-      { pageImage: antsWarmFeastImg, imageClassName: 'object-left scale-115', sceneEmoji: '❄️🌳🕯️', soundCue: 'pop' },
-      { pageImage: antsWarmFeastImg, sceneEmoji: '🍲🤝❤️', soundCue: 'chime' },
+      { pageImage: antsHarvestImg, imageClassName: 'object-left', sceneEmoji: '🐜🌾🏡', soundCue: 'pop' },
+      { pageImage: antsHarvestImg, imageClassName: 'object-right', sceneEmoji: '🦗🎵🍂', soundCue: 'chime' },
+      { pageImage: antsWarmFeastImg, imageClassName: 'object-left', sceneEmoji: '❄️🌳🕯️', soundCue: 'pop' },
+      { pageImage: antsWarmFeastImg, imageClassName: 'object-right', sceneEmoji: '🍲🤝❤️', soundCue: 'chime' },
     ],
     translations: {
       en: {
@@ -1022,10 +1028,10 @@ export const KIDS_STORIES: KidsStory[] = [
     gradient: 'from-amber-100 via-purple-100 to-emerald-100',
     castRoles: ['narrator', 'fox', 'crow'],
     pageVisuals: [
-      { pageImage: storyCleverFoxImg, sceneEmoji: '🦊🍇☀️', soundCue: 'pop' },
-      { pageImage: storyCleverFoxImg, imageClassName: 'object-top scale-115', sceneEmoji: '🍇✨👀', soundCue: 'pop' },
-      { pageImage: storyCleverFoxImg, imageClassName: 'object-center scale-110', sceneEmoji: '🦊🧺💡', soundCue: 'bird' },
-      { pageImage: storyCleverFoxImg, imageClassName: 'object-bottom scale-105', sceneEmoji: '🎉🍇🦊', soundCue: 'chime' },
+      { pageImage: storyCleverFoxImg, imageClassName: 'object-center', sceneEmoji: '🦊🍇☀️', soundCue: 'pop' },
+      { pageImage: storyCleverFoxImg, imageClassName: 'object-top', sceneEmoji: '🍇✨👀', soundCue: 'pop' },
+      { pageImage: storyFoxGrapesBasketImg, imageClassName: 'object-center', sceneEmoji: '🦊🧺💡', soundCue: 'bird' },
+      { pageImage: storyFoxGrapesBasketImg, imageClassName: 'object-bottom', sceneEmoji: '🎉🍇🦊', soundCue: 'chime' },
     ],
     translations: {
       en: {
@@ -1176,10 +1182,10 @@ export const KIDS_STORIES: KidsStory[] = [
     gradient: 'from-sky-100 via-pink-100 to-emerald-100',
     castRoles: ['narrator', 'elephant', 'mouse'],
     pageVisuals: [
-      { pageImage: storyKindElephantImg, sceneEmoji: '🐘🌼🏡', soundCue: 'pop' },
-      { pageImage: storyKindElephantImg, imageClassName: 'object-left scale-115', sceneEmoji: '🦁🐿️💖', soundCue: 'pop' },
-      { pageImage: storyKindElephantImg, imageClassName: 'object-top scale-110', sceneEmoji: '🌈💧✨', soundCue: 'chime' },
-      { pageImage: storyKindElephantImg, imageClassName: 'object-right scale-110', sceneEmoji: '🦒🦓🎉', soundCue: 'chime' },
+      { pageImage: storyKindElephantImg, imageClassName: 'object-center', sceneEmoji: '🐘🌼🏡', soundCue: 'pop' },
+      { pageImage: storyKindElephantImg, imageClassName: 'object-left', sceneEmoji: '🦁🐿️💖', soundCue: 'pop' },
+      { pageImage: storyAppuRainbowSprayImg, imageClassName: 'object-center', sceneEmoji: '🌈💧✨', soundCue: 'chime' },
+      { pageImage: storyAppuRainbowSprayImg, imageClassName: 'object-top', sceneEmoji: '🦒🦓🎉', soundCue: 'chime' },
     ],
     translations: {
       en: {
@@ -1330,10 +1336,10 @@ export const KIDS_STORIES: KidsStory[] = [
     gradient: 'from-violet-100 via-pink-100 to-amber-100',
     castRoles: ['narrator', 'child', 'owl'],
     pageVisuals: [
-      { pageImage: storyMagicPaintbrushImg, sceneEmoji: '🎨🐰🏡', soundCue: 'pop' },
-      { pageImage: storyMagicPaintbrushImg, imageClassName: 'object-left scale-115', sceneEmoji: '🦉🖌️✨', soundCue: 'chime' },
-      { pageImage: storyMagicPaintbrushImg, imageClassName: 'object-top scale-110', sceneEmoji: '🌈🦋🌸', soundCue: 'bird' },
-      { pageImage: storyMagicPaintbrushImg, imageClassName: 'object-right scale-110', sceneEmoji: '🎉🌈💖', soundCue: 'chime' },
+      { pageImage: storyMagicPaintbrushImg, imageClassName: 'object-center', sceneEmoji: '🎨🐰🏡', soundCue: 'pop' },
+      { pageImage: storyMagicPaintbrushImg, imageClassName: 'object-left', sceneEmoji: '🦉🖌️✨', soundCue: 'chime' },
+      { pageImage: storyMimiRainbowBridgeImg, imageClassName: 'object-center', sceneEmoji: '🌈🦋🌸', soundCue: 'bird' },
+      { pageImage: storyMimiRainbowBridgeImg, imageClassName: 'object-top', sceneEmoji: '🎉🌈💖', soundCue: 'chime' },
     ],
     translations: {
       en: {
@@ -1484,10 +1490,10 @@ export const KIDS_STORIES: KidsStory[] = [
     gradient: 'from-cyan-100 via-sky-100 to-teal-100',
     castRoles: ['narrator', 'dolphin', 'tortoise'],
     pageVisuals: [
-      { pageImage: storyBraveDolphinImg, sceneEmoji: '🐬🌊🐠', soundCue: 'pop' },
-      { pageImage: storyBraveDolphinImg, imageClassName: 'object-left scale-115', sceneEmoji: '🐢🔍🪸', soundCue: 'pop' },
-      { pageImage: storyBraveDolphinImg, imageClassName: 'object-top scale-110', sceneEmoji: '🫧✨🐬', soundCue: 'chime' },
-      { pageImage: storyBraveDolphinImg, imageClassName: 'object-right scale-110', sceneEmoji: '🪸🎉🐢', soundCue: 'chime' },
+      { pageImage: storyBraveDolphinImg, imageClassName: 'object-center', sceneEmoji: '🐬🌊🐠', soundCue: 'pop' },
+      { pageImage: storyBraveDolphinImg, imageClassName: 'object-left', sceneEmoji: '🐢🔍🪸', soundCue: 'pop' },
+      { pageImage: storyDolphinTurtleCoveImg, imageClassName: 'object-center', sceneEmoji: '🫧✨🐬', soundCue: 'chime' },
+      { pageImage: storyDolphinTurtleCoveImg, imageClassName: 'object-right', sceneEmoji: '🪸🎉🐢', soundCue: 'chime' },
     ],
     translations: {
       en: {
@@ -1638,10 +1644,10 @@ export const KIDS_STORIES: KidsStory[] = [
     gradient: 'from-amber-100 via-lime-100 to-emerald-100',
     castRoles: ['narrator', 'sparrow', 'squirrel'],
     pageVisuals: [
-      { pageImage: storyGoldenMangoTreeImg, sceneEmoji: '🌳🥭☀️', soundCue: 'bird' },
-      { pageImage: storyGoldenMangoTreeImg, imageClassName: 'object-left scale-115', sceneEmoji: '🐦🐿️🌿', soundCue: 'pop' },
-      { pageImage: storyGoldenMangoTreeImg, imageClassName: 'object-top scale-110', sceneEmoji: '🥭✨💛', soundCue: 'chime' },
-      { pageImage: storyGoldenMangoTreeImg, imageClassName: 'object-right scale-110', sceneEmoji: '🎉🌳🤝', soundCue: 'chime' },
+      { pageImage: storyGoldenMangoTreeImg, imageClassName: 'object-center', sceneEmoji: '🌳🥭☀️', soundCue: 'bird' },
+      { pageImage: storyGoldenMangoTreeImg, imageClassName: 'object-top', sceneEmoji: '🐦🐿️🌿', soundCue: 'pop' },
+      { pageImage: storyMangoOrchardShareImg, imageClassName: 'object-center', sceneEmoji: '🥭✨💛', soundCue: 'chime' },
+      { pageImage: storyMangoOrchardShareImg, imageClassName: 'object-right', sceneEmoji: '🎉🌳🤝', soundCue: 'chime' },
     ],
     translations: {
       en: {

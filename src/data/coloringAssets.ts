@@ -21,8 +21,8 @@ import birthdayCakeLineArt from '../assets/images/color_birthday_cake_1797679122
 import ringedSaturnLineArt from '../assets/images/color_ringed_saturn_1797679119853.jpg';
 import smilingSunflowerLineArt from '../assets/images/color_smiling_sunflower_1797679449322.jpg';
 import hatchingChickLineArt from '../assets/images/color_hatching_chick_1797679450205.jpg';
-import kingLionLineArt from '../assets/images/color_king_lion_1797679450414.jpg';
-import happyPandaLineArt from '../assets/images/color_happy_panda_1797679449987.jpg';
+import kingLionLineArt from '../assets/images/color_king_lion_full_1798191964730.jpg';
+import happyPandaLineArt from '../assets/images/color_happy_panda_full_1798191966159.jpg';
 import playfulPuppyLineArt from '../assets/images/color_playful_puppy_1797679451052.jpg';
 import curiousKittenLineArt from '../assets/images/color_curious_kitten_1797679448767.jpg';
 import magicUnicornLineArt from '../assets/images/color_magic_unicorn_1797679745633.jpg';
@@ -34,7 +34,7 @@ import magicButterflyLineArt from '../assets/images/color_magic_butterfly_179767
 import tallGiraffeLineArt from '../assets/images/color_tall_giraffe_1797680482793.jpg';
 import hoppingBunnyLineArt from '../assets/images/color_hopping_bunny_1797680485556.jpg';
 import mushroomCottageLineArt from '../assets/images/color_mushroom_cottage_1797680485774.jpg';
-import rubberDuckyLineArt from '../assets/images/color_rubber_ducky_1797680486134.jpg';
+import rubberDuckyLineArt from '../assets/images/color_rubber_ducky_full_1798191967816.jpg';
 import schoolBusLineArt from '../assets/images/color_school_bus_1797680485967.jpg';
 import seaTurtleLineArt from '../assets/images/color_sea_turtle_1797680486228.jpg';
 import gardenFairyLineArt from '../assets/images/color_garden_fairy_1797682019283.jpg';
@@ -60,6 +60,8 @@ import proudPeacockLineArt from '../assets/images/color_proud_peacock_1797683943
 import fluffyDucklingLineArt from '../assets/images/color_fluffy_duckling_1797683943163.jpg';
 import dairyCowLineArt from '../assets/images/color_dairy_cow_1797683943389.jpg';
 import fluffySheepLineArt from '../assets/images/color_fluffy_sheep_1797683946014.jpg';
+import dragonFruitLineArt from '../assets/images/color_dragon_fruit_full_1798198643581.jpg';
+import cherryChocolateCakeLineArt from '../assets/images/color_cherry_chocolate_cake_full_1798198643593.jpg';
 import cuteHamsterLineArt from '../assets/images/color_cute_hamster_1797683943696.jpg';
 import aiAppleLineArt from '../assets/images/color_ai_apple.png';
 import aiRoaringTigerLineArt from '../assets/images/color_ai_roaring_tiger.png';
@@ -77,9 +79,11 @@ import aiMermaidLagoonLineArt from '../assets/images/color_ai_mermaid_lagoon.png
 import aiAncientWizardLineArt from '../assets/images/color_ai_ancient_wizard.png';
 import aiMarsRoverLineArt from '../assets/images/color_ai_mars_rover.png';
 import aiDesertCactusPotLineArt from '../assets/images/color_ai_desert_cactus_pot.png';
-import aiNestLineArt from '../assets/images/color_ai_nest.png';
-import aiQueenLineArt from '../assets/images/color_ai_queen.png';
-import aiGrapesLineArt from '../assets/images/color_ai_grapes.png';
+import aiRoyalThroneLineArt from '../assets/images/color_royal_throne_1798191090050.jpg';
+import aiSweetPeaVineLineArt from '../assets/images/color_sweet_pea_vine_1798191090550.jpg';
+import aiBirdhouseTreeLineArt from '../assets/images/color_birdhouse_tree_1798191092543.jpg';
+import aiMajesticDeerHdLineArt from '../assets/images/color_majestic_deer_hd_1798191092358.jpg';
+import aiRedBarnSiloHdLineArt from '../assets/images/color_red_barn_silo_hd_1798191092506.jpg';
 
 const COLORING_ASSET_BASE =
   typeof import.meta !== 'undefined' && import.meta.env?.BASE_URL
@@ -182,7 +186,7 @@ export const AI_CARTOON_LINEART_MAP: Record<string, string> = {
 
   // === Pack 2: 54 Brand-New 1:1 HD AI Cartoon Line-Art Sheets (public/assets/coloring/*.png) ===
   // Animals (18 unique)
-  majestic_deer: pack2('majestic_deer'),
+  majestic_deer: aiMajesticDeerHdLineArt,
   friendly_hippo: pack2('friendly_hippo'),
   happy_pig: pack2('happy_pig'),
   galloping_horse: pack2('galloping_horse'),
@@ -228,7 +232,7 @@ export const AI_CARTOON_LINEART_MAP: Record<string, string> = {
   chocolate_cookie: pack2('chocolate_cookie'),
   lollipops_swirl: pack2('lollipops_swirl'),
   juicy_pineapple: pack2('juicy_pineapple'),
-  banana_peel: pack2('banana_peel'),
+  banana_peel: dragonFruitLineArt,
   milkshake_cherry: pack2('milkshake_cherry'),
   cratered_moon: pack2('cratered_moon'),
   shooting_star_comet: pack2('shooting_star_comet'),
@@ -243,7 +247,7 @@ export const AI_CARTOON_LINEART_MAP: Record<string, string> = {
   king_penguin: pack2('king_penguin'),
   friendly_toucan: pack2('friendly_toucan'),
   cute_scarecrow: pack2('cute_scarecrow'),
-  red_barn_silo: pack2('red_barn_silo'),
+  red_barn_silo: aiRedBarnSiloHdLineArt,
 
   // === Closely Matched AI Cartoon Line-Art Variants (completing 265/265 HD pages) ===
   // Animals variants (6)
@@ -311,7 +315,7 @@ export const AI_CARTOON_LINEART_MAP: Record<string, string> = {
   brave_little_knight: pack2('brave_little_knight'),
   forest_elf: pack2('forest_elf'),
   valkyrie_wings: pack2('valkyrie_wings'),
-  royal_throne: aiQueenLineArt,
+  royal_throne: aiRoyalThroneLineArt,
   griffin_guardian: pack2('griffin_guardian'),
   pixie_dust_flower: pack2('pixie_dust_flower'),
   slumbering_giant: pack2('slumbering_giant'),
@@ -322,7 +326,7 @@ export const AI_CARTOON_LINEART_MAP: Record<string, string> = {
   popsicles_trio: pack2('popsicles_trio'),
   waffle_berries: pack2('waffle_berries'),
   cream_croissant: pack2('cream_croissant'),
-  gingerbread_man: pack2('gingerbread_man'),
+  gingerbread_man: cherryChocolateCakeLineArt,
   macaron_tower: pack2('macaron_tower'),
   fruit_pie: pack2('fruit_pie'),
   honey_pot_dipper: pack2('honey_pot_dipper'),
@@ -368,12 +372,12 @@ export const AI_CARTOON_LINEART_MAP: Record<string, string> = {
   orchid_stem: pack2('orchid_stem'),
   pitcher_plant: pack2('pitcher_plant'),
   pumpkin_patch: pack2('pumpkin_patch'),
-  sweet_pea_vine: aiGrapesLineArt,
+  sweet_pea_vine: aiSweetPeaVineLineArt,
   bamboo_grove: pack2('bamboo_grove'),
   water_lily_pond: pack2('water_lily_pond'),
   dandelion_seeds: pack2('dandelion_seeds'),
   clover_patch: pack2('clover_patch'),
-  birdhouse_tree: aiNestLineArt,
+  birdhouse_tree: aiBirdhouseTreeLineArt,
   tree_swing: pack2('tree_swing'),
   sunhat_gardening: pack2('sunhat_gardening'),
   ivy_trellis: pack2('ivy_trellis'),
@@ -386,8 +390,8 @@ export const AI_CARTOON_LINEART_MAP: Record<string, string> = {
   tractor_in_field: pack2('tractor_in_field'),
 };
 
-// Pages whose source JPG has a slight light-gray mockup edge so thumbnails zoom cleanly edge-to-edge
-export const AI_THUMB_TRIM_IDS = new Set<string>(['king_lion', 'happy_panda', 'rubber_ducky']);
+// All 265 coloring pages are full-page pure-white square artwork; no forced edge zoom/cropping needed
+export const AI_THUMB_TRIM_IDS = new Set<string>([]);
 
 export interface ColorHintSwatch {
   hex: string;
@@ -507,6 +511,20 @@ const PAGE_COLOR_HINTS: Record<string, ColorHintSwatch[]> = {
     { hex: '#f59e0b', part: 'Cupcake Wrapper', colorName: 'Gold' },
     { hex: '#a855f7', part: 'Candy & Hearts', colorName: 'Purple' },
     { hex: '#06b6d4', part: 'Lollipops', colorName: 'Cyan' },
+  ],
+  banana_peel: [
+    { hex: '#ec4899', part: 'Dragon Fruit Skin', colorName: 'Pink' },
+    { hex: '#22c55e', part: 'Leafy Scales', colorName: 'Green' },
+    { hex: '#ffffff', part: 'Juicy Flesh', colorName: 'White' },
+    { hex: '#1e293b', part: 'Seeds', colorName: 'Black' },
+    { hex: '#eab308', part: 'Sparkles & Flowers', colorName: 'Yellow' },
+  ],
+  gingerbread_man: [
+    { hex: '#78350f', part: 'Chocolate Cake', colorName: 'Brown' },
+    { hex: '#ef4444', part: 'Glossy Cherries', colorName: 'Red' },
+    { hex: '#fda4af', part: 'Cream Frosting', colorName: 'Baby Pink' },
+    { hex: '#eab308', part: 'Sprinkles & Stars', colorName: 'Yellow' },
+    { hex: '#0284c7', part: 'Cake Plate', colorName: 'Sky Blue' },
   ],
   rainbow_and_clouds: [
     { hex: '#ef4444', part: 'Top Rainbow Arc', colorName: 'Red' },

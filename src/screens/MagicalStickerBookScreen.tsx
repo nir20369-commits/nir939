@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { AdMobBanner } from '../components/AdMobBanner';
 import { GameHeroBanner } from '../components/GameHeroBanner';
-import magicStickerBookHero from '../assets/images/magic_sticker_book_1797506431542.jpg';
+import stickerUnicornLiveHero from '../assets/images/studio_sticker_unicorn_live_1798357823177.jpg';
 import {
   Sparkles,
   Trash2,
@@ -20,6 +20,7 @@ import {
   ZoomOut,
   Volume2,
   BookOpen,
+  Grid3x3,
 } from 'lucide-react';
 import { sounds, speakText } from '../services/soundEffects';
 import { getCustomStickers, recordMissionProgress } from '../services/storage';
@@ -277,7 +278,12 @@ export const MagicalStickerBookScreen: React.FC<MagicalStickerBookScreenProps> =
   const [customStickers, setCustomStickers] = useState<CustomStickerDef[]>(() => getCustomStickers());
   const [bouncingUid, setBouncingUid] = useState<string | null>(null);
   const [partyModeActive, setPartyModeActive] = useState(false);
-  const [bursts, setBursts] = useState<{ id: number; xPct: number; yPct: number }[]>([]);
+  const [snapToGrid, setSnapToGrid] = useState(true);
+  const [isDraggingSticker, setIsDraggingSticker] = useState(false);
+  const [snapTarget, setSnapTarget] = useState<{ xPct: number; yPct: number } | null>(null);
+  const [bursts, setBursts] = useState<
+    { id: number; xPct: number; yPct: number; snapped: boolean }[]
+  >([]);
   const [failedSceneBg, setFailedSceneBg] = useState<Record<string, boolean>>({});
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
@@ -297,6 +303,8 @@ export const MagicalStickerBookScreen: React.FC<MagicalStickerBookScreenProps> =
     startY: number;
     origX: number;
     origY: number;
+    curX: number;
+    curY: number;
   } | null>(null);
 
   const currentScene = BOOK_SCENES[sceneIdx] || BOOK_SCENES[0];
@@ -329,9 +337,44 @@ export const MagicalStickerBookScreen: React.FC<MagicalStickerBookScreenProps> =
     });
   };
 
-  const spawnMagicBurst = (xPct: number, yPct: number, uid?: string) => {
+  const snapPct = (val: number, min: number, max: number) => {
+    const clamped = Math.max(min, Math.min(max, val));
+    if (!snapToGrid) return clamped;
+    const step = 10;
+    return Math.max(min, Math.min(max, Math.round(clamped / step) * step));
+  };
+
+  const fireDropConfetti = (xPct: number, yPct: number) => {
+    try {
+      const rect = canvasRef.current?.getBoundingClientRect();
+      const originX = rect
+        ? (rect.left + (xPct / 100) * rect.width) / window.innerWidth
+        : 0.5;
+      const originY = rect
+        ? (rect.top + (yPct / 100) * rect.height) / window.innerHeight
+        : 0.5;
+      confetti({
+        particleCount: 28,
+        spread: 72,
+        startVelocity: 24,
+        gravity: 0.9,
+        ticks: 65,
+        scalar: 0.9,
+        origin: {
+          x: Math.max(0.08, Math.min(0.92, originX)),
+          y: Math.max(0.08, Math.min(0.92, originY)),
+        },
+        colors: ['#FACC15', '#EC4899', '#38BDF8', '#10B981', '#A855F7', '#FB7185'],
+      });
+    } catch {
+      // ignore confetti failures
+    }
+  };
+
+  const spawnMagicBurst = (xPct: number, yPct: number, uid?: string, snapped = false) => {
     const burstId = Date.now() + Math.floor(Math.random() * 1000);
-    setBursts((prev) => [...prev, { id: burstId, xPct, yPct }]);
+    setBursts((prev) => [...prev, { id: burstId, xPct, yPct, snapped }]);
+    fireDropConfetti(xPct, yPct);
     if (uid) {
       setBouncingUid(uid);
       window.setTimeout(() => {
@@ -340,7 +383,7 @@ export const MagicalStickerBookScreen: React.FC<MagicalStickerBookScreenProps> =
     }
     window.setTimeout(() => {
       setBursts((prev) => prev.filter((b) => b.id !== burstId));
-    }, 700);
+    }, 820);
   };
 
   const placeCatalogSticker = (
@@ -348,10 +391,20 @@ export const MagicalStickerBookScreen: React.FC<MagicalStickerBookScreenProps> =
     xPct?: number,
     yPct?: number
   ) => {
-    sounds.playRandomCartoonStickerSfx();
     const uid = `msb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const fx = xPct ?? 25 + Math.random() * 50;
-    const fy = yPct ?? 28 + Math.random() * 44;
+    const rawX = xPct ?? 25 + Math.random() * 50;
+    const rawY = yPct ?? 28 + Math.random() * 44;
+    const fx = snapPct(rawX, 10, 90);
+    const fy = snapPct(rawY, 12, 88);
+
+    const chimePitches = [0.95, 1.0, 1.06, 1.12, 1.18, 1.25];
+    const pitch = chimePitches[Math.floor(Math.random() * chimePitches.length)];
+    if (snapToGrid) {
+      sounds.playSnapToGrid(0.55);
+      window.setTimeout(() => sounds.playBouncyStickerChime(pitch, 0.5), 35);
+    } else {
+      sounds.playBouncyStickerChime(pitch, 0.58);
+    }
 
     const newSticker: MagicPlacedSticker = {
       uid,
@@ -360,14 +413,14 @@ export const MagicalStickerBookScreen: React.FC<MagicalStickerBookScreenProps> =
       xPct: fx,
       yPct: fy,
       scale: 1.2,
-      rotation: Math.round((Math.random() - 0.5) * 16),
+      rotation: snapToGrid ? 0 : Math.round((Math.random() - 0.5) * 16),
       flipped: false,
       anim: item.defaultAnim,
     };
 
     setCurrentSceneStickers((prev) => [...prev, newSticker]);
     setSelectedUid(uid);
-    spawnMagicBurst(fx, fy, uid);
+    spawnMagicBurst(fx, fy, uid, snapToGrid);
     recordMissionProgress('coloring', 1);
     speakText(item.name);
   };
@@ -385,6 +438,22 @@ export const MagicalStickerBookScreen: React.FC<MagicalStickerBookScreenProps> =
           clientY: e.clientY,
           active: true,
         });
+        if (canvasRef.current && snapToGrid) {
+          const rect = canvasRef.current.getBoundingClientRect();
+          if (
+            e.clientX >= rect.left &&
+            e.clientX <= rect.right &&
+            e.clientY >= rect.top &&
+            e.clientY <= rect.bottom
+          ) {
+            setIsDraggingSticker(true);
+            const rawX = ((e.clientX - rect.left) / rect.width) * 100;
+            const rawY = ((e.clientY - rect.top) / rect.height) * 100;
+            setSnapTarget({ xPct: snapPct(rawX, 10, 90), yPct: snapPct(rawY, 12, 88) });
+          } else {
+            setSnapTarget(null);
+          }
+        }
       }
     };
 
@@ -392,6 +461,8 @@ export const MagicalStickerBookScreen: React.FC<MagicalStickerBookScreenProps> =
       const started = trayStartRef.current;
       if (!started) return;
       trayStartRef.current = null;
+      setIsDraggingSticker(false);
+      setSnapTarget(null);
 
       setTrayDragGhost((ghost) => {
         if (ghost && ghost.active && canvasRef.current) {
@@ -423,7 +494,7 @@ export const MagicalStickerBookScreen: React.FC<MagicalStickerBookScreenProps> =
       window.removeEventListener('pointercancel', onWindowPointerUp);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentScene.id]);
+  }, [currentScene.id, snapToGrid]);
 
   // HTML5 Drag & Drop support as well
   const handleHtmlDragStart = (e: React.DragEvent, item: MagicStickerCatalogItem) => {
@@ -454,12 +525,18 @@ export const MagicalStickerBookScreen: React.FC<MagicalStickerBookScreenProps> =
     e.stopPropagation();
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     setSelectedUid(st.uid);
+    setIsDraggingSticker(true);
+    if (snapToGrid) {
+      setSnapTarget({ xPct: snapPct(st.xPct, 10, 90), yPct: snapPct(st.yPct, 12, 88) });
+    }
     moveDragRef.current = {
       uid: st.uid,
       startX: e.clientX,
       startY: e.clientY,
       origX: st.xPct,
       origY: st.yPct,
+      curX: st.xPct,
+      curY: st.yPct,
     };
   };
 
@@ -469,23 +546,43 @@ export const MagicalStickerBookScreen: React.FC<MagicalStickerBookScreenProps> =
     const rect = canvasRef.current.getBoundingClientRect();
     const dxPct = ((e.clientX - drag.startX) / rect.width) * 100;
     const dyPct = ((e.clientY - drag.startY) / rect.height) * 100;
-    const nextX = Math.max(6, Math.min(94, drag.origX + dxPct));
-    const nextY = Math.max(8, Math.min(92, drag.origY + dyPct));
+    const rawX = Math.max(6, Math.min(94, drag.origX + dxPct));
+    const rawY = Math.max(8, Math.min(92, drag.origY + dyPct));
+    drag.curX = rawX;
+    drag.curY = rawY;
+
+    if (snapToGrid) {
+      setSnapTarget({ xPct: snapPct(rawX, 10, 90), yPct: snapPct(rawY, 12, 88) });
+    } else {
+      setSnapTarget(null);
+    }
 
     setCurrentSceneStickers((prev) =>
-      prev.map((s) => (s.uid === drag.uid ? { ...s, xPct: nextX, yPct: nextY } : s))
+      prev.map((s) => (s.uid === drag.uid ? { ...s, xPct: rawX, yPct: rawY } : s))
     );
   };
 
   const handleCanvasPointerUp = () => {
-    if (moveDragRef.current) {
-      const uid = moveDragRef.current.uid;
-      const dropped = currentStickers.find((s) => s.uid === uid);
-      if (dropped) {
-        sounds.playPop();
-        spawnMagicBurst(dropped.xPct, dropped.yPct, uid);
+    const drag = moveDragRef.current;
+    if (drag) {
+      const uid = drag.uid;
+      const finalX = snapPct(drag.curX, 10, 90);
+      const finalY = snapPct(drag.curY, 12, 88);
+      setCurrentSceneStickers((prev) =>
+        prev.map((s) => (s.uid === uid ? { ...s, xPct: finalX, yPct: finalY } : s))
+      );
+      const chimePitches = [0.95, 1.0, 1.06, 1.12, 1.18, 1.25];
+      const pitch = chimePitches[Math.floor(Math.random() * chimePitches.length)];
+      if (snapToGrid) {
+        sounds.playSnapToGrid(0.55);
+        window.setTimeout(() => sounds.playBouncyStickerChime(pitch, 0.5), 35);
+      } else {
+        sounds.playBouncyStickerChime(pitch, 0.55);
       }
+      spawnMagicBurst(finalX, finalY, uid, snapToGrid);
       moveDragRef.current = null;
+      setIsDraggingSticker(false);
+      setSnapTarget(null);
     }
   };
 
@@ -520,8 +617,8 @@ export const MagicalStickerBookScreen: React.FC<MagicalStickerBookScreenProps> =
     } catch {
       // ignore
     }
-    speakText(`Wonderful! ${reason}! Plus ${amount} sparkly stars!`, { pitch: 1.08, rate: 0.94 });
-    setSavedNotice(`${reason}! +${amount} ⭐ earned!`);
+    speakText(`Shabash! ${reason}! Plus ${amount} sparkling stars!`, { pitch: 1.08, rate: 0.94 });
+    setSavedNotice(`Wah! ${reason}! +${amount} ⭐ mile!`);
     window.setTimeout(() => setSavedNotice(null), 2800);
   };
 
@@ -643,12 +740,12 @@ export const MagicalStickerBookScreen: React.FC<MagicalStickerBookScreenProps> =
       <div className="max-w-2xl w-full mx-auto">
         <GameHeroBanner
           compact
-          imageSrc={magicStickerBookHero}
-          imageAlt="Glowing 3D magical pop-up sticker book with sparkling cartoon characters"
-          kicker="INTERACTIVE SCENES"
+          imageSrc={stickerUnicornLiveHero}
+          imageAlt="Glowing 3D pastel unicorn waving a magic star wand with sparkling stickers"
+          kicker="LIVE 8D STICKER BOOK"
           title="Magical Sticker Book"
-          subtitle={`Page ${sceneIdx + 1} of ${BOOK_SCENES.length} · ${currentScene.title} — Drag stickers and tap Magic Party!`}
-          voiceGuide={`Welcome to Magical Sticker Book! This is page ${sceneIdx + 1}: ${currentScene.title}. Drag cute stickers onto the scene!`}
+          subtitle={`Page ${sceneIdx + 1}/${BOOK_SCENES.length} · ${currentScene.title} — Stickers lagao aur Animate All dabao!`}
+          voiceGuide={`Magical Sticker Book mein swagat hai! Page ${sceneIdx + 1}: ${currentScene.title}. Pyare stickers drag karo aur sajjao!`}
           borderClassName="border-fuchsia-200"
           bgClassName="bg-gradient-to-br from-fuchsia-100 to-indigo-100"
         />
@@ -671,11 +768,29 @@ export const MagicalStickerBookScreen: React.FC<MagicalStickerBookScreenProps> =
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              sounds.playSnapToGrid(0.45);
+              setSnapToGrid((prev) => !prev);
+            }}
+            aria-pressed={snapToGrid}
+            className={`cartoon-btn-3d min-h-[40px] px-3 py-1.5 rounded-2xl font-black text-xs border-b-3 flex items-center gap-1 cursor-pointer whitespace-nowrap transition-colors ${
+              snapToGrid
+                ? 'bg-gradient-to-b from-sky-400 to-blue-600 text-white border-blue-800'
+                : 'bg-white text-slate-700 border border-slate-300 border-b-slate-400'
+            }`}
+            title="Toggle magnetic Snap-to-Grid placement"
+          >
+            <Grid3x3 className="w-3.5 h-3.5 shrink-0" />
+            <span>{snapToGrid ? 'Grid Snap: ON' : 'Grid Snap: OFF'}</span>
+          </button>
+
           <button
             type="button"
             onClick={handleMagicPartyAnimate}
-            className="cartoon-btn-3d min-h-[38px] px-3 py-1.5 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950 font-black text-xs border-b-3 border-amber-700 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            className="cartoon-btn-3d min-h-[40px] px-3 py-1.5 rounded-2xl bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950 font-black text-xs border-b-3 border-amber-700 flex items-center gap-1 cursor-pointer whitespace-nowrap"
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>Animate All</span>
@@ -684,7 +799,7 @@ export const MagicalStickerBookScreen: React.FC<MagicalStickerBookScreenProps> =
           <button
             type="button"
             onClick={handleDownloadScene}
-            className="cartoon-btn-3d min-h-[38px] px-3 py-1.5 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-black text-xs border-b-3 border-emerald-800 flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            className="cartoon-btn-3d min-h-[40px] px-3 py-1.5 rounded-2xl bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-black text-xs border-b-3 border-emerald-800 flex items-center gap-1 cursor-pointer whitespace-nowrap"
           >
             <Download className="w-3.5 h-3.5" />
             <span>Save (+5 ⭐)</span>
@@ -742,7 +857,7 @@ export const MagicalStickerBookScreen: React.FC<MagicalStickerBookScreenProps> =
           className={`relative w-full h-[280px] sm:h-[340px] rounded-[28px] overflow-hidden border-4 border-white shadow-[0_14px_30px_-8px_rgba(124,58,237,0.35)] ring-2 ring-fuchsia-300 bg-gradient-to-br ${currentScene.gradientFallback}`}
         >
           {/* Scene Background Artwork */}
-          {!failedSceneBg[currentScene.id] && (
+          {!failedSceneBg[currentScene.id] && currentScene.bgImage && (
             <img
               src={currentScene.bgImage}
               alt={currentScene.title}
@@ -803,6 +918,32 @@ export const MagicalStickerBookScreen: React.FC<MagicalStickerBookScreenProps> =
             </div>
           )}
 
+          {/* Magnetic Snap-to-Grid Guide Overlay (illuminates when dragging) */}
+          {snapToGrid && (
+            <div
+              className={`absolute inset-0 pointer-events-none transition-opacity duration-150 ${
+                isDraggingSticker ? 'opacity-80' : 'opacity-20'
+              }`}
+              style={{
+                backgroundImage:
+                  'linear-gradient(to right, rgba(255,255,255,0.6) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.6) 1px, transparent 1px)',
+                backgroundSize: '10% 10%',
+              }}
+            />
+          )}
+
+          {/* Live Magnetic Snap Target Ring */}
+          {snapToGrid && snapTarget && (
+            <motion.div
+              key={`${snapTarget.xPct}-${snapTarget.yPct}`}
+              initial={{ scale: 0.6, opacity: 0.4 }}
+              animate={{ scale: 1, opacity: 1 }}
+              transition={{ type: 'spring', stiffness: 520, damping: 24 }}
+              style={{ left: `${snapTarget.xPct}%`, top: `${snapTarget.yPct}%` }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 w-14 h-14 rounded-2xl border-2 border-dashed border-amber-300 bg-amber-300/20 shadow-[0_0_16px_rgba(251,191,36,0.6)] pointer-events-none z-20"
+            />
+          )}
+
           {/* Placed Draggable & Animated Cartoon Stickers */}
           {currentStickers.map((st) => {
             const isSelected = st.uid === selectedUid;
@@ -827,44 +968,114 @@ export const MagicalStickerBookScreen: React.FC<MagicalStickerBookScreenProps> =
                     : 'z-10 hover:bg-white/15'
                 }`}
               >
-                <div className={isBouncing ? 'sticker-spring-in' : animClassFor(effectiveAnim)}>
-                  {st.emoji.startsWith('data:image/') ? (
-                    <img
-                      src={st.emoji}
-                      alt={st.name}
-                      className="w-14 h-14 object-contain pointer-events-none drop-shadow-[0_4px_8px_rgba(0,0,0,0.3)]"
-                    />
-                  ) : (
-                    <span className="text-5xl leading-none block drop-shadow-[0_4px_8px_rgba(0,0,0,0.3)]">
-                      {st.emoji}
-                    </span>
-                  )}
-                </div>
+                <motion.div
+                  animate={
+                    isBouncing
+                      ? { scale: [0.68, 1.24, 0.94, 1.05, 1] }
+                      : { scale: 1 }
+                  }
+                  transition={
+                    isBouncing
+                      ? { type: 'tween', duration: 0.52, times: [0, 0.3, 0.58, 0.8, 1], ease: 'easeOut' }
+                      : { duration: 0.15 }
+                  }
+                >
+                  <div className={isBouncing ? 'sticker-spring-in' : animClassFor(effectiveAnim)}>
+                    {st.emoji.startsWith('data:image/') ? (
+                      <img
+                        src={st.emoji}
+                        alt={st.name}
+                        className="w-14 h-14 object-contain pointer-events-none drop-shadow-[0_4px_8px_rgba(0,0,0,0.3)]"
+                      />
+                    ) : (
+                      <span className="text-5xl leading-none block drop-shadow-[0_4px_8px_rgba(0,0,0,0.3)]">
+                        {st.emoji}
+                      </span>
+                    )}
+                  </div>
+                </motion.div>
               </div>
             );
           })}
 
-          {/* Sparkle Burst Particles on Drop */}
+          {/* Springy Particle Confetti, Magical Sparkles & Magnetic Snap Ring on Drop */}
           {bursts.map((burst) => {
-            const cols = ['#FACC15', '#EC4899', '#38BDF8', '#10B981', '#A855F7'];
+            const cols = ['#FACC15', '#EC4899', '#38BDF8', '#10B981', '#A855F7', '#FB7185'];
+            const sparkleGlyphs = ['✨', '⭐', '💫', '🌟', '✨', '⭐'];
             return (
               <div
                 key={burst.id}
                 style={{ left: `${burst.xPct}%`, top: `${burst.yPct}%` }}
                 className="absolute -translate-x-1/2 -translate-y-1/2 pointer-events-none z-30"
               >
-                {Array.from({ length: 10 }, (_, idx) => {
-                  const rad = (idx / 10) * Math.PI * 2;
-                  const dist = 34 + (idx % 2) * 14;
+                {/* Expanding Magical Glow Ring */}
+                <motion.span
+                  initial={{ scale: 0.35, opacity: 0.95 }}
+                  animate={{ scale: burst.snapped ? 2.25 : 1.9, opacity: 0 }}
+                  transition={{ duration: 0.56, ease: [0.16, 1, 0.3, 1] }}
+                  className={`block w-14 h-14 -ml-7 -mt-7 rounded-full border-2 ${
+                    burst.snapped
+                      ? 'border-amber-300 shadow-[0_0_20px_rgba(251,191,36,0.85)]'
+                      : 'border-fuchsia-300 shadow-[0_0_18px_rgba(232,121,249,0.75)]'
+                  }`}
+                />
+
+                {/* Magical Sparkle Star Particles */}
+                {sparkleGlyphs.map((glyph, sIdx) => {
+                  const sRad = (sIdx / sparkleGlyphs.length) * Math.PI * 2 - Math.PI / 6;
+                  const sDist = 44 + (sIdx % 2) * 16;
                   return (
-                    <span
-                      key={idx}
-                      style={{
-                        transform: `translate(${Math.cos(rad) * dist}px, ${Math.sin(rad) * dist}px) scale(0)`,
-                        backgroundColor: cols[idx % cols.length],
-                        animation: 'pop-in 0.55s ease-out reverse forwards',
+                    <motion.span
+                      key={`sp-${sIdx}`}
+                      initial={{ x: 0, y: 0, scale: 0.2, opacity: 0, rotate: -20 }}
+                      animate={{
+                        x: Math.cos(sRad) * sDist,
+                        y: Math.sin(sRad) * sDist - 16,
+                        scale: [0.25, 1.35, 0.1],
+                        opacity: [0, 1, 0],
+                        rotate: sIdx % 2 === 0 ? 110 : -110,
                       }}
-                      className="absolute w-3 h-3 rounded-full border border-white shadow-xs"
+                      transition={{
+                        duration: 0.78,
+                        delay: sIdx * 0.02,
+                        ease: 'easeOut',
+                      }}
+                      className="absolute -ml-2.5 -mt-2.5 text-lg leading-none drop-shadow-[0_0_8px_rgba(250,204,21,0.9)]"
+                    >
+                      {glyph}
+                    </motion.span>
+                  );
+                })}
+
+                {/* Springy Colored Confetti Particles */}
+                {Array.from({ length: 14 }, (_, idx) => {
+                  const rad = (idx / 14) * Math.PI * 2;
+                  const dist = 38 + (idx % 3) * 16;
+                  const tx = Math.cos(rad) * dist;
+                  const ty = Math.sin(rad) * dist - 10;
+                  const isSquare = idx % 2 === 0;
+                  return (
+                    <motion.span
+                      key={idx}
+                      initial={{ x: 0, y: 0, scale: 0.3, opacity: 1, rotate: 0 }}
+                      animate={{
+                        x: tx,
+                        y: ty + 18,
+                        scale: [0.4, 1.25, 0.15],
+                        opacity: [1, 1, 0],
+                        rotate: idx % 2 === 0 ? 180 : -180,
+                      }}
+                      transition={{
+                        x: { type: 'spring', stiffness: 190, damping: 14 },
+                        y: { type: 'spring', stiffness: 170, damping: 14 },
+                        rotate: { duration: 0.72, ease: 'easeOut' },
+                        scale: { duration: 0.72, times: [0, 0.28, 1], ease: 'easeOut' },
+                        opacity: { duration: 0.72, times: [0, 0.65, 1], ease: 'easeIn' },
+                      }}
+                      style={{ backgroundColor: cols[idx % cols.length] }}
+                      className={`absolute -ml-1.5 -mt-1.5 border border-white/90 shadow-xs ${
+                        isSquare ? 'w-3 h-2 rounded-[2px]' : 'w-2.5 h-2.5 rounded-full'
+                      }`}
                     />
                   );
                 })}
@@ -1078,12 +1289,16 @@ export const MagicalStickerBookScreen: React.FC<MagicalStickerBookScreenProps> =
 
         <div className="grid grid-cols-4 sm:grid-cols-6 gap-2 max-h-44 overflow-y-auto pr-0.5">
           {visibleTrayItems.map((item) => (
-            <button
+            <motion.button
               key={item.id}
               type="button"
               draggable
-              onDragStart={(e) => handleHtmlDragStart(e, item)}
+              whileHover={{ y: -3, scale: 1.07 }}
+              whileTap={{ scale: 0.86, rotate: -4 }}
+              transition={{ type: 'spring', stiffness: 520, damping: 14 }}
+              onDragStart={(e) => handleHtmlDragStart(e as unknown as React.DragEvent, item)}
               onPointerDown={(e) => {
+                sounds.playPop();
                 trayStartRef.current = {
                   x: e.clientX,
                   y: e.clientY,
@@ -1106,7 +1321,7 @@ export const MagicalStickerBookScreen: React.FC<MagicalStickerBookScreenProps> =
               <span className="text-[10px] font-black text-slate-800 truncate max-w-full">
                 {item.name}
               </span>
-            </button>
+            </motion.button>
           ))}
         </div>
       </div>

@@ -7,7 +7,7 @@ import { recordMissionProgress } from '../services/storage';
 import { AdMobBanner } from '../components/AdMobBanner';
 import { GameHeroBanner } from '../components/GameHeroBanner';
 import { triggerStarFlight } from '../components/StarRewardOverlay';
-import patternTrainHero from '../assets/images/ui_8d_word_pattern_1797424483206.jpg';
+import arcadeTrainElephantBuddy from '../assets/images/arcade_train_elephant_buddy_1798357023839.jpg';
 
 interface PatternTrainScreenProps {
   onBack: () => void;
@@ -279,6 +279,7 @@ export const PatternTrainScreen: React.FC<PatternTrainScreenProps> = ({
   const [selectedChoice, setSelectedChoice] = useState<string | null>(null);
   const [status, setStatus] = useState<'playing' | 'won' | 'wrong'>('playing');
   const [showClue, setShowClue] = useState(false);
+  const [consecutiveMisses, setConsecutiveMisses] = useState(0);
   const [whistlePulse, setWhistlePulse] = useState(0);
   const celebrationTimersRef = useRef<number[]>([]);
 
@@ -339,13 +340,14 @@ export const PatternTrainScreen: React.FC<PatternTrainScreenProps> = ({
 
   const speakPattern = (puzzle: PatternPuzzle) => {
     const seqWords = puzzle.sequence.map((s) => s.spoken).join(', ');
-    speakText(`${seqWords}, what comes next?`);
+    speakText(`${seqWords}, batao aage kya aayega?`);
   };
 
   useEffect(() => {
     setSelectedChoice(null);
     setStatus('playing');
     setShowClue(false);
+    setConsecutiveMisses(0);
     speakPattern(currentPuzzle);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [topic, puzzleIdx]);
@@ -356,10 +358,12 @@ export const PatternTrainScreen: React.FC<PatternTrainScreenProps> = ({
 
     if (choice.display === currentPuzzle.answer.display) {
       setStatus('won');
+      setConsecutiveMisses(0);
       const nextStreak = streak + 1;
+      const nextSolved = solvedCount + 1;
       setStreak(nextStreak);
-      setSolvedCount((prev) => prev + 1);
-      const isBonus = nextStreak % 3 === 0;
+      setSolvedCount(nextSolved);
+      const isBonus = nextStreak % 3 === 0 || nextSolved % 4 === 0;
       const reward = isBonus ? 5 : 3;
 
       clearCelebrationTimers();
@@ -374,9 +378,13 @@ export const PatternTrainScreen: React.FC<PatternTrainScreenProps> = ({
       triggerStarFlight({
         amount: reward,
         sourceElement: e.currentTarget,
-        label: isBonus ? 'Train Streak!' : 'Pattern Master!',
+        label: nextSolved % 4 === 0 ? 'Replay Bonus!' : isBonus ? 'Train Streak!' : 'Shabash!',
       });
-      speakText(`Choo choo! ${choice.spoken} is right! Great job!`);
+      speakText(
+        isBonus
+          ? `Choo choo! Wah! ${choice.spoken} bilkul sahi! Streak bonus mila!`
+          : `Choo choo! Shabash! ${choice.spoken} sahi jawab hai!`
+      );
 
       const tNext = window.setTimeout(() => {
         setPuzzleIdx((prev) => (prev + 1) % pool.length);
@@ -385,8 +393,15 @@ export const PatternTrainScreen: React.FC<PatternTrainScreenProps> = ({
     } else {
       setStatus('wrong');
       setStreak(0);
+      const nextMiss = consecutiveMisses + 1;
+      setConsecutiveMisses(nextMiss);
       sounds.playBoing();
-      speakText(`Not ${choice.spoken}. Listen to the pattern again!`);
+      if (nextMiss >= 2) {
+        setShowClue(true);
+        speakText(`Ek aur try karo! Clue dekho: ${currentPuzzle.clue}`);
+      } else {
+        speakText(`Ek aur try karo! ${choice.spoken} nahi hai, pattern phir se suno!`);
+      }
       setTimeout(() => {
         setStatus('playing');
       }, 650);
@@ -399,13 +414,13 @@ export const PatternTrainScreen: React.FC<PatternTrainScreenProps> = ({
       {/* 3D Cartoon Hero Banner */}
       <GameHeroBanner
         compact
-        imageSrc={patternTrainHero}
-        imageAlt="3D toy train carrying colorful pattern blocks on a cheerful track"
+        imageSrc={arcadeTrainElephantBuddy}
+        imageAlt="3D baby elephant train conductor waving on fluffy clouds"
         kicker="LOGIC & PATTERNS"
         title="Pattern Train"
-        subtitle={`Trains Completed: ${solvedCount} · Spot what comes next on the track!`}
-        voiceGuide={currentPuzzle.clue}
-        borderClassName="border-white/90"
+        subtitle={`Trains Completed: ${solvedCount} · Hints, streaks aur replay bonus jeeto!`}
+        voiceGuide={`Choo choo! Pattern Train mein swagat hai! ${currentPuzzle.clue}`}
+        borderClassName="border-white"
         bgClassName="bg-gradient-to-br from-cyan-100 to-sky-200"
         rightSlot={
           <div className="min-h-[44px] px-3.5 rounded-[16px] bg-gradient-to-b from-amber-200 to-amber-400 border border-amber-300 border-b-[3px] border-b-amber-600 text-amber-950 font-black text-xs flex items-center gap-1.5 shadow-md tabular-nums">
@@ -415,8 +430,8 @@ export const PatternTrainScreen: React.FC<PatternTrainScreenProps> = ({
         }
       />
 
-      {/* Frosted Topic Selector */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-white/85 backdrop-blur-xl p-1.5 rounded-[22px] border-2 border-white/95 shadow-[0_8px_20px_-10px_rgba(38,54,80,0.18)] shrink-0">
+      {/* Solid High-Contrast Topic Selector */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-white p-1.5 rounded-[22px] border-2 border-cyan-100 shadow-[0_8px_20px_-10px_rgba(38,54,80,0.16)] shrink-0">
         {(
           [
             ['all', '🌟 Mix'],
@@ -601,7 +616,11 @@ export const PatternTrainScreen: React.FC<PatternTrainScreenProps> = ({
               setShowClue(true);
               speakText(currentPuzzle.clue);
             }}
-            className="cartoon-btn-3d min-h-[46px] rounded-[18px] bg-amber-100/95 hover:bg-amber-200 text-amber-950 border border-amber-200 border-b-[3px] border-b-amber-400 font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer"
+            className={`cartoon-btn-3d min-h-[46px] rounded-[18px] border border-b-[3px] font-black text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
+              consecutiveMisses >= 2
+                ? 'bg-amber-400 text-amber-950 border-amber-500 border-b-amber-700 ring-4 ring-amber-200 animate-pulse'
+                : 'bg-amber-100 hover:bg-amber-200 text-amber-950 border-amber-200 border-b-amber-400'
+            }`}
           >
             <Lightbulb className="w-4 h-4 shrink-0" />
             <span>Logic Clue</span>

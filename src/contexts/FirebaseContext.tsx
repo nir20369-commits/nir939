@@ -198,16 +198,18 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
       (snap) => {
         if (!snap.empty) {
           const localArts = getSavedArtworks();
-          const cloudArts: SavedArtwork[] = snap.docs.map((d) => {
-            const data = d.data();
-            return {
-              id: String(data.id || d.id),
-              title: String(data.title || 'Artwork'),
-              timestamp: Number(data.timestamp || Date.now()),
-              dataUrl: String(data.dataUrl || ''),
-              templateId: data.templateId ? String(data.templateId) : undefined,
-            };
-          });
+          const cloudArts: SavedArtwork[] = snap.docs
+            .map((d) => {
+              const data = d.data();
+              return {
+                id: String(data.id || d.id),
+                title: String(data.title || 'Artwork'),
+                timestamp: Number(data.timestamp || Date.now()),
+                dataUrl: String(data.dataUrl || ''),
+                templateId: data.templateId ? String(data.templateId) : undefined,
+              };
+            })
+            .filter((a) => Boolean(a.dataUrl.trim()));
           const mergedMap = new Map<string, SavedArtwork>();
           [...cloudArts, ...localArts].forEach((a) => {
             if (!mergedMap.has(a.id)) mergedMap.set(a.id, a);

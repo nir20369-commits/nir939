@@ -6,7 +6,7 @@ import { recordMissionProgress } from '../services/storage';
 import { AdMobBanner } from '../components/AdMobBanner';
 import { GameHeroBanner } from '../components/GameHeroBanner';
 import { triggerStarFlight } from '../components/StarRewardOverlay';
-import clockTimeHeroBuddy from '../assets/images/clock_time_hero_buddy_1797584555004.jpg';
+import clockTimeHeroBuddy from '../assets/images/live_clock_owl_8d_1798358837048.jpg';
 
 interface ClockGameScreenProps {
   onBack: () => void;
@@ -23,11 +23,11 @@ interface RoutinePreset {
 }
 
 const ROUTINE_PRESETS: RoutinePreset[] = [
-  { label: 'Breakfast', emoji: '🥞', hour: 7, minute: 0, period: 'AM', story: 'Seven o clock in the morning! Time for yummy breakfast!' },
-  { label: 'School', emoji: '🎒', hour: 9, minute: 0, period: 'AM', story: 'Nine o clock! Time to learn and play with friends!' },
-  { label: 'Lunch', emoji: '🥪', hour: 12, minute: 0, period: 'PM', story: 'Twelve o clock noon! Time for a healthy lunch!' },
-  { label: 'Playtime', emoji: '⚽', hour: 4, minute: 30, period: 'PM', story: 'Four thirty in the afternoon! Fun playtime!' },
-  { label: 'Bedtime', emoji: '🌙', hour: 8, minute: 0, period: 'PM', story: 'Eight o clock at night! Sweet dreams!' },
+  { label: 'Breakfast', emoji: '🥞', hour: 7, minute: 0, period: 'AM', story: 'Subah 7 baje! Yummy nashte ka time!' },
+  { label: 'School', emoji: '🎒', hour: 9, minute: 0, period: 'AM', story: 'Subah 9 baje! School aur masti ka time!' },
+  { label: 'Lunch', emoji: '🥪', hour: 12, minute: 0, period: 'PM', story: 'Dopahar 12 baje! Tasty lunch ka time!' },
+  { label: 'Playtime', emoji: '⚽', hour: 4, minute: 30, period: 'PM', story: 'Shaam 4 bajkar 30 minute! Khelne ka time!' },
+  { label: 'Bedtime', emoji: '🌙', hour: 8, minute: 0, period: 'PM', story: 'Raat 8 baje! Meethe sapno aur sone ka time!' },
 ];
 
 interface QuizTimeQuestion {
@@ -193,14 +193,14 @@ export const ClockGameScreen: React.FC<ClockGameScreenProps> = ({ onBack, onStar
     if (next > 12) next -= 12;
     if (next < 1) next += 12;
     setHour(next);
-    speakText(`The clock shows ${speakClockTime(next, minute)}`);
+    speakText(`Ab ghadi mein ${speakClockTime(next, minute)} baje hain!`);
   };
 
   const toggleHalfHour = () => {
     sounds.playPop();
     const nextMin = minute === 0 ? 30 : 0;
     setMinute(nextMin);
-    speakText(`The clock shows ${speakClockTime(hour, nextMin)}`);
+    speakText(`Ab ghadi mein ${speakClockTime(hour, nextMin)} baje hain!`);
   };
 
   const handleQuizPick = (choice: string, e: React.MouseEvent<HTMLButtonElement>) => {
@@ -224,7 +224,7 @@ export const ClockGameScreen: React.FC<ClockGameScreenProps> = ({ onBack, onStar
         sourceElement: e.currentTarget,
         label: isBonus ? 'Time Streak!' : 'Time Hero!',
       });
-      speakText(`Awesome! The clock shows ${quiz.spoken}!`);
+      speakText(`Shabash! Bilkul sahi time: ${quiz.spoken}!`);
 
       setTimeout(() => {
         setQuiz(generateTimeQuiz());
@@ -235,8 +235,9 @@ export const ClockGameScreen: React.FC<ClockGameScreenProps> = ({ onBack, onStar
     } else {
       setQuizStatus('wrong');
       setStreak(0);
+      setShowHint(true);
       sounds.playBoing();
-      speakText(`Not ${choice}. Look at the short coral hand!`);
+      speakText(`Arre nahi! ${choice} nahi hai. Chhota coral hand dekho!`);
       setTimeout(() => setQuizStatus('playing'), 650);
     }
   };
@@ -248,7 +249,7 @@ export const ClockGameScreen: React.FC<ClockGameScreenProps> = ({ onBack, onStar
       <GameHeroBanner
         compact
         imageSrc={clockTimeHeroBuddy}
-        imageAlt="Friendly 3D cartoon smiling alarm clock hero buddy"
+        imageAlt="Friendly 3D cartoon owl beside a magical wooden cuckoo clock"
         kicker="TELL THE TIME"
         title="Clock & Time Hero"
         subtitle={
@@ -256,7 +257,7 @@ export const ClockGameScreen: React.FC<ClockGameScreenProps> = ({ onBack, onStar
             ? 'Move the clock hands to learn analog & digital time!'
             : `Clocks Solved: ${solvedCount} · Read the hands and pick the right time!`
         }
-        voiceGuide="Welcome to Clock and Time Hero! Move the hands to explore morning, afternoon, and bedtime clocks!"
+        voiceGuide="Clock and Time Hero mein swagat hai! Ghadi ki sooi hilao aur sahi time seekho!"
         borderClassName="border-white/90"
         bgClassName="bg-gradient-to-br from-rose-100 to-amber-100"
         rightSlot={
@@ -267,8 +268,8 @@ export const ClockGameScreen: React.FC<ClockGameScreenProps> = ({ onBack, onStar
         }
       />
 
-      {/* Frosted Mode Switcher */}
-      <div className="grid grid-cols-2 gap-2 bg-white/85 backdrop-blur-xl p-1.5 rounded-[22px] border-2 border-white/95 shadow-[0_8px_20px_-10px_rgba(38,54,80,0.18)] shrink-0">
+      {/* Mode Switcher */}
+      <div className="grid grid-cols-2 gap-2 bg-white p-1.5 rounded-[22px] border-2 border-rose-100 shadow-[0_8px_20px_-10px_rgba(38,54,80,0.18)] shrink-0">
         <button
           onClick={() => {
             sounds.playPop();
@@ -291,7 +292,7 @@ export const ClockGameScreen: React.FC<ClockGameScreenProps> = ({ onBack, onStar
             setSelectedChoice(null);
             setShowHint(false);
             setMode('quiz');
-            speakText('What time does the clock show?');
+            speakText('Ghadi mein kitne baje hain? Sahi time chuno!');
           }}
           className={`min-h-[44px] rounded-[16px] text-xs sm:text-sm font-black transition-all cursor-pointer ${
             mode === 'quiz'
@@ -431,7 +432,7 @@ export const ClockGameScreen: React.FC<ClockGameScreenProps> = ({ onBack, onStar
               onClick={() => {
                 sounds.playPop();
                 setMode('quiz');
-                speakText(`What time does the clock show? Is it ${quiz.spoken}?`);
+                speakText(`Ghadi mein kitne baje hain? Sahi time chuno!`);
               }}
               className="cartoon-btn-3d min-h-[44px] w-full sm:w-auto px-4 py-2 rounded-2xl bg-gradient-to-b from-indigo-400 to-indigo-600 hover:from-indigo-300 hover:to-indigo-500 text-white font-black text-xs border border-indigo-300 border-b-[3px] border-b-indigo-800 flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
             >
@@ -450,9 +451,13 @@ export const ClockGameScreen: React.FC<ClockGameScreenProps> = ({ onBack, onStar
               onClick={() => {
                 sounds.playChime();
                 setShowHint(true);
-                speakText(`Look! The short coral hand points near ${quiz.hour}!`);
+                speakText(`Dekho! Chhota coral hand ${quiz.hour} ke paas hai!`);
               }}
-              className="cartoon-btn-3d min-h-[44px] px-4 py-1.5 rounded-full bg-amber-100/95 hover:bg-amber-200 text-amber-950 border border-amber-300 border-b-[3px] border-b-amber-400 text-xs font-black flex items-center gap-1.5 cursor-pointer"
+              className={`cartoon-btn-3d min-h-[44px] px-4 py-1.5 rounded-full border border-b-[3px] text-xs font-black flex items-center gap-1.5 cursor-pointer ${
+                showHint
+                  ? 'bg-amber-300 text-amber-950 border-amber-500 border-b-amber-700'
+                  : 'bg-amber-100 hover:bg-amber-200 text-amber-950 border-amber-300 border-b-amber-400'
+              }`}
             >
               <Lightbulb className="w-4 h-4 shrink-0" />
               <span>Hint</span>

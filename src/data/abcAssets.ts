@@ -15,6 +15,7 @@
  */
 
 import { ALPHABET_ITEMS, AlphabetItemData } from '../assets/alphabetCatalog';
+import fullKingLionLineArt from '../assets/images/color_king_lion_full_1798191964730.jpg';
 
 export interface AbcAssetItem {
   id: string; // 'A' .. 'Z'
@@ -63,7 +64,10 @@ export const abcData: AbcAssetItem[] = ALPHABET_ITEMS.map((item: AlphabetItemDat
   const safeWord = item.word.toLowerCase().replace(/[^a-z0-9]/g, '_');
 
   const colorPath = `${ASSET_BASE}assets/alphabet/alphabet_${letterUpper}_${safeWord}_color.png`;
-  const lineartPath = `${ASSET_BASE}assets/alphabet/alphabet_${letterUpper}_${safeWord}_lineart.png`;
+  const lineartPath =
+    letterUpper === 'L'
+      ? fullKingLionLineArt
+      : `${ASSET_BASE}assets/alphabet/alphabet_${letterUpper}_${safeWord}_lineart.png`;
 
   return {
     id: letterUpper, // 'A' .. 'Z'

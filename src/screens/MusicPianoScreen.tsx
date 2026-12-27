@@ -10,7 +10,7 @@ import { AdMobBanner } from '../components/AdMobBanner';
 import { GameHeroBanner } from '../components/GameHeroBanner';
 import { FloatingBackButton } from '../components/FloatingBackButton';
 import { BOUNCY_CARD_SPRING, BOUNCY_TAP_SPRING } from '../components/SpringMotion';
-import pianoBandHeroPromax from '../assets/images/piano_band_hero_promax_1798030794148.jpg';
+import musicBunnyLiveHero from '../assets/images/studio_music_bunny_live_1798357822301.jpg';
 
 interface MusicPianoScreenProps {
   onBack: () => void;
@@ -20,6 +20,7 @@ interface MusicPianoScreenProps {
 interface PianoKey {
   note: string;
   solfege: string;
+  sargam: string;
   freq: number;
   color: string;
   border: string;
@@ -28,14 +29,14 @@ interface PianoKey {
 }
 
 const PIANO_KEYS: PianoKey[] = [
-  { note: 'C', solfege: 'Do', freq: 261.63, color: 'from-rose-400 via-rose-500 to-red-500', border: 'border-rose-700', glow: 'shadow-[0_0_24px_rgba(244,63,94,0.55)]', textColor: 'text-white' },
-  { note: 'D', solfege: 'Re', freq: 293.66, color: 'from-orange-400 via-orange-500 to-amber-500', border: 'border-orange-700', glow: 'shadow-[0_0_24px_rgba(249,115,22,0.55)]', textColor: 'text-white' },
-  { note: 'E', solfege: 'Mi', freq: 329.63, color: 'from-yellow-300 via-amber-300 to-amber-400', border: 'border-amber-600', glow: 'shadow-[0_0_24px_rgba(251,191,36,0.65)]', textColor: 'text-amber-950' },
-  { note: 'F', solfege: 'Fa', freq: 349.23, color: 'from-emerald-400 via-emerald-500 to-green-500', border: 'border-emerald-700', glow: 'shadow-[0_0_24px_rgba(16,185,129,0.55)]', textColor: 'text-white' },
-  { note: 'G', solfege: 'Sol', freq: 392.0, color: 'from-sky-400 via-sky-500 to-cyan-500', border: 'border-sky-700', glow: 'shadow-[0_0_24px_rgba(14,165,233,0.55)]', textColor: 'text-white' },
-  { note: 'A', solfege: 'La', freq: 440.0, color: 'from-indigo-400 via-indigo-500 to-blue-600', border: 'border-indigo-800', glow: 'shadow-[0_0_24px_rgba(99,102,241,0.55)]', textColor: 'text-white' },
-  { note: 'B', solfege: 'Ti', freq: 493.88, color: 'from-purple-400 via-purple-500 to-violet-600', border: 'border-purple-800', glow: 'shadow-[0_0_24px_rgba(168,85,247,0.55)]', textColor: 'text-white' },
-  { note: 'C5', solfege: 'Do!', freq: 523.25, color: 'from-pink-400 via-fuchsia-500 to-fuchsia-600', border: 'border-pink-700', glow: 'shadow-[0_0_24px_rgba(217,70,239,0.55)]', textColor: 'text-white' },
+  { note: 'C', solfege: 'Do', sargam: 'Sa', freq: 261.63, color: 'from-rose-400 via-rose-500 to-red-500', border: 'border-rose-700', glow: 'shadow-[0_0_24px_rgba(244,63,94,0.55)]', textColor: 'text-white' },
+  { note: 'D', solfege: 'Re', sargam: 'Re', freq: 293.66, color: 'from-orange-400 via-orange-500 to-amber-500', border: 'border-orange-700', glow: 'shadow-[0_0_24px_rgba(249,115,22,0.55)]', textColor: 'text-white' },
+  { note: 'E', solfege: 'Mi', sargam: 'Ga', freq: 329.63, color: 'from-yellow-300 via-amber-300 to-amber-400', border: 'border-amber-600', glow: 'shadow-[0_0_24px_rgba(251,191,36,0.65)]', textColor: 'text-amber-950' },
+  { note: 'F', solfege: 'Fa', sargam: 'Ma', freq: 349.23, color: 'from-emerald-400 via-emerald-500 to-green-500', border: 'border-emerald-700', glow: 'shadow-[0_0_24px_rgba(16,185,129,0.55)]', textColor: 'text-white' },
+  { note: 'G', solfege: 'Sol', sargam: 'Pa', freq: 392.0, color: 'from-sky-400 via-sky-500 to-cyan-500', border: 'border-sky-700', glow: 'shadow-[0_0_24px_rgba(14,165,233,0.55)]', textColor: 'text-white' },
+  { note: 'A', solfege: 'La', sargam: 'Dha', freq: 440.0, color: 'from-indigo-400 via-indigo-500 to-blue-600', border: 'border-indigo-800', glow: 'shadow-[0_0_24px_rgba(99,102,241,0.55)]', textColor: 'text-white' },
+  { note: 'B', solfege: 'Ti', sargam: 'Ni', freq: 493.88, color: 'from-purple-400 via-purple-500 to-violet-600', border: 'border-purple-800', glow: 'shadow-[0_0_24px_rgba(168,85,247,0.55)]', textColor: 'text-white' },
+  { note: 'C5', solfege: 'Do!', sargam: 'Sa!', freq: 523.25, color: 'from-pink-400 via-fuchsia-500 to-fuchsia-600', border: 'border-pink-700', glow: 'shadow-[0_0_24px_rgba(217,70,239,0.55)]', textColor: 'text-white' },
 ];
 
 interface PlayAlongSong {
@@ -213,10 +214,35 @@ export const MusicPianoScreen: React.FC<MusicPianoScreenProps> = ({
     }
   };
 
+  const handleSparkleChord = () => {
+    const chord = ['C', 'E', 'G', 'C5'];
+    chord.forEach((noteName, idx) => {
+      window.setTimeout(() => {
+        const keyObj = PIANO_KEYS.find((k) => k.note === noteName);
+        if (keyObj) {
+          sounds.playMusicalNote(keyObj.freq, instrument);
+          setActiveKey(keyObj.note);
+        }
+        if (idx === chord.length - 1) {
+          window.setTimeout(() => setActiveKey(null), 320);
+        }
+      }, idx * 120);
+    });
+    confetti({ particleCount: 38, spread: 68, origin: { y: 0.64 } });
+    onStarEarned(2);
+    setNotesPlayed((n) => n + 4);
+    if (stageRef.current) {
+      triggerStarFlight({ amount: 2, sourceElement: stageRef.current, label: 'Magic Chord!' });
+    }
+    setSongBanner('🌈 Wah! Rainbow Magic Chord! +2 ⭐');
+    speakText('Wah! Kya pyara Rainbow Magic Chord bajaya!');
+    window.setTimeout(() => setSongBanner(null), 2200);
+  };
+
   const handleAnimalTap = (animal: (typeof ANIMALS)[number]) => {
     sounds.playAnimalSynth(animal.id);
     setActiveAnimal(animal.id);
-    speakText(`${animal.name} says ${animal.soundWord}`);
+    speakText(`${animal.name} bola ${animal.soundWord}`);
     recordMissionProgress('play_music', 1);
     setTimeout(() => setActiveAnimal((cur) => (cur === animal.id ? null : cur)), 450);
   };
@@ -224,20 +250,13 @@ export const MusicPianoScreen: React.FC<MusicPianoScreenProps> = ({
   const nextTargetNote = selectedSong ? selectedSong.notes[songStep] : null;
 
   return (
-    <div className="relative flex-1 w-full bg-gradient-to-br from-[#EDE5FF]/90 via-[#E7F4FF]/85 to-[#FFEAF6]/90 text-[#263650] flex flex-col overflow-y-auto select-none">
-      {/* Ambient frosted 8D color orbs */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-        <div className="absolute -top-24 -left-24 w-72 h-72 rounded-full bg-purple-300/30 blur-3xl" />
-        <div className="absolute top-1/3 -right-24 w-80 h-80 rounded-full bg-sky-300/30 blur-3xl" />
-        <div className="absolute -bottom-24 left-1/4 w-72 h-72 rounded-full bg-pink-300/30 blur-3xl" />
-      </div>
-
+    <div className="relative flex-1 w-full bg-gradient-to-br from-[#EDE5FF] via-[#E7F4FF] to-[#FFEAF6] text-[#263650] flex flex-col overflow-y-auto select-none">
       {/* Full-Screen Floating Back Button */}
       <FloatingBackButton
         onBack={onBack}
         label="Home"
         rightSlot={
-          <div className="min-h-[44px] px-3.5 rounded-full bg-white/80 backdrop-blur-xl border-2 border-white/95 shadow-[0_8px_22px_-10px_rgba(22,56,110,0.35),inset_0_1.5px_0_rgba(255,255,255,1)] flex items-center gap-1.5 text-xs font-black text-purple-900 tabular-nums">
+          <div className="min-h-[44px] px-3.5 rounded-full bg-white border-2 border-purple-200 shadow-md flex items-center gap-1.5 text-xs font-black text-purple-900 tabular-nums">
             <Sparkles className="w-3.5 h-3.5 text-amber-500" />
             <span>{notesPlayed} Notes</span>
           </div>
@@ -251,35 +270,42 @@ export const MusicPianoScreen: React.FC<MusicPianoScreenProps> = ({
           transition={BOUNCY_CARD_SPRING}
         >
           <GameHeroBanner
-            imageSrc={pianoBandHeroPromax}
-            imageAlt="3D smiling bunny, bear cub and blue bird playing a rainbow toy piano"
-            kicker="Animal Orchestra Studio"
+            imageSrc={musicBunnyLiveHero}
+            imageAlt="3D bunny DJ with mint headphones playing a glowing rainbow piano"
+            kicker="LIVE 8D MUSIC STUDIO"
             title="Animal Piano Band"
-            subtitle="Glowing rainbow keys dabao aur pyari dhun bajao!"
-            voiceGuide="Animal Piano Band! Rainbow keys dabao aur apni khud ki song record karo!"
-            borderClassName="border-white/90"
+            subtitle="Sa Re Ga Ma bajao, song record karo aur Magic Chord sunao!"
+            voiceGuide="Animal Piano Band mein swagat hai! Rainbow keys dabao aur pyari dhun bajao!"
+            borderClassName="border-purple-200"
             compact
             rightSlot={
-              <span className="hidden sm:inline-flex items-center px-3 py-2 rounded-2xl bg-white/25 backdrop-blur-md border border-white/40 text-xs font-black tabular-nums whitespace-nowrap">
-                {notesPlayed} Notes
-              </span>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.92 }}
+                transition={BOUNCY_TAP_SPRING}
+                onClick={handleSparkleChord}
+                className="min-h-[44px] px-3.5 py-2 rounded-2xl bg-amber-300 hover:bg-amber-200 text-amber-950 border-b-[3px] border-amber-500 shadow-md text-xs font-black whitespace-nowrap cursor-pointer flex items-center gap-1.5"
+              >
+                <Sparkles className="w-4 h-4 shrink-0" />
+                <span>Magic Chord</span>
+              </motion.button>
             }
           />
         </motion.div>
 
-        {/* Song Selector + Sound Switcher (Frosted 8D Glass) */}
+        {/* Song Selector + Sound Switcher */}
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ ...BOUNCY_CARD_SPRING, delay: 0.04 }}
-          className="ks-home-section-glass rounded-[28px] p-3.5 space-y-2.5 shrink-0"
+          className="bg-white border-2 border-purple-100 shadow-sm rounded-[28px] p-3.5 space-y-2.5 shrink-0"
         >
           <div className="flex items-center justify-between flex-wrap gap-2">
             <span className="text-xs font-black text-purple-950 uppercase tracking-wide flex items-center gap-1.5">
               <Music className="w-4 h-4 text-purple-600" />
               <span>Play-Along Songs</span>
             </span>
-            <div className="flex items-center gap-1 bg-white/70 backdrop-blur-md p-1 rounded-2xl border border-white/90 shadow-inner">
+            <div className="flex items-center gap-1 bg-purple-50 p-1 rounded-2xl border border-purple-200">
               {[
                 { id: 'triangle', label: '🎹 Piano' },
                 { id: 'sine', label: '🔔 Bell' },
@@ -324,7 +350,7 @@ export const MusicPianoScreen: React.FC<MusicPianoScreenProps> = ({
                   className={`min-h-[46px] px-2.5 py-1.5 rounded-2xl border-2 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-colors ${
                     active
                       ? 'bg-gradient-to-b from-amber-300 to-amber-400 border-amber-500 text-amber-950 shadow-[0_4px_0_rgba(217,119,6,0.45)]'
-                      : 'bg-white/75 backdrop-blur-md border-white/95 text-slate-700 hover:bg-amber-50/90 shadow-[0_3px_0_rgba(182,206,238,0.45)]'
+                      : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-amber-50'
                   }`}
                 >
                   <span>{song.emoji}</span>
@@ -345,7 +371,7 @@ export const MusicPianoScreen: React.FC<MusicPianoScreenProps> = ({
               className={`col-span-2 sm:col-span-1 min-h-[46px] px-2.5 py-1.5 rounded-2xl border-2 text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-colors ${
                 selectedSong === null
                   ? 'bg-gradient-to-b from-emerald-400 to-teal-500 border-emerald-600 text-white shadow-[0_4px_0_rgba(5,150,105,0.45)]'
-                  : 'bg-white/75 backdrop-blur-md border-white/95 text-slate-700 hover:bg-emerald-50/90 shadow-[0_3px_0_rgba(182,206,238,0.45)]'
+                  : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-emerald-50'
               }`}
             >
               <span>✨</span>
@@ -361,7 +387,7 @@ export const MusicPianoScreen: React.FC<MusicPianoScreenProps> = ({
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -6 }}
                 transition={BOUNCY_TAP_SPRING}
-                className="flex items-center justify-between bg-amber-50/85 backdrop-blur-md px-3.5 py-2 rounded-2xl border border-amber-200/90 text-xs gap-2"
+                className="flex items-center justify-between bg-amber-50 px-3.5 py-2 rounded-2xl border border-amber-200 text-xs gap-2"
               >
                 <span className="font-black text-amber-950">
                   {selectedSong.emoji} Next Note:{' '}
@@ -441,7 +467,8 @@ export const MusicPianoScreen: React.FC<MusicPianoScreenProps> = ({
                   </span>
                   <div className="relative z-10 text-center">
                     <div className="text-2xl sm:text-3xl font-black leading-none drop-shadow-xs">{key.note}</div>
-                    <div className="text-[11px] font-bold opacity-95 mt-1">{key.solfege}</div>
+                    <div className="text-[11px] font-black opacity-95 mt-1">{key.sargam}</div>
+                    <div className="text-[9.5px] font-bold opacity-80">{key.solfege}</div>
                   </div>
                   <div className="relative z-10 w-7 h-1.5 rounded-full bg-white/65 shadow-inner" />
                 </motion.button>

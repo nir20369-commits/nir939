@@ -540,6 +540,95 @@ class SoundEngine {
   }
 
   /**
+   * Tactile magnetic snap-to-grid click + sparkle chime for sticker placement
+   */
+  playSnapToGrid(volume = 0.55) {
+    const eff = this.getEffVol(volume);
+    if (eff <= 0) return;
+    try {
+      const ctx = this.getContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      // Crisp magnetic click transient
+      const clickOsc = ctx.createOscillator();
+      const clickGain = ctx.createGain();
+      clickOsc.type = 'triangle';
+      clickOsc.frequency.setValueAtTime(680, now);
+      clickOsc.frequency.exponentialRampToValueAtTime(240, now + 0.045);
+      clickGain.gain.setValueAtTime(eff * 0.65, now);
+      clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      clickOsc.connect(clickGain);
+      clickGain.connect(ctx.destination);
+      clickOsc.start(now);
+      clickOsc.stop(now + 0.06);
+
+      // Soft sparkle harmonic ping (B5 -> E6)
+      const pingOsc = ctx.createOscillator();
+      const pingGain = ctx.createGain();
+      pingOsc.type = 'sine';
+      pingOsc.frequency.setValueAtTime(987.77, now + 0.015);
+      pingOsc.frequency.exponentialRampToValueAtTime(1318.5, now + 0.11);
+      pingGain.gain.setValueAtTime(eff * 0.32, now + 0.015);
+      pingGain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      pingOsc.connect(pingGain);
+      pingGain.connect(ctx.destination);
+      pingOsc.start(now + 0.015);
+      pingOsc.stop(now + 0.19);
+    } catch {
+      // Audio error suppressed
+    }
+  }
+
+  /**
+   * Delightful bouncy ascending glockenspiel/chime with sparkle overtone for sticker tap & drop
+   */
+  playBouncyStickerChime(pitchMultiplier = 1, volume = 0.58) {
+    const eff = this.getEffVol(volume);
+    if (eff <= 0) return;
+    try {
+      const ctx = this.getContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const p = Math.max(0.7, Math.min(1.6, pitchMultiplier));
+
+      // Quick springy pop attack
+      const popOsc = ctx.createOscillator();
+      const popGain = ctx.createGain();
+      popOsc.type = 'sine';
+      popOsc.frequency.setValueAtTime(280 * p, now);
+      popOsc.frequency.exponentialRampToValueAtTime(640 * p, now + 0.055);
+      popGain.gain.setValueAtTime(eff * 0.42, now);
+      popGain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+      popOsc.connect(popGain);
+      popGain.connect(ctx.destination);
+      popOsc.start(now);
+      popOsc.stop(now + 0.085);
+
+      // Ascending cheerful bouncy chime triad (C6 - E6 - G6)
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const start = now + 0.02 + idx * 0.045;
+        osc.type = idx === notes.length - 1 ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(freq * p, start);
+        osc.frequency.exponentialRampToValueAtTime(freq * p * 1.03, start + 0.06);
+        osc.frequency.exponentialRampToValueAtTime(freq * p, start + 0.14);
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(eff * (idx === notes.length - 1 ? 0.3 : 0.26), start + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + 0.28 + idx * 0.04);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.35 + idx * 0.04);
+      });
+    } catch {
+      // Audio error suppressed
+    }
+  }
+
+  /**
    * Bloop / cartoon wobble sound (for card flip or drag)
    */
   playBloop(volume = 0.45) {
@@ -1908,6 +1997,137 @@ class SoundEngine {
   }
 
   /**
+   * Playful, unmistakable theme-matched cartoon sound effect when kids tap a Home learning card.
+   */
+  playCardThemeSfx(cardId: string, variantIndex = 0, volume = 0.62) {
+    haptics.snap();
+    const eff = this.getEffVol(volume);
+    if (eff <= 0) return;
+
+    try {
+      const ctx = this.getContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+
+      const playTone = (
+        freq: number,
+        startOffset: number,
+        dur: number,
+        type: OscillatorType,
+        gainScale: number,
+        endFreq?: number
+      ) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const t0 = now + startOffset;
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t0);
+        if (endFreq !== undefined) {
+          osc.frequency.exponentialRampToValueAtTime(Math.max(40, endFreq), t0 + dur);
+        }
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(eff * gainScale, t0 + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.02);
+      };
+
+      switch (cardId) {
+        case 'coloring':
+        case 'my_artwork':
+          // Bubbly paint splash pop + sparkling rainbow ascent
+          playTone(320, 0, 0.09, 'sine', 0.45, 760);
+          [587.33, 739.99, 880, 1174.66].forEach((f, i) => playTone(f, 0.05 + i * 0.045, 0.22, 'triangle', 0.26));
+          break;
+        case 'abc':
+        case 'word_builder':
+        case 'barakhadi':
+          // Crisp wooden toy xylophone 4-note melody
+          [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+            playTone(f, i * 0.05, 0.2, 'triangle', 0.36);
+            playTone(f * 2, i * 0.05, 0.12, 'sine', 0.12);
+          });
+          break;
+        case 'numbers':
+        case 'clock_game':
+          // Playful counting bell chime ding-ding-ding
+          [698.46, 880, 1396.91].forEach((f, i) => playTone(f, i * 0.075, 0.28, 'sine', 0.32));
+          break;
+        case 'balloon_counting':
+          // Snappy double cartoon bubble pop + sparkle
+          playTone(280, 0, 0.075, 'sine', 0.5, 920);
+          playTone(420, 0.09, 0.075, 'sine', 0.48, 1240);
+          playTone(1567.98, 0.15, 0.18, 'triangle', 0.2);
+          break;
+        case 'pattern_train':
+          // Cheerful toy train choo-choo whistle chord
+          [0, 0.14].forEach((offset) => {
+            playTone(587.33, offset, 0.12, 'triangle', 0.28);
+            playTone(739.99, offset, 0.12, 'sine', 0.22);
+          });
+          playTone(880, 0.28, 0.18, 'triangle', 0.24, 1046.5);
+          break;
+        case 'jigsaw':
+        case 'shapes':
+        case 'memory':
+          // Crisp tactile block snap + joyful chime
+          playTone(620, 0, 0.05, 'triangle', 0.48, 260);
+          [783.99, 1046.5, 1318.51].forEach((f, i) => playTone(f, 0.04 + i * 0.045, 0.22, 'sine', 0.26));
+          break;
+        case 'animal_sound_quiz':
+        case 'matching':
+        case 'pet_buddy':
+          // Cute bouncy cartoon boing + friendly chirp
+          playTone(260, 0, 0.12, 'sine', 0.46, 620);
+          playTone(620, 0.11, 0.12, 'sine', 0.36, 460);
+          playTone(1046.5, 0.18, 0.14, 'triangle', 0.25, 1318.5);
+          break;
+        case 'music_piano':
+        case 'soundboard':
+        case 'voice_studio':
+          // Bright musical piano major-9 sparkle arpeggio
+          [523.25, 659.25, 783.99, 987.77, 1174.66].forEach((f, i) => playTone(f, i * 0.04, 0.32, 'triangle', 0.28));
+          break;
+        case 'stories_poems':
+        case 'kid_story_maker':
+        case 'magical_sticker_book':
+        case 'sticker_designer':
+        case 'party_decor':
+          // Magical fairy wand harp glissando
+          [659.25, 783.99, 987.77, 1318.51, 1567.98].forEach((f, i) => playTone(f, i * 0.045, 0.3, 'sine', 0.26));
+          break;
+        case 'space_dino':
+        case 'science_lab':
+          // Playful rocket sparkle whoosh + star ping
+          playTone(240, 0, 0.18, 'triangle', 0.32, 960);
+          playTone(1174.66, 0.16, 0.24, 'sine', 0.28);
+          playTone(1760, 0.21, 0.22, 'sine', 0.18);
+          break;
+        case 'minigames':
+        case 'quiz_mode':
+          // Upbeat arcade power-up double coin ping
+          playTone(987.77, 0, 0.1, 'square', 0.11);
+          playTone(1318.51, 0.075, 0.24, 'triangle', 0.34);
+          break;
+        case 'trophy_room':
+        case 'daily_rewards':
+        case 'daily_missions':
+        case 'sticker_album':
+        case 'sticker_store':
+          // Sparkling golden treasure chest chime
+          [523.25, 659.25, 783.99, 1046.5, 1318.51].forEach((f, i) => playTone(f, i * 0.05, 0.28, 'sine', 0.28));
+          break;
+        default:
+          this.playMagicCardTap(variantIndex, volume);
+      }
+    } catch {
+      this.playMagicCardTap(variantIndex, volume);
+    }
+  }
+
+  /**
    * Subtle, debounced fairy sparkle micro-chime fired on general option taps app-wide.
    */
   playMagicSparkTap(volume = 0.22) {
@@ -2099,7 +2319,13 @@ let isSpeakingActive = false;
 let activeUtterance: SpeechSynthesisUtterance | null = null;
 let cachedVoices: SpeechSynthesisVoice[] = [];
 let speechSessionCounter = 0;
+let lastSpeechTriggeredMs = 0;
 let activeKaraokeTimers: ReturnType<typeof setTimeout>[] = [];
+
+export function shouldSkipAutoWelcome(windowMs = 3400): boolean {
+  if (typeof Date === 'undefined') return false;
+  return Date.now() - lastSpeechTriggeredMs < windowMs;
+}
 
 function clearKaraokeTimers() {
   if (activeKaraokeTimers.length > 0) {
@@ -2204,6 +2430,7 @@ export function speakText(
   if (!text || text.trim().length === 0) return;
 
   const sessionId = ++speechSessionCounter;
+  lastSpeechTriggeredMs = Date.now();
   clearKaraokeTimers();
   const wordSpans = tokenizeSpeechWords(text);
 

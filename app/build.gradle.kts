@@ -11,8 +11,8 @@ android {
         applicationId = "com.kids.coloring.learning"
         minSdk = 24
         targetSdk = 35
-        versionCode = 100
-        versionName = "1.0.0"
+        versionCode = 200
+        versionName = "2.0.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
@@ -21,6 +21,19 @@ android {
 
         val geminiApiKey = System.getenv("GEMINI_API_KEY") ?: ""
         buildConfigField("String", "GEMINI_API_KEY", "\"$geminiApiKey\"")
+
+        // Google AdMob Official Test App ID & Unit IDs (Override ADMOB_APP_ID via gradle.properties for release)
+        val admobAppId = (project.findProperty("ADMOB_APP_ID") as? String)
+            ?.takeIf { it.isNotBlank() }
+            ?: "ca-app-pub-3940256099942544~3347511713"
+        manifestPlaceholders["admobAppId"] = admobAppId
+        buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"ca-app-pub-3940256099942544/6300978111\"")
+        buildConfigField("String", "ADMOB_INTERSTITIAL_UNIT_ID", "\"ca-app-pub-3940256099942544/1033173712\"")
+        buildConfigField("String", "ADMOB_REWARDED_UNIT_ID", "\"ca-app-pub-3940256099942544/5224354917\"")
+        buildConfigField("String", "ADMOB_NATIVE_UNIT_ID", "\"ca-app-pub-3940256099942544/2247696110\"")
+        buildConfigField("String", "ADMOB_APP_OPEN_UNIT_ID", "\"ca-app-pub-3940256099942544/9257395921\"")
+        buildConfigField("boolean", "COPPA_CHILD_DIRECTED", "true")
+        buildConfigField("boolean", "COPPA_NON_PERSONALIZED_ONLY", "true")
     }
 
     signingConfigs {
@@ -83,4 +96,13 @@ dependencies {
 
     // Google AdMob (Configured strictly for COPPA & Google Play Designed for Families)
     implementation("com.google.android.gms:play-services-ads:23.6.0")
+
+    // Google Mobile Ads Mediation Adapters (Multi-Network Bidding, compatible with GMA 23.6.0)
+    // Link live network IDs & ad units inside the AdMob Console to activate bidding.
+    implementation("com.google.ads.mediation:facebook:6.18.0.0")     // Meta Audience Network
+    implementation("com.google.ads.mediation:applovin:13.1.0.0")     // AppLovin
+    implementation("com.google.ads.mediation:unity:4.12.5.1")        // Unity Ads
+    implementation("com.google.ads.mediation:ironsource:8.4.0.0")    // ironSource (LevelPlay)
+    implementation("com.google.ads.mediation:vungle:7.4.0.0")        // Liftoff / Vungle
+    implementation("com.google.ads.mediation:mintegral:16.8.11.0")   // Mintegral
 }

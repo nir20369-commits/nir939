@@ -358,7 +358,7 @@ const DEFAULT_SETTINGS: AppSettings = {
   celebrationStyle: 'confetti',
   celebrationParticlesEnabled: true,
   adsEnabled: true,
-  adFrequencyMinutes: 3,
+  adFrequencyMinutes: 2,
 };
 
 const DEFAULT_PROGRESS: UserProgress = {
@@ -1674,13 +1674,19 @@ export interface PetWardrobeItem {
 
 export const PET_WARDROBE_ITEMS: PetWardrobeItem[] = [
   { id: 'party_cap', slot: 'hat', name: 'Party Cap', emoji: '🥳', costStars: 0, reactionLine: 'Yay! Birthday party cap lagake mast lag raha hoon!' },
+  { id: 'explorer_cap', slot: 'hat', name: 'Explorer Cap', emoji: '🧢', costStars: 0, reactionLine: 'Cool blue cap! Naye adventures ke liye ready!' },
   { id: 'crown', slot: 'hat', name: 'Royal Crown', emoji: '👑', costStars: 12, reactionLine: 'Waah! Golden crown pehen ke main superstar king ban gaya!' },
   { id: 'wizard_hat', slot: 'hat', name: 'Magic Hat', emoji: '🎩', costStars: 15, reactionLine: 'Abracadabra! Jaadui topi ready hai!' },
+  { id: 'astronaut_helmet', slot: 'hat', name: 'Space Helmet', emoji: '👩‍🚀', costStars: 16, reactionLine: 'Blast off! Space mission ke liye helmet ready!' },
   { id: 'bowtie_red', slot: 'outfit', name: 'Red Bowtie', emoji: '🎀', costStars: 0, reactionLine: 'So cute! Lal bowtie kitni sundar hai!' },
-  { id: 'hero_cape', slot: 'outfit', name: 'Hero Cape', emoji: '🦸', costStars: 18, reactionLine: 'Super Buddy ready! Udne ke liye taiyar!' },
+  { id: 'star_vest', slot: 'outfit', name: 'Star Vest', emoji: '🦺', costStars: 0, reactionLine: 'Wow! Blue star vest bahut stylish lag raha hai!' },
   { id: 'scarf_warm', slot: 'outfit', name: 'Rainbow Scarf', emoji: '🧣', costStars: 10, reactionLine: 'Cozy aur rang-biranga scarf bahut accha hai!' },
+  { id: 'magician_cloak', slot: 'outfit', name: 'Magic Cloak', emoji: '🪄', costStars: 15, reactionLine: 'Chhoo mantar! Jaadui magician cloak chamak raha hai!' },
+  { id: 'hero_cape', slot: 'outfit', name: 'Hero Cape', emoji: '🦸', costStars: 18, reactionLine: 'Super Buddy ready! Udne ke liye taiyar!' },
+  { id: 'round_specs', slot: 'glasses', name: 'Blue Specs', emoji: '🤓', costStars: 0, reactionLine: 'Smart look! Blue specs lagake padhai mein maza aayega!' },
   { id: 'star_shades', slot: 'glasses', name: 'Cool Shades', emoji: '🕶️', costStars: 8, reactionLine: 'Cool buddy style! Ekdam hero look!' },
-  { id: 'flower_glasses', slot: 'glasses', name: 'Smart Specs', emoji: '👓', costStars: 10, reactionLine: 'Ab main smart padhai karne ke liye taiyar hoon!' },
+  { id: 'flower_glasses', slot: 'glasses', name: 'Blossom Specs', emoji: '👓', costStars: 8, reactionLine: 'Kitne pyare pink blossom specs hain!' },
+  { id: 'rainbow_visor', slot: 'glasses', name: 'Rainbow Visor', emoji: '🥽', costStars: 12, reactionLine: 'Future hero visor! Full rainbow chamak!' },
 ];
 
 export function selectPetCharacter(petId: PetCharacterId): UserProgress {
@@ -1784,6 +1790,48 @@ export function buyOrEquipPetItem(itemId: string): {
     ok: true,
     action: !isOwned ? 'unlocked' : nextSlotVal ? 'equipped' : 'unequipped',
     item,
+  };
+}
+
+export function unlockPlayfulRewardSticker(
+  preferredRarities?: StickerItemDef['rarity'][]
+): { sticker: StickerItemDef; isNew: boolean; totalUnlocked: number; totalStickers: number } {
+  const current = getStoredProgress();
+  const unlockedSet = new Set(current.unlockedStickers || []);
+  const allLocked = ALL_STICKERS.filter((s) => !unlockedSet.has(s.id));
+  const preferredLocked = preferredRarities?.length
+    ? allLocked.filter((s) => preferredRarities.includes(s.rarity))
+    : [];
+
+  const pool =
+    preferredLocked.length > 0
+      ? preferredLocked
+      : allLocked.length > 0
+      ? allLocked
+      : ALL_STICKERS;
+
+  const chosen = pool[Math.floor(Math.random() * pool.length)] || ALL_STICKERS[0];
+  const isNew = !unlockedSet.has(chosen.id);
+
+  if (isNew) {
+    const updated: UserProgress = {
+      ...current,
+      unlockedStickers: [...(current.unlockedStickers || []), chosen.id],
+    };
+    saveStoredProgress(updated);
+    return {
+      sticker: chosen,
+      isNew: true,
+      totalUnlocked: updated.unlockedStickers.length,
+      totalStickers: ALL_STICKERS.length,
+    };
+  }
+
+  return {
+    sticker: chosen,
+    isNew: false,
+    totalUnlocked: unlockedSet.size,
+    totalStickers: ALL_STICKERS.length,
   };
 }
 

@@ -152,8 +152,22 @@ export const AllWorldsModal: React.FC<AllWorldsModalProps> = ({
               value={searchText}
               onChange={(e) => setSearchText(e.target.value)}
               placeholder="Search game, ABC, piano..."
-              className="w-full min-h-[48px] pl-10 pr-4 py-2 rounded-[16px] bg-[#F5F8FF] border border-[#DCE6F7] text-sm font-semibold text-[#263650] placeholder:text-[#77859A] focus:outline-none focus:ring-2 focus:ring-[#4C91E8]"
+              aria-label="Search all learning worlds"
+              className="w-full min-h-[48px] pl-10 pr-10 py-2 rounded-[16px] bg-[#F5F8FF] border border-[#DCE6F7] text-sm font-semibold text-[#263650] placeholder:text-[#77859A] focus:outline-none focus:ring-2 focus:ring-[#4C91E8]"
             />
+            {searchText && (
+              <button
+                type="button"
+                onClick={() => {
+                  sounds.playTap();
+                  setSearchText('');
+                }}
+                aria-label="Clear search"
+                className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-xl hover:bg-[#DCEEFF] text-[#64748B] flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
           </div>
         </div>
 
@@ -191,33 +205,33 @@ export const AllWorldsModal: React.FC<AllWorldsModalProps> = ({
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ ...BOUNCY_CARD_SPRING, delay: Math.min(idx * 0.012, 0.14) }}
                     className={`ui-8d-card group rounded-[20px] sm:rounded-[22px] border-2 bg-white ${
-                      isCurrent ? 'ring-2 ring-[#4C91E8] border-[#4C91E8]' : 'border-[#DCE6F7] hover:border-[#4C91E8]'
+                      isCurrent ? 'ring-2 ring-[#2563EB] border-[#2563EB]' : 'border-[#D4E2F6] hover:border-[#3B82F6]'
                     } p-2.5 sm:p-3.5 flex items-center justify-between gap-2`}
                   >
                     <button
                       type="button"
+                      data-magic-fx="card"
                       onClick={() => handleOpenEntry(entry)}
-                      className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-[#4C91E8] rounded-[16px] py-0.5"
+                      className="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1 text-left cursor-pointer focus-visible:outline-2 focus-visible:outline-[#3B82F6] rounded-[14px] py-0.5"
                     >
-                      <span className="ui-promax-medallion w-11 h-11 sm:w-14 sm:h-14 rounded-[14px] sm:rounded-[16px] bg-[#DCEEFF] border-2 border-white flex items-center justify-center text-2xl sm:text-3xl shrink-0">
+                      <span className="ui-promax-medallion w-12 h-12 sm:w-14 sm:h-14 rounded-[15px] bg-[#E8F2FF] border-2 border-[#D4E2F6] flex items-center justify-center text-2xl sm:text-3xl shrink-0">
                         {entry.imgSrc ? (
                           <img
                             src={entry.imgSrc}
                             alt={entry.imgAlt || entry.title}
                             referrerPolicy="no-referrer"
                             loading="lazy"
-                            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                            className="w-full h-full object-cover contrast-[1.07] saturate-[1.1] transition-transform duration-300 group-hover:scale-105"
                           />
                         ) : (
                           <span>{entry.emoji}</span>
                         )}
-                        <span className="ui-8d-gloss absolute inset-0 pointer-events-none" />
                       </span>
                       <div className="min-w-0 flex-1">
-                        <div className="text-base font-bold text-[#263650] leading-tight truncate">
+                        <div className="text-sm sm:text-base font-extrabold text-[#111F38] leading-tight truncate">
                           {entry.title}
                         </div>
-                        <div className="text-xs font-medium text-[#77859A] truncate mt-0.5">
+                        <div className="text-xs font-semibold text-[#435775] truncate mt-0.5">
                           {entry.shortDesc}
                         </div>
                       </div>
@@ -228,10 +242,10 @@ export const AllWorldsModal: React.FC<AllWorldsModalProps> = ({
                       onClick={(e) => handleSpeakOnly(entry, e)}
                       aria-label={`Listen to ${entry.title}`}
                       title="Sunne ke liye tap karo"
-                      className={`min-w-[48px] min-h-[48px] rounded-[16px] flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+                      className={`min-w-[44px] min-h-[44px] rounded-[13px] flex items-center justify-center shrink-0 cursor-pointer transition-colors border ${
                         isSpeaking
-                          ? 'bg-[#4C91E8] text-white shadow-sm scale-105'
-                          : 'bg-[#DCEEFF] hover:bg-[#CDE4FF] text-[#2459A6]'
+                          ? 'bg-[#2563EB] text-white border-[#1D4ED8] shadow-sm scale-105'
+                          : 'bg-[#E8F2FF] hover:bg-[#D4E7FF] text-[#1D4ED8] border-[#C6DDFC]'
                       }`}
                     >
                       <Volume2 className="w-5 h-5" />

@@ -8,6 +8,10 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Google Play Designed for Families / COPPA: Strip Advertising ID for child-directed app -->
+    <uses-permission
+        android:name="com.google.android.gms.permission.AD_ID"
+        tools:node="remove" />
 
     <application
         android:name=".KidsApp"
@@ -23,10 +27,14 @@
         android:usesCleartextTraffic="false"
         tools:targetApi="35">
 
-        <!-- Google AdMob Official Test App ID (COPPA Designed-for-Families) -->
+        <!-- Google AdMob App ID (Bound to Gradle manifestPlaceholder; defaults to official test ID) -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />
+            android:value="${admobAppId}" />
+        <!-- Delay ad measurement init until KidsApp sets COPPA child-directed RequestConfiguration -->
+        <meta-data
+            android:name="com.google.android.gms.ads.DELAY_APP_MEASUREMENT_INIT"
+            android:value="true" />
 
         <activity
             android:name=".MainActivity"

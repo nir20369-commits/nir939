@@ -167,7 +167,7 @@ export const MyArtworkScreen: React.FC<MyArtworkScreenProps> = ({
 
       {/* Main Content: Thumbnail Grid or Empty State */}
       {artworks.length === 0 ? (
-        <div className="max-w-6xl w-full mx-auto flex-1 flex flex-col items-center justify-center p-6 text-center bg-white/70 backdrop-blur-xs rounded-3xl border-3 border-dashed border-amber-300 my-6 shadow-sm">
+        <div className="max-w-6xl w-full mx-auto flex-1 flex flex-col items-center justify-center p-6 text-center bg-white/95 rounded-3xl border-3 border-dashed border-amber-300 my-6 shadow-sm">
           <div className="w-24 h-24 rounded-3xl bg-amber-100 flex items-center justify-center text-5xl mb-4 shadow-inner animate-bounce">
             🎨
           </div>

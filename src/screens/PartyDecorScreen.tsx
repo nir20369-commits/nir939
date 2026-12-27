@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { AdMobBanner } from '../components/AdMobBanner';
 import { GameHeroBanner } from '../components/GameHeroBanner';
-import partyDecorHero from '../assets/images/party_decor_studio_hero_1797685375063.jpg';
+import confetti from 'canvas-confetti';
+import partyTeddyLiveHero from '../assets/images/studio_party_teddy_live_1798357824940.jpg';
 import {
   ChevronLeft,
   RotateCcw,
@@ -138,8 +139,35 @@ export const PartyDecorScreen: React.FC<PartyDecorScreenProps> = ({
       localStorage.setItem('kids_saved_parties_v1', JSON.stringify(updated));
     } catch {}
     onStarEarned(5);
-    speakText("Hooray! Your party room is fully decorated and saved!");
+    speakText("Shabash! Tumhara party room ready ho gaya aur save bhi ho gaya!");
     setViewSaved(true);
+  };
+
+  const handleMagicPartyBlast = () => {
+    sounds.playFanfare();
+    const curations = [
+      { emoji: '🎈', name: 'Balloon', category: 'balloon' as const, x: 18, y: 34, scale: 1.3 },
+      { emoji: '🎈', name: 'Balloon', category: 'balloon' as const, x: 82, y: 34, scale: 1.3 },
+      { emoji: '✨', name: 'Fairy Lights', category: 'banner' as const, x: 50, y: 22, scale: 1.2 },
+      { emoji: '🎂', name: 'Cake', category: 'treat' as const, x: 50, y: 74, scale: 1.45 },
+      { emoji: '🎁', name: 'Gift', category: 'prop' as const, x: 28, y: 76, scale: 1.15 },
+      { emoji: '🐻', name: 'Teddy', category: 'character' as const, x: 74, y: 72, scale: 1.35 },
+    ];
+    const generated: PartyDecorItem[] = curations.map((c, idx) => ({
+      id: `magic_${Date.now()}_${idx}`,
+      category: c.category,
+      emoji: c.emoji,
+      name: c.name,
+      x: c.x,
+      y: c.y,
+      scale: c.scale,
+      rotation: idx % 2 === 0 ? -4 : 4,
+      zIndex: items.length + idx + 1,
+    }));
+    pushHistory([...items, ...generated]);
+    confetti({ particleCount: 55, spread: 75, origin: { y: 0.6 } });
+    onStarEarned(3);
+    speakText("Wah! Magic Party taiyar ho gayi! Teen bonus stars mile!");
   };
 
   const handleLoadScene = (scene: SavedPartyScene) => {
@@ -156,12 +184,12 @@ export const PartyDecorScreen: React.FC<PartyDecorScreenProps> = ({
       <div className="px-3 pt-2.5 pb-1.5 shrink-0 bg-[#FFFBEB]">
         <GameHeroBanner
           compact
-          imageSrc={partyDecorHero}
-          imageAlt="Joyful 3D cartoon birthday party scene with balloons, bunting, and cake"
-          kicker="DECORATE & CELEBRATE"
+          imageSrc={partyTeddyLiveHero}
+          imageAlt="Joyful 3D caramel teddy bear wearing a party hat with cupcake and balloons"
+          kicker="LIVE 8D PARTY STUDIO"
           title="Party Decor Studio"
-          subtitle="Design birthdays, balloon arches, and festive scenes with fun props!"
-          voiceGuide="Welcome to Party Decor Studio! Pick a theme, add balloons and cake, then save your party!"
+          subtitle="Balloons, cake aur Magic Party button se apna dream birthday banao!"
+          voiceGuide="Party Decor Studio mein swagat hai! Theme chuno, balloons aur cake lagao, ya Magic Party dabao!"
           borderClassName="border-purple-200"
           bgClassName="bg-gradient-to-br from-purple-200 via-pink-100 to-amber-100"
           rightSlot={
@@ -237,7 +265,7 @@ export const PartyDecorScreen: React.FC<PartyDecorScreenProps> = ({
                 value={bannerText}
                 onChange={(e) => setBannerText(e.target.value)}
                 maxLength={32}
-                className="w-full text-center font-black text-white bg-black/20 backdrop-blur-xs py-1.5 rounded-xl text-sm sm:text-base tracking-wider focus:outline-none placeholder-white/80"
+                className="w-full text-center font-black text-white bg-black/30 py-1.5 rounded-xl text-sm sm:text-base tracking-wider focus:outline-none placeholder-white/80"
                 placeholder="TYPE PARTY BANNER..."
               />
             </div>
@@ -360,12 +388,20 @@ export const PartyDecorScreen: React.FC<PartyDecorScreenProps> = ({
             </div>
           </div>
 
-          {/* Bottom Undo / Clear */}
-          <div className="p-2 border-t border-purple-200 bg-purple-50/40 flex items-center justify-between gap-2 shrink-0">
+          {/* Bottom Magic Party / Undo / Clear */}
+          <div className="p-2 border-t border-purple-200 bg-purple-50 flex items-center justify-between gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleMagicPartyBlast}
+              className="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-pink-500 text-white text-xs font-black flex items-center gap-1 cursor-pointer shadow-xs whitespace-nowrap"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              <span>Magic</span>
+            </button>
             <button
               onClick={handleUndo}
               disabled={history.length === 0}
-              className="px-3 py-1.5 rounded-xl bg-white disabled:opacity-40 border border-slate-300 text-xs font-bold text-slate-700 flex items-center gap-1 cursor-pointer"
+              className="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-white disabled:opacity-40 border border-slate-300 text-xs font-bold text-slate-700 flex items-center gap-1 cursor-pointer"
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span>Undo</span>
@@ -376,9 +412,9 @@ export const PartyDecorScreen: React.FC<PartyDecorScreenProps> = ({
                 pushHistory([]);
                 setSelectedItemId(null);
               }}
-              className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-xs font-bold text-rose-700 cursor-pointer"
+              className="min-h-[38px] px-2.5 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-xs font-bold text-rose-700 cursor-pointer"
             >
-              Clear Room
+              Clear
             </button>
           </div>
         </div>

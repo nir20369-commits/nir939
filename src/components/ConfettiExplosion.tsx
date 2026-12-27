@@ -3,7 +3,13 @@ import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { Zap, CheckCircle2 } from 'lucide-react';
 import { sounds, speakText } from '../services/soundEffects';
-import { addPlayerStars, getCelebrationPrefs, getStoredProgress } from '../services/storage';
+import {
+  addPlayerStars,
+  getCelebrationPrefs,
+  getStoredProgress,
+  unlockPlayfulRewardSticker,
+} from '../services/storage';
+import { StickerItemDef } from '../data/stickersCatalog';
 import {
   getActiveWandTheme,
   getActiveWandChimeId,
@@ -20,6 +26,9 @@ export interface ConfettiPayload {
   stars?: number;
   badgeName?: string;
   duration?: number;
+  unlockSticker?: boolean;
+  sticker?: StickerItemDef;
+  streakCount?: number;
 }
 
 // Reusable wand-themed confetti burst for in-game micro-wins
@@ -113,6 +122,12 @@ export const ConfettiExplosion: React.FC = () => {
   const [poppedCount, setPoppedCount] = useState(0);
   const [isBoostAdOpen, setIsBoostAdOpen] = useState(false);
   const [boostClaimed, setBoostClaimed] = useState(false);
+  const [awardedSticker, setAwardedSticker] = useState<{
+    sticker: StickerItemDef;
+    isNew: boolean;
+    totalUnlocked: number;
+    totalStickers: number;
+  } | null>(null);
   const dismissTimerRef = useRef<number | null>(null);
 
   const scheduleDismiss = (ms: number) => {
@@ -144,6 +159,26 @@ export const ConfettiExplosion: React.FC = () => {
       setPopBursts([]);
       setIsBoostAdOpen(false);
       setBoostClaimed(false);
+
+      // Unlock a playful collectible sticker on mini-game rounds & learning streaks!
+      const shouldUnlock = detail.unlockSticker !== false;
+      if (detail.sticker) {
+        setAwardedSticker({
+          sticker: detail.sticker,
+          isNew: true,
+          totalUnlocked: (progress.unlockedStickers || []).length,
+          totalStickers: 32,
+        });
+      } else if (shouldUnlock) {
+        const res = unlockPlayfulRewardSticker(
+          detail.streakCount && detail.streakCount >= 3
+            ? ['rare', 'epic', 'legendary']
+            : ['common', 'rare', 'epic']
+        );
+        setAwardedSticker(res);
+      } else {
+        setAwardedSticker(null);
+      }
 
       // Play equipped Magician Wand's selected sparkle chime & speak
       sounds.playWandWinChime(getActiveWandChimeId(progress));
@@ -349,13 +384,62 @@ export const ConfettiExplosion: React.FC = () => {
     <AnimatePresence>
       {activeCelebration && (
         <div className="fixed inset-0 z-50 pointer-events-none flex items-center justify-center overflow-hidden">
-          {/* Backdrop sparkle glow */}
+          {/* Crisp blur-free backdrop with animated golden star-burst rays */}
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="absolute inset-0 bg-black/35 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-slate-950/42"
           />
+
+          {/* Spinning 3D Star-Burst Sunburst Halo behind celebration card */}
+          <motion.div
+            aria-hidden="true"
+            initial={{ scale: 0.25, opacity: 0, rotate: 0 }}
+            animate={{ scale: 1.15, opacity: 0.85, rotate: 180 }}
+            exit={{ scale: 0.6, opacity: 0 }}
+            transition={{
+              scale: { duration: 0.55, ease: [0.22, 1, 0.36, 1] },
+              opacity: { duration: 0.35 },
+              rotate: { duration: 10, repeat: Infinity, ease: 'linear' },
+            }}
+            style={{
+              background:
+                'repeating-conic-gradient(from 0deg, rgba(253,224,71,0.34) 0deg 14deg, rgba(255,255,255,0) 14deg 30deg)',
+            }}
+            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[560px] h-[560px] sm:w-[700px] sm:h-[700px] rounded-full"
+          />
+
+          {/* Expanding Star-Burst Shockwave Ring */}
+          <motion.div
+            aria-hidden="true"
+            initial={{ scale: 0.15, opacity: 0.95 }}
+            animate={{ scale: 2.35, opacity: 0 }}
+            transition={{ duration: 0.95, ease: 'easeOut' }}
+            className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-56 h-56 rounded-full border-[6px] border-amber-300"
+          />
+
+          {/* Twin Diagonal Shooting Stars */}
+          <motion.div
+            aria-hidden="true"
+            initial={{ x: '-30vw', y: '-15vh', opacity: 0, scale: 0.7 }}
+            animate={{ x: '45vw', y: '35vh', opacity: [0, 1, 1, 0], scale: [0.7, 1.25, 0.9] }}
+            transition={{ duration: 1.15, delay: 0.12, ease: 'easeOut' }}
+            className="pointer-events-none absolute top-10 left-0 flex items-center gap-1"
+          >
+            <span className="h-1.5 w-24 rounded-full bg-gradient-to-r from-transparent via-amber-200 to-yellow-400" />
+            <span className="text-3xl">🌟</span>
+          </motion.div>
+          <motion.div
+            aria-hidden="true"
+            initial={{ x: '35vw', y: '-12vh', opacity: 0, scale: 0.7 }}
+            animate={{ x: '-45vw', y: '38vh', opacity: [0, 1, 1, 0], scale: [0.7, 1.2, 0.85] }}
+            transition={{ duration: 1.15, delay: 0.28, ease: 'easeOut' }}
+            className="pointer-events-none absolute top-14 right-0 flex items-center gap-1 flex-row-reverse"
+          >
+            <span className="h-1.5 w-20 rounded-full bg-gradient-to-l from-transparent via-pink-200 to-amber-300" />
+            <span className="text-2xl">✨</span>
+          </motion.div>
 
           {/* Interactive Floating Balloons Layer */}
           <div className="absolute inset-0 pointer-events-none overflow-hidden z-20">
@@ -558,6 +642,40 @@ export const ConfettiExplosion: React.FC = () => {
                 +{(activeCelebration.stars || 10) + poppedCount} Golden Stars Earned!
               </span>
             </motion.div>
+
+            {/* Playful Unlockable Sticker Showcase */}
+            {awardedSticker && (
+              <motion.div
+                initial={{ scale: 0.4, y: 14, opacity: 0, rotate: -6 }}
+                animate={{ scale: 1, y: 0, opacity: 1, rotate: 0 }}
+                transition={{ delay: 0.28, type: 'spring', stiffness: 320, damping: 18 }}
+                className="mt-2.5 w-full rounded-2xl px-3 py-2 bg-gradient-to-r from-violet-50 via-pink-50 to-amber-50 border-2 border-violet-300 flex items-center gap-2.5 text-left shadow-xs"
+              >
+                <motion.span
+                  animate={{ rotate: [-6, 8, -4, 4, 0], scale: [1, 1.15, 1] }}
+                  transition={{ duration: 1.4, repeat: Infinity, repeatDelay: 0.6 }}
+                  className="w-12 h-12 rounded-2xl bg-white border-2 border-amber-300 flex items-center justify-center text-3xl shrink-0 shadow-sm"
+                >
+                  {awardedSticker.sticker.emoji}
+                </motion.span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-black uppercase tracking-wide text-violet-700">
+                      {awardedSticker.isNew ? '🎉 New Sticker!' : '✨ Sticker Star!'}
+                    </span>
+                    <span className="text-[9px] font-black uppercase px-1.5 py-0.5 rounded bg-amber-200 text-amber-950">
+                      {awardedSticker.sticker.rarity}
+                    </span>
+                  </div>
+                  <div className="text-xs font-black text-slate-900 truncate">
+                    {awardedSticker.sticker.name}
+                  </div>
+                  <div className="text-[10px] font-bold text-slate-500">
+                    Album: {awardedSticker.totalUnlocked}/{awardedSticker.totalStickers} collected
+                  </div>
+                </div>
+              </motion.div>
+            )}
 
             {/* Interactive Balloon Hint */}
             <div className="mt-2.5 text-[11px] font-black text-rose-600 bg-rose-50 px-3 py-1 rounded-full border border-rose-200 flex items-center gap-1.5">

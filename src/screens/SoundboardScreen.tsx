@@ -11,7 +11,7 @@ import { triggerCelebration } from '../components/ConfettiExplosion';
 import { SoundWaveVisualizer } from '../components/SoundWaveVisualizer';
 import { SoundPreviewModal, SoundPreviewItem } from '../components/SoundPreviewModal';
 import { BOUNCY_CARD_SPRING, BOUNCY_TAP_SPRING } from '../components/SpringMotion';
-import soundboardHero from '../assets/images/soundboard_songbird_studio_1797506430263.jpg';
+import soundParrotLiveHero from '../assets/images/studio_sound_parrot_live_1798357822653.jpg';
 
 interface SoundboardScreenProps {
   onBack: () => void;
@@ -83,7 +83,7 @@ export const SoundboardScreen: React.FC<SoundboardScreenProps> = ({
   const [activeCategory, setActiveCategory] = useState<SoundCategory>('animals');
   const [activePadId, setActivePadId] = useState<string | null>(null);
   const [tapCount, setTapCount] = useState(0);
-  const [voiceCallouts, setVoiceCallouts] = useState(false);
+  const [voiceCallouts, setVoiceCallouts] = useState(true);
   const [previewPadId, setPreviewPadId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -142,11 +142,12 @@ export const SoundboardScreen: React.FC<SoundboardScreenProps> = ({
         label: 'DJ Star!',
       });
       triggerCelebration({
-        title: 'Sound Explorer Bonus!',
-        subtitle: `You played ${nextCount} fun sounds! Keep making music!`,
+        title: 'DJ Star Bonus!',
+        subtitle: `Wah! Tumne ${nextCount} mast sounds bajaye!`,
         icon: '🔊',
         stars: 3,
       });
+      speakText(`Wah DJ star! Tumne ${nextCount} sounds bajaye! Teen bonus stars mile!`);
     }
 
     setTimeout(() => {
@@ -169,18 +170,12 @@ export const SoundboardScreen: React.FC<SoundboardScreenProps> = ({
     const nextCount = tapCount + 3;
     setTapCount(nextCount);
     onStarEarned(1);
-    triggerStarFlight({ amount: 1, sourceElement: sourceEl, label: 'Mix!' });
+    triggerStarFlight({ amount: 1, sourceElement: sourceEl, label: 'DJ Mix!' });
+    speakText('DJ Party Combo! Wah!');
   };
 
   return (
-    <div className="relative flex-1 w-full bg-gradient-to-br from-[#DCF2FF]/90 via-[#EAF4FF]/85 to-[#EFE8FF]/90 text-[#263650] flex flex-col overflow-y-auto select-none">
-      {/* Ambient frosted 8D orbs */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-        <div className="absolute -top-24 -right-24 w-72 h-72 rounded-full bg-sky-300/35 blur-3xl" />
-        <div className="absolute top-1/2 -left-24 w-80 h-80 rounded-full bg-indigo-300/25 blur-3xl" />
-        <div className="absolute -bottom-24 right-1/4 w-72 h-72 rounded-full bg-cyan-300/30 blur-3xl" />
-      </div>
-
+    <div className="relative flex-1 w-full bg-gradient-to-br from-[#DCF2FF] via-[#EAF4FF] to-[#EFE8FF] text-[#263650] flex flex-col overflow-y-auto select-none">
       {/* Full-Screen Floating Back Button + Voice Toggle */}
       <FloatingBackButton
         onBack={onBack}
@@ -195,14 +190,14 @@ export const SoundboardScreen: React.FC<SoundboardScreenProps> = ({
               sounds.playPop();
               setVoiceCallouts((v) => !v);
             }}
-            className={`min-h-[44px] px-3.5 rounded-full text-xs font-black backdrop-blur-xl border-2 shadow-[0_8px_22px_-10px_rgba(22,56,110,0.35),inset_0_1.5px_0_rgba(255,255,255,0.95)] cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
+            className={`min-h-[44px] px-3.5 rounded-full text-xs font-black border-2 shadow-md cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
               voiceCallouts
-                ? 'bg-emerald-400/90 text-emerald-950 border-white'
-                : 'bg-white/80 text-slate-700 border-white/95'
+                ? 'bg-emerald-400 text-emerald-950 border-emerald-200'
+                : 'bg-white text-slate-700 border-sky-200'
             }`}
           >
             <Volume2 className="w-4 h-4 shrink-0" />
-            <span>{voiceCallouts ? 'Voice ON' : 'SFX Only'}</span>
+            <span>{voiceCallouts ? 'Hinglish ON' : 'SFX Only'}</span>
           </motion.button>
         }
       />
@@ -216,16 +211,29 @@ export const SoundboardScreen: React.FC<SoundboardScreenProps> = ({
         >
           <GameHeroBanner
             compact
-            imageSrc={soundboardHero}
-            imageAlt="3D happy songbird in a colorful musical soundboard studio"
-            kicker="TAP & PLAY AUDIO"
+            imageSrc={soundParrotLiveHero}
+            imageAlt="3D happy blue and yellow songbird tapping glowing rainbow sound pads"
+            kicker="LIVE 8D SOUND STAGE"
             title="Toddler Soundboard"
-            subtitle={`${tapCount} played · ${8 - (tapCount % 8)} more taps for +3 bonus stars!`}
-            voiceGuide="Welcome to the Toddler Soundboard! Tap any bright pad to hear fun animal, cartoon, and music sounds!"
-            borderClassName="border-white/90"
+            subtitle={`${tapCount} bajaye · ${8 - (tapCount % 8)} aur taps par +3 DJ Bonus Stars!`}
+            voiceGuide="Toddler Soundboard mein swagat hai! Kisi bhi glowing button ko dabao aur mast awaazein suno!"
+            borderClassName="border-sky-200"
             bgClassName="bg-gradient-to-br from-sky-100 to-indigo-200"
           />
         </motion.div>
+
+        {/* Live Bonus Star Progress Meter */}
+        <div className="bg-white rounded-2xl border-2 border-sky-200 px-3.5 py-2 flex items-center gap-3 shadow-xs">
+          <span className="text-xs font-black text-sky-900 whitespace-nowrap">
+            ⭐ Next +3 Bonus: {tapCount % 8}/8
+          </span>
+          <div className="flex-1 h-3 rounded-full bg-sky-100 overflow-hidden border border-sky-200">
+            <div
+              className="h-full bg-gradient-to-r from-amber-400 via-orange-400 to-pink-500 transition-all duration-200"
+              style={{ width: `${((tapCount % 8) / 8) * 100}%` }}
+            />
+          </div>
+        </div>
 
         {/* Interactive Sound Wave Visualizer + Sound Preview Modal Trigger (Frosted 8D Panel) */}
         <motion.div

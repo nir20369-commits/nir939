@@ -25,7 +25,7 @@ import {
   playBlobWithVoiceEffect,
   PlaybackHandle,
 } from '../services/voiceEffects';
-import ui8dVoiceStudio from '../assets/images/ui_8d_voice_studio_1797424479983.jpg';
+import voiceLionLiveHero from '../assets/images/studio_voice_lion_live_1798357821183.jpg';
 import { SoundWaveVisualizer } from '../components/SoundWaveVisualizer';
 
 interface VoiceRecordingStudioScreenProps {
@@ -231,7 +231,7 @@ export const VoiceRecordingStudioScreen: React.FC<VoiceRecordingStudioScreenProp
             setDraftAudioDataUrl(dataUrl);
             setDraftDuration(Math.max(1, elapsed));
             sounds.playChime();
-            setStatusNote('Recording ready! Pick any funny voice filter and tap Preview or Save!');
+            setStatusNote('Ready hai! Koi bhi funny voice filter chuno aur Save dabao!');
           } catch {
             setStatusNote('Could not process audio recording. Try again!');
           }
@@ -300,8 +300,8 @@ export const VoiceRecordingStudioScreen: React.FC<VoiceRecordingStudioScreenProp
     sounds.playFanfare();
     onStarEarned(5);
     recordMissionProgress('music', 1);
-    setStatusNote(`Saved "${newClip.title}" to your Voice Studio Library! +5 Stars`);
-    speakText(`Awesome! Your voice recording is saved!`, { pitch: 1.05, rate: 0.94 });
+    setStatusNote(`"${newClip.title}" Voice Studio mein save ho gaya! +5 Stars`);
+    speakText(`Shabash! Tumhari awaaz save ho gayi! Paanch bonus stars mile!`, { pitch: 1.05, rate: 0.94 });
     try {
       confetti({ particleCount: 55, spread: 75, origin: { y: 0.6 } });
     } catch {
@@ -321,20 +321,13 @@ export const VoiceRecordingStudioScreen: React.FC<VoiceRecordingStudioScreenProp
   const activeEffectMeta = VOICE_EFFECTS.find((e) => e.id === selectedEffect) || VOICE_EFFECTS[0];
 
   return (
-    <div className="relative flex-1 w-full bg-gradient-to-br from-[#F7E5FF]/90 via-[#EFEAFF]/85 to-[#E5EEFF]/90 flex flex-col overflow-y-auto select-none">
-      {/* Ambient frosted 8D orbs */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
-        <div className="absolute -top-24 -left-24 w-72 h-72 rounded-full bg-fuchsia-300/35 blur-3xl" />
-        <div className="absolute top-1/3 -right-24 w-80 h-80 rounded-full bg-purple-300/30 blur-3xl" />
-        <div className="absolute -bottom-24 left-1/3 w-72 h-72 rounded-full bg-indigo-300/30 blur-3xl" />
-      </div>
-
+    <div className="relative flex-1 w-full bg-gradient-to-br from-[#F7E5FF] via-[#EFEAFF] to-[#E5EEFF] flex flex-col overflow-y-auto select-none">
       {/* Full-Screen Floating Back Button + Saved Count */}
       <FloatingBackButton
         onBack={onBack}
         label="Home"
         rightSlot={
-          <div className="min-h-[44px] px-3.5 rounded-full bg-white/80 backdrop-blur-xl border-2 border-white/95 shadow-[0_8px_22px_-10px_rgba(22,56,110,0.35),inset_0_1.5px_0_rgba(255,255,255,1)] flex items-center gap-1.5 text-xs font-black text-fuchsia-900 tabular-nums">
+          <div className="min-h-[44px] px-3.5 rounded-full bg-white border-2 border-fuchsia-200 shadow-md flex items-center gap-1.5 text-xs font-black text-fuchsia-900 tabular-nums">
             <Mic className="w-3.5 h-3.5 text-fuchsia-600" />
             <span>{savedClips.length} Saved</span>
           </div>
@@ -350,13 +343,13 @@ export const VoiceRecordingStudioScreen: React.FC<VoiceRecordingStudioScreenProp
         >
           <GameHeroBanner
             compact
-            imageSrc={ui8dVoiceStudio}
-            imageAlt="3D cartoon lion cub singing happily at a golden studio microphone"
-            kicker="FUN VOICE STUDIO"
+            imageSrc={voiceLionLiveHero}
+            imageAlt="3D baby lion cub singing joyfully into a golden toy studio microphone"
+            kicker="LIVE 8D VOICE STUDIO"
             title="Voice Recording Studio"
-            subtitle={`${savedClips.length} Saved · Record stories & songs with chipmunk or robot voices!`}
-            voiceGuide="Welcome to Voice Recording Studio! Tap record to sing or tell a story, then add a funny voice effect!"
-            borderClassName="border-white/90"
+            subtitle={`${savedClips.length} Saved · Kahani ya gaana record karo, Chipmunk ya Robot voice lagao!`}
+            voiceGuide="Voice Recording Studio mein swagat hai! Record dabao, gaana ya kahani sunao, aur funny filter lagao!"
+            borderClassName="border-fuchsia-200"
             bgClassName="bg-gradient-to-br from-violet-200 to-fuchsia-200"
           />
         </motion.div>
@@ -400,7 +393,7 @@ export const VoiceRecordingStudioScreen: React.FC<VoiceRecordingStudioScreenProp
           </div>
 
           {/* Creative Idea Callout */}
-          <div className="relative z-10 p-3 rounded-2xl bg-amber-50/85 backdrop-blur-md border border-amber-200/90 text-xs font-bold text-amber-950 flex items-center gap-2 shadow-inner">
+          <div className="relative z-10 p-3 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-950 flex items-center gap-2 shadow-inner">
             {selectedPrompt.id === 'song' ? (
               <Music className="w-4 h-4 text-amber-700 shrink-0" />
             ) : selectedPrompt.id === 'radio' ? (
@@ -422,7 +415,7 @@ export const VoiceRecordingStudioScreen: React.FC<VoiceRecordingStudioScreenProp
               onChange={(e) => setCustomTitle(e.target.value)}
               maxLength={40}
               placeholder="Name your story or song..."
-              className="w-full px-3.5 py-2.5 rounded-2xl border-2 border-white/95 bg-white/80 backdrop-blur-md text-sm font-bold text-slate-800 shadow-inner focus:outline-none focus:ring-2 focus:ring-fuchsia-400"
+              className="w-full px-3.5 py-2.5 rounded-2xl border-2 border-fuchsia-200 bg-white text-sm font-bold text-slate-800 shadow-inner focus:outline-none focus:ring-2 focus:ring-fuchsia-400"
             />
           </div>
 
@@ -465,7 +458,7 @@ export const VoiceRecordingStudioScreen: React.FC<VoiceRecordingStudioScreenProp
 
           {/* Waveform & Record Button */}
           <div className="relative z-10 space-y-2.5">
-            <div className="rounded-2xl bg-white/65 backdrop-blur-md border border-white/90 p-1.5">
+            <div className="rounded-2xl bg-white border border-purple-100 p-1.5">
               <SoundWaveVisualizer
                 isActive={isRecording || playingClipId === 'draft'}
                 intensity={isRecording ? (micLevel || 35) : 80}
@@ -544,7 +537,7 @@ export const VoiceRecordingStudioScreen: React.FC<VoiceRecordingStudioScreenProp
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
                   transition={BOUNCY_TAP_SPRING}
-                  className="p-2.5 rounded-2xl bg-emerald-50/90 backdrop-blur-md border border-emerald-200 text-xs font-black text-emerald-900 text-center flex items-center justify-center gap-1.5"
+                  className="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-xs font-black text-emerald-900 text-center flex items-center justify-center gap-1.5"
                 >
                   <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
                   <span>{statusNote}</span>
@@ -554,7 +547,7 @@ export const VoiceRecordingStudioScreen: React.FC<VoiceRecordingStudioScreenProp
           </div>
         </motion.div>
 
-        {/* Saved Recordings Library (Frosted 8D Card) */}
+        {/* Saved Recordings Library */}
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
@@ -571,8 +564,8 @@ export const VoiceRecordingStudioScreen: React.FC<VoiceRecordingStudioScreenProp
           </div>
 
           {savedClips.length === 0 ? (
-            <div className="p-6 text-center rounded-2xl bg-white/65 backdrop-blur-md border border-white/90 text-xs font-bold text-slate-600">
-              No saved recordings yet. Tap &quot;Start Recording Voice&quot; above to create your first story or song!
+            <div className="p-6 text-center rounded-2xl bg-white border border-purple-100 text-xs font-bold text-slate-600">
+              Abhi koi recording save nahi hui hai! Upar &quot;Start Recording Voice&quot; dabao!
             </div>
           ) : (
             <div className="space-y-2">
@@ -584,7 +577,7 @@ export const VoiceRecordingStudioScreen: React.FC<VoiceRecordingStudioScreenProp
                     key={clip.id}
                     whileHover={{ y: -2, scale: 1.01 }}
                     transition={BOUNCY_TAP_SPRING}
-                    className="p-3 rounded-2xl bg-white/75 backdrop-blur-md border-2 border-white/95 flex items-center justify-between gap-2 shadow-xs"
+                    className="p-3 rounded-2xl bg-white border-2 border-purple-100 flex items-center justify-between gap-2 shadow-xs"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <span className="w-10 h-10 rounded-xl bg-fuchsia-50 border border-fuchsia-100 flex items-center justify-center text-2xl shrink-0">

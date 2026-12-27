@@ -3,7 +3,9 @@ import { motion } from 'framer-motion';
 import { ArrowLeft, Star, Volume2, VolumeX, ShieldCheck, Sparkles, LayoutGrid } from 'lucide-react';
 import { ScreenType } from '../types';
 import { sounds } from '../services/soundEffects';
+import { adMobService } from '../services/adMobService';
 import { BOUNCY_TAP_SPRING } from './SpringMotion';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface AppHeaderProps {
   currentScreen: ScreenType;
@@ -51,14 +53,11 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
       timeoutId = window.setTimeout(() => setStarPop(false), 380);
     };
     window.addEventListener('kids-star-arrived', handleStarArrived);
-    let unsubBoost: (() => void) | undefined;
-    import('../services/adMobService').then(({ adMobService }) => {
-      unsubBoost = adMobService.subscribeStarBooster(setBoostRemainingSec);
-    });
+    const unsubBoost = adMobService.subscribeStarBooster(setBoostRemainingSec);
     return () => {
       window.removeEventListener('kids-star-arrived', handleStarArrived);
       if (timeoutId) window.clearTimeout(timeoutId);
-      if (unsubBoost) unsubBoost();
+      unsubBoost();
     };
   }, []);
 
@@ -71,10 +70,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
       id="app-header"
       className="sticky top-0 z-40 w-full select-none text-[#1A2B49] glass-header-frosted pt-[env(safe-area-inset-top)]"
     >
-      {/* Clean Single-Row Frosted 8D Header (58px mobile, 70px desktop) */}
-      <div className="max-w-7xl mx-auto px-3 sm:px-5 lg:px-6 h-[58px] sm:h-[70px] flex items-center justify-between gap-2 sm:gap-3.5">
+      {/* Clean Single-Row Frosted Glass Header (Zero nested blur traps, >=44px touch targets, zero overlap) */}
+      <div className="max-w-7xl mx-auto px-2.5 sm:px-5 lg:px-6 h-[62px] sm:h-[70px] flex items-center justify-between gap-1.5 sm:gap-3">
         {/* ZONE 1: Brand Identity (Home) OR Tactile Home Back Button (Sub-screen) */}
-        <div className="flex items-center min-w-0 shrink-0">
+        <div className="flex items-center min-w-0 shrink">
           {!isHomeScreen ? (
             <motion.button
               type="button"
@@ -85,11 +84,11 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 sounds.playPop();
                 onNavigate('home');
               }}
-              className="h-10 sm:h-11 min-w-[42px] px-2.5 sm:px-4 inline-flex items-center justify-center gap-1.5 bg-gradient-to-b from-[#55A4FF] to-[#2F7FE3] text-white font-extrabold text-xs sm:text-sm rounded-[14px] sm:rounded-[15px] border border-[#6FB2FF] border-b-[3px] border-b-[#1F5CB2] shadow-[0_6px_14px_-6px_rgba(47,127,227,0.52)] cursor-pointer whitespace-nowrap leading-none focus-visible:outline-2 focus-visible:outline-[#4C91E8] focus-visible:outline-offset-2"
+              className="min-h-[44px] h-11 px-3 sm:px-4 inline-flex items-center justify-center gap-1.5 bg-gradient-to-b from-[#55A4FF] to-[#2F7FE3] text-white font-extrabold text-xs sm:text-sm rounded-[14px] sm:rounded-[15px] border border-[#6FB2FF] border-b-[3px] border-b-[#1F5CB2] shadow-[0_6px_14px_-6px_rgba(47,127,227,0.45)] cursor-pointer whitespace-nowrap shrink-0 leading-none focus-visible:outline-2 focus-visible:outline-[#4C91E8] focus-visible:outline-offset-2"
               aria-label="Back to Home"
             >
               <ArrowLeft className="w-4 h-4 stroke-[2.5] shrink-0" />
-              <span className="hidden min-[350px]:inline leading-none">Home</span>
+              <span className="hidden min-[360px]:inline leading-none">Home</span>
             </motion.button>
           ) : (
             <button
@@ -98,9 +97,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 sounds.playPop();
                 window.scrollTo({ top: 0, behavior: 'smooth' });
               }}
-              className="h-10 sm:h-11 min-w-0 inline-flex items-center gap-2 sm:gap-2.5 text-left cursor-pointer rounded-[15px] pr-1 focus-visible:outline-2 focus-visible:outline-[#4C91E8] focus-visible:outline-offset-2"
+              aria-label="Kids Coloring & Learning Games — Scroll to top"
+              className="min-h-[44px] min-w-0 inline-flex items-center gap-2 sm:gap-2.5 text-left cursor-pointer rounded-[15px] pr-1 focus-visible:outline-2 focus-visible:outline-[#4C91E8] focus-visible:outline-offset-2"
             >
-              <span className="w-9 h-9 sm:w-11 sm:h-11 rounded-[13px] sm:rounded-[15px] bg-gradient-to-br from-[#FFF0BE] via-[#FFD878] to-[#FCE8DE] border-2 border-white border-b-[3px] border-b-[#E7B552] inline-flex items-center justify-center shadow-[0_4px_12px_-4px_rgba(38,54,80,0.22)] shrink-0 text-base sm:text-xl leading-none">
+              <span className="w-10 h-10 sm:w-11 sm:h-11 rounded-[13px] sm:rounded-[15px] bg-gradient-to-br from-[#FFF0BE] via-[#FFD878] to-[#FCE8DE] border-2 border-white border-b-[3px] border-b-[#E7B552] inline-flex items-center justify-center shadow-[0_4px_10px_-4px_rgba(38,54,80,0.2)] shrink-0 text-lg sm:text-xl leading-none">
                 {childAvatarEmoji ? (
                   childAvatarEmoji
                 ) : (
@@ -108,10 +108,12 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 )}
               </span>
               <span className="min-w-0 flex flex-col justify-center leading-none">
-                <span className="font-['Fredoka','Nunito','Noto_Sans_Devanagari',sans-serif] text-[15px] sm:text-[19px] font-bold text-[#1A2B49] tracking-tight truncate leading-none">
-                  Kids Studio
+                <span className="font-['Fredoka','Nunito','Noto_Sans_Devanagari',sans-serif] text-[15px] sm:text-[17px] xl:text-[18px] font-bold text-[#111F38] tracking-tight truncate leading-none max-w-[140px] sm:max-w-[230px] lg:max-w-[220px] xl:max-w-[290px]">
+                  <span className="sm:hidden">Kids Coloring</span>
+                  <span className="hidden sm:inline xl:hidden">Kids Coloring &amp; Learning</span>
+                  <span className="hidden xl:inline">Kids Coloring &amp; Learning Games</span>
                 </span>
-                <span className="text-[10px] sm:text-[11px] font-bold text-[#4C6282] truncate leading-none mt-0.5 sm:mt-1 max-w-[116px] sm:max-w-none">
+                <span className="text-[10.5px] sm:text-[11.5px] font-bold text-[#435775] truncate leading-none mt-1 max-w-[120px] sm:max-w-none">
                   {welcomeSubtitle}
                 </span>
               </span>
@@ -119,13 +121,13 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
           )}
         </div>
 
-        {/* ZONE 2: Frosted Nav Capsule (Home lg+) OR Compact Worlds Button (Home md) OR Sub-screen Title */}
+        {/* ZONE 2: Clean Frosted Nav Capsule (Home lg+) OR Sub-screen Title */}
         <div className="min-w-0 flex-1 flex items-center justify-center">
           {isHomeScreen ? (
             <>
               <nav
                 aria-label="Main Navigation"
-                className="hidden lg:flex items-center gap-1 p-1 rounded-[16px] bg-white/76 border border-white/95 shadow-[inset_0_1px_0_rgba(255,255,255,0.95),0_4px_14px_-8px_rgba(20,56,112,0.2)] backdrop-blur-lg"
+                className="hidden lg:flex items-center gap-1 p-1 rounded-[16px] bg-[#F5F9FF] border border-[#D4E2F6]"
               >
                 {HEADER_NAV_LINKS.map((item) => (
                   <button
@@ -139,10 +141,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                         onNavigate(item.screen);
                       }
                     }}
-                    className={`h-9 inline-flex items-center justify-center gap-1.5 text-[13px] font-extrabold px-3.5 rounded-[12px] transition-all cursor-pointer whitespace-nowrap leading-none focus-visible:outline-2 focus-visible:outline-[#4C91E8] focus-visible:outline-offset-2 ${
+                    className={`h-9 inline-flex items-center justify-center gap-1.5 text-[13px] font-extrabold px-3.5 rounded-[12px] transition-colors cursor-pointer whitespace-nowrap leading-none focus-visible:outline-2 focus-visible:outline-[#3B82F6] focus-visible:outline-offset-2 ${
                       item.openAll
-                        ? 'bg-gradient-to-b from-[#E3F1FF] to-[#CBE3FF] text-[#1A4E99] hover:to-[#BBD9FF] border border-[#B0D4FF]'
-                        : 'text-[#243652] hover:text-[#2369C7] hover:bg-white/95 border border-transparent'
+                        ? 'bg-[#E6F1FF] text-[#1D4ED8] hover:bg-[#D4E7FF] border border-[#BED8FC]'
+                        : 'text-[#111F38] hover:text-[#1D4ED8] hover:bg-white border border-transparent'
                     }`}
                   >
                     {item.openAll && <LayoutGrid className="w-3.5 h-3.5 shrink-0" />}
@@ -160,7 +162,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                     sounds.playBouncyMenuTap();
                     onOpenAllWorlds();
                   }}
-                  className="hidden sm:inline-flex lg:hidden h-10 items-center gap-1.5 px-3.5 rounded-[13px] text-xs font-extrabold text-[#1A4E99] bg-white/85 hover:bg-white border border-[#B8D7FF] shadow-2xs cursor-pointer whitespace-nowrap leading-none"
+                  className="hidden sm:inline-flex lg:hidden min-h-[44px] items-center gap-1.5 px-3.5 rounded-[13px] text-xs font-extrabold text-[#1D4ED8] bg-[#E6F1FF] hover:bg-[#D4E7FF] border border-[#BED8FC] cursor-pointer whitespace-nowrap leading-none"
                   aria-label="Open All Learning Worlds"
                 >
                   <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
@@ -169,8 +171,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               )}
             </>
           ) : (
-            <div className="min-w-0 max-w-full flex items-center justify-center gap-1.5 sm:gap-2.5 px-0.5 sm:px-1">
-              <h1 className="font-['Fredoka','Nunito','Noto_Sans_Devanagari',sans-serif] text-[13px] sm:text-base lg:text-lg font-bold text-[#1A2B49] tracking-tight truncate text-center leading-none">
+            <div className="min-w-0 max-w-full flex items-center justify-center gap-1.5 sm:gap-2.5 px-1">
+              <h1 className="font-['Fredoka','Nunito','Noto_Sans_Devanagari',sans-serif] text-[14px] sm:text-base lg:text-lg font-bold text-[#111F38] tracking-tight truncate text-center leading-none">
                 {screenTitle || 'Playroom'}
               </h1>
               {onOpenAllWorlds && (
@@ -183,12 +185,12 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                     sounds.playBouncyMenuTap();
                     onOpenAllWorlds();
                   }}
-                  className="inline-flex h-9 sm:h-10 items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 rounded-[11px] sm:rounded-[12px] text-[11px] sm:text-xs font-extrabold text-[#1A4E99] bg-[#DCEEFF] hover:bg-[#CBE3FF] border border-[#B0D4FF] border-b-2 border-b-[#94C3FA] shadow-2xs cursor-pointer whitespace-nowrap shrink-0 leading-none focus-visible:outline-2 focus-visible:outline-[#4C91E8] focus-visible:outline-offset-2"
+                  className="hidden sm:inline-flex h-10 items-center gap-1.5 px-3 rounded-[12px] text-xs font-extrabold text-[#1A4E99] bg-[#DCEEFF] hover:bg-[#CBE3FF] border border-[#B0D4FF] border-b-2 border-b-[#94C3FA] shadow-2xs cursor-pointer whitespace-nowrap shrink-0 leading-none focus-visible:outline-2 focus-visible:outline-[#4C91E8] focus-visible:outline-offset-2"
                   title="Explore All Learning Worlds"
                   aria-label="Explore All Learning Worlds"
                 >
                   <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden min-[380px]:inline leading-none">Worlds</span>
+                  <span>Worlds</span>
                 </motion.button>
               )}
             </div>
@@ -208,10 +210,10 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               sounds.playCartoonChime();
               onNavigate('rewards');
             }}
-            className={`h-10 sm:h-11 min-w-[60px] sm:min-w-[88px] inline-flex items-center justify-center gap-1.5 font-extrabold text-[13px] sm:text-sm px-2.5 sm:px-3.5 rounded-full border border-b-[3px] cursor-pointer whitespace-nowrap tabular-nums leading-none transition-all focus-visible:outline-2 focus-visible:outline-[#4C91E8] focus-visible:outline-offset-2 ${
+            className={`min-h-[44px] h-11 min-w-[68px] sm:min-w-[92px] inline-flex items-center justify-center gap-1.5 font-extrabold text-[13px] sm:text-sm px-2.5 sm:px-3.5 rounded-full border border-b-[3px] cursor-pointer whitespace-nowrap shrink-0 tabular-nums leading-none transition-colors focus-visible:outline-2 focus-visible:outline-[#4C91E8] focus-visible:outline-offset-2 ${
               starPop
-                ? 'bg-[#FFE5A5] text-[#1A2B49] border-[#D99B16] border-b-[#B57B00] ring-2 ring-[#FFE5A5]'
-                : 'bg-gradient-to-b from-[#FFFEF8]/96 to-[#FFE6A3]/96 hover:to-[#FFDA7D] text-[#1A2B49] border-[#F0C25B] border-b-[#D4971B] shadow-[inset_0_1px_0_rgba(255,255,255,0.98),0_5px_14px_-5px_rgba(217,155,22,0.42)] backdrop-blur-md'
+                ? 'bg-[#FFE5A5] text-[#182A48] border-[#D99B16] border-b-[#B57B00] ring-2 ring-[#FFE5A5]'
+                : 'bg-gradient-to-b from-[#FFFEF8] to-[#FFE6A3] hover:to-[#FFDA7D] text-[#182A48] border-[#F0C25B] border-b-[#D4971B] shadow-[inset_0_1px_0_rgba(255,255,255,0.98),0_4px_12px_-5px_rgba(217,155,22,0.42)]'
             }`}
             title={`You have ${stars} stars — Open Rewards`}
             aria-label={`Stars: ${stars}. Open Rewards`}
@@ -223,13 +225,13 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                 }`}
               />
             </span>
-            <span className="leading-none tracking-tight inline-flex items-center">
+            <span className="inline-flex items-center leading-none tracking-tight">
               {stars.toLocaleString()}
             </span>
             {boostRemainingSec > 0 && (
               <span
                 aria-label="2x Stars active"
-                className="px-1.5 py-0.5 rounded-full bg-gradient-to-r from-[#8664E3] to-[#3B8BF0] text-white text-[9px] font-extrabold leading-none border border-white/85 shrink-0"
+                className="inline-flex items-center justify-center px-1.5 h-[18px] rounded-full bg-gradient-to-r from-[#8664E3] to-[#3B8BF0] text-white text-[9px] font-extrabold leading-none border border-white/90 shrink-0"
               >
                 2×
               </span>
@@ -242,16 +244,18 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               sounds.playPop();
               onToggleMute();
             }}
-            className="h-10 w-10 sm:h-11 sm:w-11 rounded-[13px] sm:rounded-[15px] bg-white/90 hover:bg-white text-[#243652] border border-white border-b-[3px] border-b-[#C4D5F0] inline-flex items-center justify-center cursor-pointer shrink-0 shadow-[0_4px_12px_-6px_rgba(24,54,108,0.22)] backdrop-blur-md transition-colors focus-visible:outline-2 focus-visible:outline-[#4C91E8] focus-visible:outline-offset-2"
+            className="min-h-[44px] min-w-[44px] h-11 w-11 rounded-[13px] sm:rounded-[15px] bg-white hover:bg-[#F5F9FF] text-[#243652] border border-[#DCE6F7] border-b-[3px] border-b-[#C4D5F0] inline-flex items-center justify-center cursor-pointer shrink-0 shadow-[0_4px_10px_-6px_rgba(24,54,108,0.18)] transition-colors focus-visible:outline-2 focus-visible:outline-[#4C91E8] focus-visible:outline-offset-2"
             aria-label={isMuted ? 'Unmute Sound' : 'Mute Sound'}
             title={isMuted ? 'Unmute Sound' : 'Mute Sound'}
           >
             {isMuted ? (
-              <VolumeX className="w-[17px] h-[17px] sm:w-5 sm:h-5 text-[#E55353] shrink-0" />
+              <VolumeX className="w-[18px] h-[18px] sm:w-5 sm:h-5 text-[#E55353] shrink-0" />
             ) : (
-              <Volume2 className="w-[17px] h-[17px] sm:w-5 sm:h-5 text-[#3B8BF0] shrink-0" />
+              <Volume2 className="w-[18px] h-[18px] sm:w-5 sm:h-5 text-[#3B8BF0] shrink-0" />
             )}
           </button>
+
+          {isHomeScreen && <PWAInstallButton />}
 
           <motion.button
             type="button"
@@ -262,12 +266,12 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
               sounds.playTap();
               onOpenParentGate();
             }}
-            className="h-10 sm:h-11 min-w-[40px] sm:min-w-[48px] px-2.5 sm:px-3.5 inline-flex items-center justify-center gap-1.5 bg-gradient-to-b from-[#9678EE] to-[#7757D4] text-white font-extrabold text-xs sm:text-sm rounded-[13px] sm:rounded-[15px] border border-[#A58BF5] border-b-[3px] border-b-[#553AB0] shadow-[0_6px_14px_-6px_rgba(125,94,219,0.52)] cursor-pointer whitespace-nowrap leading-none focus-visible:outline-2 focus-visible:outline-[#9274E8] focus-visible:outline-offset-2"
+            className="min-h-[44px] min-w-[44px] h-11 px-2.5 min-[420px]:px-3.5 inline-flex items-center justify-center gap-1.5 bg-gradient-to-b from-[#9678EE] to-[#7757D4] text-white font-extrabold text-xs sm:text-sm rounded-[13px] sm:rounded-[15px] border border-[#A58BF5] border-b-[3px] border-b-[#553AB0] shadow-[0_6px_14px_-6px_rgba(125,94,219,0.45)] cursor-pointer whitespace-nowrap shrink-0 leading-none focus-visible:outline-2 focus-visible:outline-[#9274E8] focus-visible:outline-offset-2"
             title="Parent Zone & Settings"
             aria-label="Parent Zone"
           >
             <ShieldCheck className="w-4 h-4 stroke-[2.3] shrink-0" />
-            <span className="hidden min-[380px]:inline leading-none">Parents</span>
+            <span className="hidden min-[420px]:inline leading-none">Parents</span>
           </motion.button>
         </div>
       </div>

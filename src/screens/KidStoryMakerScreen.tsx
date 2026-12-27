@@ -421,7 +421,23 @@ export const KidStoryMakerScreen: React.FC<KidStoryMakerScreenProps> = ({
       icon: '📖',
       stars: 10,
     });
-    speakText(`Hooray! Your storybook ${cleanTitle} is saved! You earned 10 stars!`);
+    speakText(`Shabash! Tumhari storybook ${cleanTitle} save ho gayi! Das bonus stars mile!`);
+  };
+
+  const handleMagicShufflePage = () => {
+    sounds.playCartoonChime();
+    const bg = STORY_BACKGROUNDS[Math.floor(Math.random() * STORY_BACKGROUNDS.length)];
+    const hero = STORY_CHARACTERS[Math.floor(Math.random() * STORY_CHARACTERS.length)];
+    const otherChars = STORY_CHARACTERS.filter((c) => c.id !== hero.id);
+    const friend = otherChars[Math.floor(Math.random() * otherChars.length)];
+    const caption = QUICK_STORY_STARTERS[Math.floor(Math.random() * QUICK_STORY_STARTERS.length)];
+    updateCurrentPage({
+      backgroundId: bg.id,
+      heroId: hero.id,
+      friendId: friend.id,
+      caption,
+    });
+    speakText(`Wah! ${hero.name} aur ${friend.name} ki nayi kahani ready hai!`);
   };
 
   const playTheaterSequence = (book: SavedCustomBook, startIdx = 0) => {
@@ -506,10 +522,10 @@ export const KidStoryMakerScreen: React.FC<KidStoryMakerScreenProps> = ({
           compact
           imageSrc={ui8dStoryMaker}
           imageAlt="3D panda and bunny creating a pop-up storybook together"
-          kicker="KID STORY MAKER STUDIO"
+          kicker="LIVE 8D STORY MAKER"
           title="Build & Voice Your Book"
-          subtitle="Pick cute heroes, magical scenes & record funny voices for each page!"
-          voiceGuide="Welcome to Kid Story Maker Studio! Pick your heroes, build each page, and record your voice!"
+          subtitle="Heroes chuno, Magic Shuffle dabao aur apni awaaz mein kahani sunao!"
+          voiceGuide="Kid Story Maker Studio mein swagat hai! Apna hero chuno, scene banao aur apni awaaz record karo!"
           borderClassName="border-purple-200"
           bgClassName="bg-gradient-to-br from-fuchsia-200 to-indigo-200"
           rightSlot={
@@ -585,6 +601,15 @@ export const KidStoryMakerScreen: React.FC<KidStoryMakerScreenProps> = ({
                 <span>Add Page</span>
               </button>
             )}
+            <button
+              type="button"
+              onClick={handleMagicShufflePage}
+              className="cartoon-btn-3d px-2.5 py-1.5 rounded-xl text-xs font-black bg-gradient-to-r from-fuchsia-500 to-purple-600 text-white border-b-2 border-purple-900 flex items-center gap-1 cursor-pointer shrink-0 whitespace-nowrap"
+              title="Create a surprise story page"
+            >
+              <Wand2 className="w-3.5 h-3.5" />
+              <span>Magic</span>
+            </button>
           </div>
 
           {pages.length > 1 && (
@@ -606,7 +631,7 @@ export const KidStoryMakerScreen: React.FC<KidStoryMakerScreenProps> = ({
         <div
           className={`relative w-full h-48 sm:h-56 rounded-2xl overflow-hidden border-2 border-white shadow-[0_12px_22px_-6px_rgba(79,70,229,0.28)] bg-gradient-to-br ${currentBg.gradient}`}
         >
-          {!bgFailedMap[currentBg.id] ? (
+          {!bgFailedMap[currentBg.id] && currentBg.imgSrc ? (
             <img
               src={currentBg.imgSrc}
               alt={currentBg.label}
@@ -975,12 +1000,14 @@ export const KidStoryMakerScreen: React.FC<KidStoryMakerScreenProps> = ({
                   <div
                     className={`relative w-full h-56 rounded-2xl overflow-hidden border-2 border-amber-300 bg-gradient-to-br ${bg.gradient}`}
                   >
-                    <img
-                      src={bg.imgSrc}
-                      alt={bg.label}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover object-center"
-                    />
+                    {bg.imgSrc ? (
+                      <img
+                        src={bg.imgSrc}
+                        alt={bg.label}
+                        referrerPolicy="no-referrer"
+                        className="w-full h-full object-cover object-center"
+                      />
+                    ) : null}
                     <div className="absolute inset-0 bg-gradient-to-t from-slate-950/75 via-transparent to-transparent" />
 
                     <motion.div

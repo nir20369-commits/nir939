@@ -33,7 +33,8 @@ import { AdMobBanner } from '../components/AdMobBanner';
 import { GameHeroBanner } from '../components/GameHeroBanner';
 import { RewardedAdModal } from '../components/RewardedAdModal';
 import confetti from 'canvas-confetti';
-import numbersWorldHeroClean from '../assets/images/numbers_world_hero_clean_1798031220509.jpg';
+import numbersWorldHeroClean from '../assets/images/numbers_100_promax_1798355166496.jpg';
+import numbersQuizPenguin from '../assets/images/numbers_quiz_penguin_1798356289641.jpg';
 
 interface NumbersScreenProps {
   onBack: () => void;
@@ -160,10 +161,13 @@ export const NumbersScreen: React.FC<NumbersScreenProps> = ({
   };
  // 0 = 1-10, 1 = 11-20, etc.
 
-  // Puzzle State
+  // Puzzle State (All 3 real interactive Math Puzzle modes!)
   const [puzzleType, setPuzzleType] = useState<'missing' | 'count' | 'compare'>('missing');
   const [puzzleAnswer, setPuzzleAnswer] = useState<number | null>(null);
   const [puzzleSolved, setPuzzleSolved] = useState<boolean>(false);
+  const [puzzleStreak, setPuzzleStreak] = useState<number>(0);
+  const [puzzleHint, setPuzzleHint] = useState<string | null>(null);
+  const [puzzleRoundSeed, setPuzzleRoundSeed] = useState<number>(0);
 
   // Fruit Bubble Counting Game State
   const targetBubbleCount = activeNumber <= 10 ? activeNumber : ((activeNumber - 1) % 9) + 2;
@@ -213,26 +217,23 @@ export const NumbersScreen: React.FC<NumbersScreenProps> = ({
     }
   }, [activeTab, targetBubbleCount]);
 
-  // Smooth continuous float animation for Fruit Bubbles
+  // Lightweight gentle float for Fruit Bubbles (12fps throttled instead of 60fps thrashing)
   useEffect(() => {
     if (activeTab !== 'bubbles') return;
-    let rafId = 0;
     let tick = 0;
-    const step = () => {
-      tick += 0.035;
+    const interval = window.setInterval(() => {
+      tick += 0.28;
       setFruitBubbles((prev) =>
         prev.map((b) => {
           if (b.popped) return b;
-          let nextY = b.yPct - b.speedY;
-          if (nextY < 10) nextY = 86;
-          const nextX = Math.max(11, Math.min(89, b.xPct + Math.sin(tick + b.swayOffset) * 0.14));
+          let nextY = b.yPct - b.speedY * 4.5;
+          if (nextY < 12) nextY = 86;
+          const nextX = Math.max(12, Math.min(88, b.xPct + Math.sin(tick + b.swayOffset) * 0.9));
           return { ...b, xPct: nextX, yPct: nextY };
         })
       );
-      rafId = requestAnimationFrame(step);
-    };
-    rafId = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(rafId);
+    }, 180);
+    return () => window.clearInterval(interval);
   }, [activeTab]);
 
   const handlePopFruitBubble = (
@@ -296,6 +297,7 @@ export const NumbersScreen: React.FC<NumbersScreenProps> = ({
     setCountedIndices([]);
     setPuzzleSolved(false);
     setPuzzleAnswer(null);
+    setPuzzleHint(null);
   }, [activeNumber]);
 
   // Sync rangeFilter when activeNumber changes outside range
@@ -354,18 +356,72 @@ export const NumbersScreen: React.FC<NumbersScreenProps> = ({
   const puzzleData = React.useMemo(() => {
     const missing = activeNumber;
     const prev = Math.max(1, missing - 1);
-    const next = missing + 1;
-    const alt1 = Math.max(1, missing - 2 === missing ? missing + 3 : missing - 2);
-    const alt2 = missing + 2;
-    const options = Array.from(new Set([missing, alt1, alt2])).sort((a, b) => a - b);
-    return { prev, next, missing, options };
-  }, [activeNumber]);
+    const next = Math.min(100, missing + 1);
+    const countTarget = Math.max(1, Math.min(12, activeNumber <= 12 ? activeNumber : ((activeNumber + puzzleRoundSeed - 1) % 10) + 2));
+    const compareA = Math.max(1, Math.min(100, activeNumber));
+    const delta = ((activeNumber + puzzleRoundSeed) % 7) + 2;
+    const compareB =
+      (activeNumber + puzzleRoundSeed) % 2 === 0
+        ? Math.max(1, compareA - delta === compareA ? compareA + delta : compareA - delta)
+        : Math.min(100, compareA + delta === compareA ? Math.max(1, compareA - delta) : compareA + delta);
+    const compareAnswer = Math.max(compareA, compareB);
+
+    const buildOpts = (target: number) => {
+      const set = new Set<number>([target]);
+      const candidates = [target - 2, target - 1, target + 1, target + 2, target + 3];
+      for (const c of candidates) {
+        if (set.size >= 3) break;
+        if (c >= 1 && c <= 100 && c !== target) set.add(c);
+      }
+      return Array.from(set).sort((a, b) => a - b);
+    };
+
+    const activeAnswer =
+      puzzleType === 'missing'
+        ? missing
+        : puzzleType === 'count'
+        ? countTarget
+        : compareAnswer;
+
+    const options =
+      puzzleType === 'compare'
+        ? [compareA, compareB].sort((a, b) => a - b)
+        : buildOpts(activeAnswer);
+
+    return {
+      prev,
+      next,
+      missing,
+      countTarget,
+      compareA,
+      compareB,
+      activeAnswer,
+      options,
+    };
+  }, [activeNumber, puzzleType, puzzleRoundSeed]);
+
+  const handlePuzzleHint = () => {
+    sounds.playChime();
+    let msg = '';
+    if (puzzleType === 'missing') {
+      msg = `Hint: Count from ${puzzleData.prev}... what comes right before ${puzzleData.next}?`;
+    } else if (puzzleType === 'count') {
+      msg = `Hint: Tap and count each ${lesson.itemName} one by one — there are more than ${Math.max(0, puzzleData.countTarget - 2)}!`;
+    } else {
+      const big = Math.max(puzzleData.compareA, puzzleData.compareB);
+      msg = `Hint: Look at the taller bar! ${big} is bigger than ${Math.min(puzzleData.compareA, puzzleData.compareB)}!`;
+    }
+    setPuzzleHint(msg);
+    speakText(msg);
+  };
 
   const handlePuzzleSelect = (choice: number, e?: React.MouseEvent<HTMLElement>) => {
     sounds.playTap();
     setPuzzleAnswer(choice);
-    if (choice === activeNumber) {
+    if (choice === puzzleData.activeAnswer) {
       setPuzzleSolved(true);
+      setPuzzleStreak((s) => s + 1);
+      setPuzzleHint(null);
       sounds.playFanfare();
       markCompleted(activeNumber);
       if (e?.currentTarget) {
@@ -375,15 +431,28 @@ export const NumbersScreen: React.FC<NumbersScreenProps> = ({
         });
       }
       triggerCelebration({
-        title: `Number Mystery Solved!`,
-        subtitle: `Great math! You found missing number ${activeNumber}!`,
-        icon: '🧩',
+        title: `Math Star!`,
+        subtitle:
+          puzzleType === 'missing'
+            ? `You found missing number ${choice}!`
+            : puzzleType === 'count'
+            ? `Exact count! There are ${choice} ${lesson.itemName}s!`
+            : `Awesome! ${choice} is the bigger number!`,
+        icon: '🐧',
         stars: 5,
       });
-      speakText(`Correct! ${activeNumber} is the missing number!`);
+      speakText(`Correct! ${choice} is right! Super math!`);
     } else {
+      setPuzzleStreak(0);
       sounds.playBoing();
-      speakText(`Try again! Which number comes after ${activeNumber - 1}?`);
+      const hintMsg =
+        puzzleType === 'missing'
+          ? `Close! Try the number between ${puzzleData.prev} and ${puzzleData.next}.`
+          : puzzleType === 'count'
+          ? `Oops! Count carefully one by one and try again!`
+          : `Good try! Which bar is taller? Tap the bigger number!`;
+      setPuzzleHint(hintMsg);
+      speakText(hintMsg);
     }
   };
 
@@ -650,6 +719,65 @@ export const NumbersScreen: React.FC<NumbersScreenProps> = ({
               </div>
             </div>
 
+            {/* Interactive Tens & Ones Place-Value Blocks Visualizer */}
+            {(() => {
+              const tens = Math.floor(activeNumber / 10);
+              const ones = activeNumber % 10;
+              return (
+                <div className="w-full mt-3.5 bg-gradient-to-r from-sky-50 via-indigo-50 to-emerald-50 rounded-[20px] p-3.5 border border-sky-200/80 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-black text-[#1A2B49]">
+                      Tens &amp; Ones Blocks ({activeNumber} = {tens} Ten{tens === 1 ? '' : 's'} + {ones} One{ones === 1 ? '' : 's'})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sounds.playPop();
+                        speakText(`${activeNumber} has ${tens} tens and ${ones} ones!`);
+                      }}
+                      className="min-h-[32px] px-2.5 py-1 rounded-[10px] bg-white hover:bg-sky-100 text-sky-800 text-[11px] font-black border border-sky-200 flex items-center gap-1 cursor-pointer"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>Hear</span>
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-end gap-2">
+                    {Array.from({ length: tens }, (_, tIdx) => (
+                      <button
+                        key={`ten-${tIdx}`}
+                        type="button"
+                        onClick={() => {
+                          sounds.playPop();
+                          speakText(`${(tIdx + 1) * 10}!`);
+                        }}
+                        className="px-2 py-1.5 rounded-[10px] bg-gradient-to-b from-amber-300 to-amber-500 border-b-[3px] border-amber-700 text-amber-950 font-black text-xs cursor-pointer shadow-xs tabular-nums"
+                        title={`Ten rod #${tIdx + 1} (${(tIdx + 1) * 10})`}
+                      >
+                        10
+                      </button>
+                    ))}
+                    {Array.from({ length: ones }, (_, oIdx) => (
+                      <button
+                        key={`one-${oIdx}`}
+                        type="button"
+                        onClick={() => {
+                          sounds.playBloop();
+                          speakText(`${tens * 10 + oIdx + 1}!`);
+                        }}
+                        className="w-7 h-7 rounded-[8px] bg-gradient-to-b from-sky-300 to-sky-500 border-b-[3px] border-sky-700 text-white font-black text-[11px] flex items-center justify-center cursor-pointer shadow-xs"
+                        title={`One block #${oIdx + 1}`}
+                      >
+                        1
+                      </button>
+                    ))}
+                    {tens === 0 && ones === 0 && (
+                      <span className="text-xs font-bold text-slate-500">Zero</span>
+                    )}
+                  </div>
+                </div>
+              );
+            })()}
+
             {/* Voice Recording & Pronunciation Comparison Studio */}
             <div className="w-full mt-3.5">
               <VoicePracticeRecorder
@@ -737,8 +865,9 @@ export const NumbersScreen: React.FC<NumbersScreenProps> = ({
                     style={{
                       left: `${bubble.xPct}%`,
                       top: `${bubble.yPct}%`,
+                      transition: 'left 180ms linear, top 180ms linear',
                     }}
-                    className={`absolute -translate-x-1/2 -translate-y-1/2 w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-br ${bubble.tint} border-2 shadow-lg flex flex-wrap items-center justify-center p-2.5 gap-0.5 cursor-pointer hover:scale-110 active:scale-90 transition-transform`}
+                    className={`absolute -translate-x-1/2 -translate-y-1/2 w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-gradient-to-br ${bubble.tint} border-2 shadow-lg flex flex-wrap items-center justify-center p-2.5 gap-0.5 cursor-pointer hover:scale-110 active:scale-90`}
                   >
                     <div className="absolute top-2 left-3 w-4 h-2.5 rounded-full bg-white/70 rotate-[-25deg] pointer-events-none" />
                     {Array.from({ length: bubble.count }, (_, idx) => (
@@ -883,43 +1012,147 @@ export const NumbersScreen: React.FC<NumbersScreenProps> = ({
           />
         )}
 
-        {/* TAB 5: NUMBER PUZZLE */}
+        {/* TAB 5: 3-MODE AI CARTOON MATH PUZZLE STUDIO */}
         {activeTab === 'puzzle' && (
-          <div className="ui-8d-card-spring w-full max-w-xl rounded-[26px] p-5 border border-white/95 flex flex-col items-center text-center">
-            <h3 className="font-['Fredoka','Nunito',sans-serif] text-lg sm:text-xl font-bold text-[#1A2B49] mb-1">
-              Missing Number Mystery!
-            </h3>
-            <p className="text-xs font-bold text-[#5C6F8C] mb-4">
-              Find the number that fits in the sequence:
-            </p>
-
-            <div className="flex items-center justify-center gap-2.5 sm:gap-3.5 mb-6">
-              <div className="w-15 h-16 rounded-[18px] bg-purple-100 border border-purple-300 flex items-center justify-center text-2xl font-black text-purple-900 shadow-xs">
-                {puzzleData.prev}
+          <div className="ui-8d-card-spring w-full max-w-xl rounded-[26px] p-4 sm:p-5 border border-white/95 flex flex-col items-center text-center gap-3.5">
+            {/* Penguin Math Buddy Header */}
+            <div className="w-full flex items-center justify-between gap-2.5 bg-gradient-to-r from-purple-50 via-sky-50 to-amber-50 p-2.5 rounded-[20px] border border-purple-200/90 text-left">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <img
+                  src={numbersQuizPenguin}
+                  alt="Cute baby penguin holding a rainbow abacus"
+                  referrerPolicy="no-referrer"
+                  className="w-14 h-14 rounded-[16px] object-cover border-2 border-white shadow-sm shrink-0"
+                />
+                <div className="min-w-0">
+                  <div className="text-[10.5px] font-black uppercase tracking-wider text-purple-700">
+                    Math Quiz Studio
+                  </div>
+                  <h3 className="font-['Fredoka','Nunito',sans-serif] text-base sm:text-lg font-bold text-[#1A2B49] truncate">
+                    {puzzleType === 'missing'
+                      ? 'Missing Number Mystery!'
+                      : puzzleType === 'count'
+                      ? 'Count & Tap Quiz!'
+                      : 'Which Number is Bigger?'}
+                  </h3>
+                </div>
               </div>
-              <div className="w-15 h-16 rounded-[18px] bg-amber-100 border-2 border-dashed border-amber-500 flex items-center justify-center text-2xl font-black text-amber-950 shadow-sm animate-pulse">
-                {puzzleSolved ? puzzleData.missing : '?'}
-              </div>
-              <div className="w-15 h-16 rounded-[18px] bg-purple-100 border border-purple-300 flex items-center justify-center text-2xl font-black text-purple-900 shadow-xs">
-                {puzzleData.next}
+              <div className="text-right shrink-0 pr-1">
+                <div className="text-xs font-black text-amber-700 tabular-nums">
+                  {puzzleStreak} 🔥 Streak
+                </div>
+                <button
+                  type="button"
+                  onClick={handlePuzzleHint}
+                  className="mt-1 min-h-[32px] px-2.5 rounded-[10px] bg-amber-300 hover:bg-amber-400 text-amber-950 font-black text-[11px] cursor-pointer"
+                >
+                  💡 Hint
+                </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-3 w-full">
+            {/* 3 Working Puzzle Mode Tabs */}
+            <div className="grid grid-cols-3 gap-1.5 w-full bg-[#F3F6FC] p-1 rounded-[16px] border border-[#DCE6F7]">
+              {(
+                [
+                  { id: 'missing', label: 'Missing ?' },
+                  { id: 'count', label: 'Count It' },
+                  { id: 'compare', label: 'Bigger >' },
+                ] as const
+              ).map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => {
+                    sounds.playTap();
+                    setPuzzleType(m.id);
+                    setPuzzleSolved(false);
+                    setPuzzleAnswer(null);
+                    setPuzzleHint(null);
+                    setPuzzleRoundSeed((r) => r + 1);
+                  }}
+                  className={`min-h-[38px] rounded-[12px] text-xs font-black cursor-pointer transition-colors ${
+                    puzzleType === m.id
+                      ? 'bg-gradient-to-b from-purple-500 to-violet-600 text-white shadow-xs'
+                      : 'text-[#425573] hover:bg-white'
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Puzzle Stage */}
+            {puzzleType === 'missing' && (
+              <div className="flex items-center justify-center gap-2.5 sm:gap-3.5 py-2">
+                <div className="w-16 h-16 rounded-[18px] bg-purple-100 border border-purple-300 flex items-center justify-center text-2xl font-black text-purple-900 shadow-xs tabular-nums">
+                  {puzzleData.prev}
+                </div>
+                <div className="w-16 h-16 rounded-[18px] bg-amber-100 border-2 border-dashed border-amber-500 flex items-center justify-center text-2xl font-black text-amber-950 shadow-sm tabular-nums">
+                  {puzzleSolved ? puzzleData.missing : '?'}
+                </div>
+                <div className="w-16 h-16 rounded-[18px] bg-purple-100 border border-purple-300 flex items-center justify-center text-2xl font-black text-purple-900 shadow-xs tabular-nums">
+                  {puzzleData.next}
+                </div>
+              </div>
+            )}
+
+            {puzzleType === 'count' && (
+              <div className="w-full p-3.5 rounded-[20px] bg-teal-50 border border-teal-200 flex flex-wrap items-center justify-center gap-2 min-h-[96px]">
+                {Array.from({ length: puzzleData.countTarget }, (_, i) => (
+                  <span
+                    key={i}
+                    className="w-11 h-11 rounded-[14px] bg-white border border-teal-200 shadow-xs flex items-center justify-center text-2xl"
+                  >
+                    {lesson.itemEmoji}
+                  </span>
+                ))}
+              </div>
+            )}
+
+            {puzzleType === 'compare' && (
+              <div className="w-full grid grid-cols-2 gap-3 p-3 rounded-[20px] bg-sky-50 border border-sky-200 items-end">
+                {[puzzleData.compareA, puzzleData.compareB].map((val, idx) => {
+                  const pct = Math.max(18, Math.round((val / Math.max(puzzleData.compareA, puzzleData.compareB, 1)) * 100));
+                  return (
+                    <div key={`${val}-${idx}`} className="flex flex-col items-center gap-1.5">
+                      <div className="w-full h-24 rounded-[14px] bg-white/80 border border-sky-200 flex items-end justify-center p-2">
+                        <div
+                          className={`w-12 rounded-t-[10px] ${
+                            idx === 0 ? 'bg-gradient-to-t from-sky-500 to-cyan-300' : 'bg-gradient-to-t from-amber-500 to-yellow-300'
+                          }`}
+                          style={{ height: `${pct}%` }}
+                        />
+                      </div>
+                      <span className="text-lg font-black text-[#1A2B49] tabular-nums">{val}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {puzzleHint && (
+              <div className="w-full rounded-[14px] bg-amber-50 border border-amber-300 px-3 py-2 text-xs font-extrabold text-amber-950">
+                {puzzleHint}
+              </div>
+            )}
+
+            {/* Answer Choices */}
+            <div className={`grid ${puzzleData.options.length === 2 ? 'grid-cols-2' : 'grid-cols-3'} gap-3 w-full`}>
               {puzzleData.options.map((option, idx) => (
                 <motion.button
-                  key={idx}
+                  key={`${option}-${idx}`}
                   data-magic-fx="custom"
                   whileHover={!puzzleSolved ? { y: -2, scale: 1.03 } : undefined}
                   whileTap={!puzzleSolved ? { scale: 0.94 } : undefined}
                   transition={BOUNCY_TAP_SPRING}
                   onClick={(e) => handlePuzzleSelect(option, e)}
                   disabled={puzzleSolved}
-                  className={`min-h-[54px] p-3 rounded-[18px] text-xl font-black transition-colors cursor-pointer shadow-sm border-b-[3px] ${
-                    puzzleSolved && option === activeNumber
+                  className={`min-h-[54px] p-3 rounded-[18px] text-xl font-black transition-colors cursor-pointer shadow-sm border-b-[3px] tabular-nums ${
+                    puzzleSolved && option === puzzleData.activeAnswer
                       ? 'bg-emerald-500 text-white border-emerald-700'
-                      : puzzleAnswer === option && option !== activeNumber
-                      ? 'bg-rose-100 text-rose-900 border-rose-300 opacity-65'
+                      : puzzleAnswer === option && option !== puzzleData.activeAnswer
+                      ? 'bg-rose-100 text-rose-900 border-rose-300 opacity-75'
                       : 'bg-[#F3EEFF] hover:bg-[#E9E0FF] text-purple-950 border-purple-300'
                   }`}
                 >
@@ -928,27 +1161,38 @@ export const NumbersScreen: React.FC<NumbersScreenProps> = ({
               ))}
             </div>
 
-            {/* Dedicated Previous & Next Puzzle Navigation */}
-            <div className="flex items-center justify-between w-full mt-5 pt-3.5 border-t border-[#E6EEF9] gap-2">
+            {/* Dedicated Previous / New Round / Next Puzzle Navigation */}
+            <div className="flex items-center justify-between w-full pt-3 border-t border-[#E6EEF9] gap-2">
               <motion.button
                 whileTap={{ scale: 0.95 }}
                 transition={BOUNCY_TAP_SPRING}
                 onClick={handlePrevNumber}
                 disabled={activeNumber <= 1}
-                className="flex-1 min-h-[42px] py-2 px-3 rounded-[15px] bg-[#EFF4FC] hover:bg-[#E1EAF9] text-[#1A2B49] font-extrabold text-xs disabled:opacity-40 flex items-center justify-center gap-1 cursor-pointer border border-[#DCE6F7]"
+                className="flex-1 min-h-[44px] py-2 px-3 rounded-[15px] bg-[#EFF4FC] hover:bg-[#E1EAF9] text-[#1A2B49] font-extrabold text-xs disabled:opacity-40 flex items-center justify-center gap-1 cursor-pointer border border-[#DCE6F7]"
               >
                 <ChevronLeft className="w-4 h-4" />
-                <span>Previous</span>
+                <span>Prev</span>
               </motion.button>
-              <span className="text-xs font-extrabold text-purple-900 px-1.5 tabular-nums whitespace-nowrap">
-                #{activeNumber} of 100
-              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  sounds.playPop();
+                  setPuzzleRoundSeed((r) => r + 1);
+                  setPuzzleSolved(false);
+                  setPuzzleAnswer(null);
+                  setPuzzleHint(null);
+                }}
+                className="min-h-[44px] px-3 rounded-[15px] bg-amber-100 hover:bg-amber-200 text-amber-950 font-black text-xs border border-amber-300 cursor-pointer flex items-center gap-1"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span>New</span>
+              </button>
               <motion.button
                 whileTap={{ scale: 0.95 }}
                 transition={BOUNCY_TAP_SPRING}
                 onClick={handleNextNumber}
                 disabled={activeNumber >= 100}
-                className="flex-1 min-h-[42px] py-2 px-3 rounded-[15px] bg-gradient-to-b from-purple-500 to-violet-600 hover:from-purple-600 hover:to-violet-700 text-white font-extrabold text-xs disabled:opacity-40 flex items-center justify-center gap-1 cursor-pointer border-b-[3px] border-violet-800"
+                className="flex-1 min-h-[44px] py-2 px-3 rounded-[15px] bg-gradient-to-b from-purple-500 to-violet-600 hover:from-purple-600 hover:to-violet-700 text-white font-extrabold text-xs disabled:opacity-40 flex items-center justify-center gap-1 cursor-pointer border-b-[3px] border-violet-800"
               >
                 <span>Next</span>
                 <ChevronRight className="w-4 h-4" />
@@ -1096,7 +1340,7 @@ export const NumbersScreen: React.FC<NumbersScreenProps> = ({
               className="flex-1 min-h-[42px] rounded-[15px] bg-[#EFF4FC] hover:bg-[#E1EAF9] disabled:opacity-40 flex items-center justify-center gap-1 font-extrabold text-xs text-[#1A2B49] cursor-pointer border border-[#DCE6F7]"
             >
               <ChevronLeft className="w-4 h-4" />
-              <span>Prev (#{Math.max(1, activeNumber - 1)})</span>
+              <span>Prev (#{Math.max(1, activeNumber - skipStep)})</span>
             </motion.button>
             <motion.button
               type="button"

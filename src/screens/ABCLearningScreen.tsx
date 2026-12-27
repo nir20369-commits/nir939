@@ -56,6 +56,7 @@ import { AdMobBanner } from '../components/AdMobBanner';
 import { GameHeroBanner } from '../components/GameHeroBanner';
 import { RewardedAdModal } from '../components/RewardedAdModal';
 import abcWorldHeroPromax from '../assets/images/abc_world_hero_promax_1798031198059.jpg';
+import abcQuizOwlBuddy from '../assets/images/abc_quiz_owl_buddy_1798356291352.jpg';
 
 interface ABCLearningScreenProps {
   onBack: () => void;
@@ -91,6 +92,9 @@ export const ABCLearningScreen: React.FC<ABCLearningScreenProps> = ({
   const [quizTarget, setQuizTarget] = useState<AbcAssetItem | null>(null);
   const [quizOptions, setQuizOptions] = useState<AbcAssetItem[]>([]);
   const [quizScore, setQuizScore] = useState(0);
+  const [quizStreak, setQuizStreak] = useState(0);
+  const [quizMode, setQuizMode] = useState<'letter' | 'picture'>('letter');
+  const [quizHintRevealed, setQuizHintRevealed] = useState(false);
   const [quizFeedback, setQuizFeedback] = useState<{ type: 'correct' | 'wrong'; message: string; letter?: string } | null>(null);
   const [shakingOptionId, setShakingOptionId] = useState<string | null>(null);
   const [traceCase, setTraceCase] = useState<'upper' | 'lower'>('upper');
@@ -382,10 +386,24 @@ export const ABCLearningScreen: React.FC<ABCLearningScreenProps> = ({
   const currentItem: AbcAssetItem = abcData[currentIndex] || abcData[0];
   const isCurrentLearned = learnedLetters.includes(currentItem.letter);
 
-  // Spelling activity state
+  // Spelling activity state (proper shuffled tiles + per-tile used tracking!)
   const wordLetters = currentItem.objectName.toUpperCase().replace(/\s+/g, '').split('');
   const [spelledLetters, setSpelledLetters] = useState<string[]>([]);
+  const [usedTileIndices, setUsedTileIndices] = useState<number[]>([]);
   const [isSpellingWon, setIsSpellingWon] = useState(false);
+  const [spellShuffleSeed, setSpellShuffleSeed] = useState(0);
+
+  const shuffledSpellTiles = useMemo(() => {
+    const tiles = wordLetters.map((char, origIdx) => ({ char, origIdx }));
+    // Deterministic lively shuffle that avoids alphabetical order
+    let seed = currentItem.letter.charCodeAt(0) * 31 + spellShuffleSeed * 17 + 7;
+    for (let i = tiles.length - 1; i > 0; i--) {
+      seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+      const j = seed % (i + 1);
+      [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
+    }
+    return tiles;
+  }, [currentItem.letter, currentItem.objectName, spellShuffleSeed]);
 
   // Record visit and reset spelling whenever current item changes
   useEffect(() => {
@@ -397,6 +415,7 @@ export const ABCLearningScreen: React.FC<ABCLearningScreenProps> = ({
 
     // Reset spelling for new letter
     setSpelledLetters([]);
+    setUsedTileIndices([]);
     setIsSpellingWon(false);
   }, [currentIndex, currentItem]);
 
@@ -509,15 +528,26 @@ export const ABCLearningScreen: React.FC<ABCLearningScreenProps> = ({
   };
 
   // --- SPELLING ENGINE ---
-  const handleAddSpellingLetter = (letter: string, e?: React.MouseEvent<HTMLElement>) => {
+  const handleAddSpellingLetter = (tileIdx: number, letter: string, e?: React.MouseEvent<HTMLElement>) => {
+    if (isSpellingWon || usedTileIndices.includes(tileIdx)) return;
     sounds.playBloop();
+    const expectedChar = wordLetters[spelledLetters.length];
+    if (letter !== expectedChar) {
+      sounds.playBoing();
+      speakText(`Oops! Listen carefully: ${currentItem.objectName} needs "${expectedChar}" next!`);
+      return;
+    }
+
     const nextSpelled = [...spelledLetters, letter];
+    const nextUsed = [...usedTileIndices, tileIdx];
     setSpelledLetters(nextSpelled);
+    setUsedTileIndices(nextUsed);
+    speakText(letter);
 
     if (nextSpelled.join('') === wordLetters.join('')) {
       sounds.playFanfare();
       setIsSpellingWon(true);
-      onStarEarned(3);
+      onStarEarned(5);
       recordMissionProgress('abc', 1);
       if (e?.currentTarget) {
         triggerMagicBurstFromElement(e.currentTarget, 'spell', '#6366F1', {
@@ -531,10 +561,25 @@ export const ABCLearningScreen: React.FC<ABCLearningScreenProps> = ({
       } catch {
         // Fallback
       }
-    } else if (nextSpelled.length >= wordLetters.length) {
-      sounds.playBoing();
-      setTimeout(() => setSpelledLetters([]), 800);
     }
+  };
+
+  const handleSpellHint = () => {
+    if (isSpellingWon) return;
+    const expectedChar = wordLetters[spelledLetters.length];
+    const matchTileIdx = shuffledSpellTiles.findIndex(
+      (t, idx) => t.char === expectedChar && !usedTileIndices.includes(idx)
+    );
+    if (matchTileIdx >= 0) {
+      handleAddSpellingLetter(matchTileIdx, expectedChar);
+    }
+  };
+
+  const handleSpellUndo = () => {
+    if (spelledLetters.length === 0 || isSpellingWon) return;
+    sounds.playTap();
+    setSpelledLetters((prev) => prev.slice(0, -1));
+    setUsedTileIndices((prev) => prev.slice(0, -1));
   };
 
   // --- QUIZ MODE ENGINE ---
@@ -556,9 +601,13 @@ export const ABCLearningScreen: React.FC<ABCLearningScreenProps> = ({
     setQuizTarget(target);
     setQuizOptions(options);
     setQuizFeedback(null);
+    setQuizHintRevealed(false);
     setShakingOptionId(null);
 
-    const questionText = `Can you find the letter ${target.letter} for ${target.objectName}?`;
+    const questionText =
+      quizMode === 'picture'
+        ? `Which picture starts with the letter ${target.letter}?`
+        : `Can you find the letter ${target.letter} for ${target.objectName}?`;
     speakText(questionText);
   };
 
@@ -566,15 +615,15 @@ export const ABCLearningScreen: React.FC<ABCLearningScreenProps> = ({
     if (activeTab === 'quiz') {
       setupNewQuizQuestion();
     }
-  }, [activeTab]);
+  }, [activeTab, quizMode]);
 
   const handleQuizAnswer = (selectedItem: AbcAssetItem, e?: React.MouseEvent<HTMLElement>) => {
     if (!quizTarget) return;
 
     if (selectedItem.letter === quizTarget.letter) {
       sounds.playFanfare();
-      const nextScore = quizScore + 1;
-      setQuizScore(nextScore);
+      setQuizScore((s) => s + 1);
+      setQuizStreak((s) => s + 1);
       onStarEarned(5);
       recordMissionProgress('abc', 1);
       if (e?.currentTarget) {
@@ -600,13 +649,14 @@ export const ABCLearningScreen: React.FC<ABCLearningScreenProps> = ({
 
       setTimeout(() => {
         setupNewQuizQuestion();
-      }, 1800);
+      }, 1700);
     } else {
+      setQuizStreak(0);
       sounds.playBoing();
       setShakingOptionId(selectedItem.id);
       setQuizFeedback({
         type: 'wrong',
-        message: `Oops! That's ${selectedItem.letter}! Can you find ${quizTarget.letter}?`,
+        message: `Oops! That's ${selectedItem.letter} (${selectedItem.objectName}). Find ${quizTarget.letter}!`,
         letter: selectedItem.letter,
       });
 
@@ -768,60 +818,109 @@ export const ABCLearningScreen: React.FC<ABCLearningScreenProps> = ({
         {/* LEFT COLUMN (md:col-span-5): Active Letter Showcase OR Quiz Prompt */}
         <div className="md:col-span-5 space-y-4">
           {activeTab === 'quiz' && quizTarget ? (
-            <div className="ui-8d-card-spring w-full rounded-[26px] p-5 border border-white/95 flex flex-col items-center text-center space-y-3.5">
+            <div className="ui-8d-card-spring w-full rounded-[26px] p-4 sm:p-5 border border-white/95 flex flex-col items-center text-center space-y-3">
               <div className="flex items-center justify-between gap-2 w-full">
                 <span className="text-amber-800 font-black text-xs flex items-center gap-1.5 tabular-nums">
                   <Target className="w-4 h-4 text-amber-600" />
-                  <span>Score: {quizScore} ⭐</span>
+                  <span>Score: {quizScore} · {quizStreak} 🔥</span>
                 </span>
-                <span className="text-xs font-bold text-[#5C6F8C]">
-                  Suno aur sahi letter chuno!
-                </span>
+                <div className="flex items-center gap-1 bg-[#EFF4FC] p-0.5 rounded-[10px]">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sounds.playTap();
+                      setQuizMode('letter');
+                    }}
+                    className={`px-2 py-1 rounded-[8px] text-[10.5px] font-black cursor-pointer ${
+                      quizMode === 'letter' ? 'bg-amber-400 text-amber-950 shadow-2xs' : 'text-slate-600'
+                    }`}
+                  >
+                    Letter
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sounds.playTap();
+                      setQuizMode('picture');
+                    }}
+                    className={`px-2 py-1 rounded-[8px] text-[10.5px] font-black cursor-pointer ${
+                      quizMode === 'picture' ? 'bg-amber-400 text-amber-950 shadow-2xs' : 'text-slate-600'
+                    }`}
+                  >
+                    Picture
+                  </button>
+                </div>
               </div>
 
-              <div className="w-24 h-24 rounded-[22px] bg-gradient-to-br from-amber-50 to-orange-50 border border-amber-200/80 flex items-center justify-center text-5xl shadow-inner">
-                🦕
+              <div className="w-28 h-28 rounded-[24px] bg-gradient-to-br from-amber-50 to-sky-50 border-3 border-white shadow-md overflow-hidden flex items-center justify-center">
+                {quizHintRevealed ? (
+                  <AbcIllustrationPreview
+                    item={quizTarget}
+                    className="w-full h-full object-contain p-1.5"
+                    title={quizTarget.objectName}
+                  />
+                ) : (
+                  <img
+                    src={abcQuizOwlBuddy}
+                    alt="Cute teal owl wizard quiz buddy"
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                )}
               </div>
 
-              <div className="bg-gradient-to-br from-[#FFF9E6] to-[#FFF1DB] p-4 rounded-[20px] border border-amber-200/80 w-full space-y-1.5">
+              <div className="bg-gradient-to-br from-[#FFF9E6] to-[#FFF1DB] p-3.5 rounded-[20px] border border-amber-200/80 w-full space-y-1">
                 <span className="text-[11px] font-extrabold text-amber-800 uppercase tracking-wider">
-                  Phonics &amp; Letter Quiz
+                  {quizMode === 'picture' ? 'Picture Sound Quiz' : 'Phonics & Letter Quiz'}
                 </span>
                 <h2 className="font-['Fredoka','Nunito','Noto_Sans_Devanagari',sans-serif] text-lg sm:text-xl font-bold text-[#1A2B49]">
-                  Which letter makes <span className="text-emerald-700">&quot;{quizTarget.phonics}&quot;</span> ({quizTarget.objectName})?
+                  {quizMode === 'picture' ? (
+                    <>Which picture starts with <span className="text-emerald-700">&quot;{quizTarget.letter}&quot;</span>?</>
+                  ) : (
+                    <>Which letter makes <span className="text-emerald-700">&quot;{quizTarget.phonics}&quot;</span> ({quizTarget.objectName})?</>
+                  )}
                 </h2>
-                <p className="text-xs font-bold text-[#5C6F8C]">
-                  Aawaz sunne ke liye &quot;Phonics Clue&quot; dabao!
-                </p>
               </div>
 
-              <div className="flex items-center gap-2.5 w-full">
+              <div className="grid grid-cols-3 gap-2 w-full">
                 <motion.button
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.96 }}
+                  whileTap={{ scale: 0.95 }}
                   transition={BOUNCY_TAP_SPRING}
                   onClick={() => {
                     sounds.playChime();
-                    speakText(`Listen to the phonics sound! ${quizTarget.letter} says ${quizTarget.phonics}!`);
+                    speakText(`Listen! ${quizTarget.letter} says ${quizTarget.phonics}!`);
                   }}
-                  className="flex-1 min-h-[44px] px-3 py-2 bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-extrabold text-xs rounded-[16px] border-b-[3px] border-emerald-700 flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
+                  className="min-h-[44px] px-2 py-2 bg-gradient-to-b from-emerald-400 to-emerald-600 text-white font-extrabold text-xs rounded-[14px] border-b-[3px] border-emerald-700 flex items-center justify-center gap-1 cursor-pointer"
                 >
-                  <Volume2 className="w-4 h-4" />
-                  <span>Phonics Clue</span>
+                  <Volume2 className="w-3.5 h-3.5" />
+                  <span>Sound</span>
                 </motion.button>
 
                 <motion.button
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.96 }}
+                  whileTap={{ scale: 0.95 }}
                   transition={BOUNCY_TAP_SPRING}
                   onClick={() => {
                     sounds.playPop();
-                    speakText(`Can you find the letter ${quizTarget.letter} for ${quizTarget.objectName}?`);
+                    setQuizHintRevealed(true);
+                    speakText(`Hint! It starts with ${quizTarget.letter}, as in ${quizTarget.objectName}!`);
                   }}
-                  className="flex-1 min-h-[44px] px-3 py-2 bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-xs rounded-[16px] border-b-[3px] border-amber-300 flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="min-h-[44px] px-2 py-2 bg-purple-100 hover:bg-purple-200 text-purple-950 font-extrabold text-xs rounded-[14px] border-b-[3px] border-purple-300 flex items-center justify-center gap-1 cursor-pointer"
                 >
-                  <Volume2 className="w-4 h-4 text-amber-800" />
-                  <span>Repeat Question</span>
+                  <Sparkles className="w-3.5 h-3.5 text-purple-700" />
+                  <span>Hint</span>
+                </motion.button>
+
+                <motion.button
+                  whileTap={{ scale: 0.95 }}
+                  transition={BOUNCY_TAP_SPRING}
+                  onClick={() => {
+                    sounds.playPop();
+                    speakText(`Can you find ${quizTarget.letter} for ${quizTarget.objectName}?`);
+                  }}
+                  className="min-h-[44px] px-2 py-2 bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-xs rounded-[14px] border-b-[3px] border-amber-300 flex items-center justify-center gap-1 cursor-pointer"
+                >
+                  <Volume2 className="w-3.5 h-3.5 text-amber-800" />
+                  <span>Repeat</span>
                 </motion.button>
               </div>
             </div>
@@ -940,20 +1039,21 @@ export const ABCLearningScreen: React.FC<ABCLearningScreenProps> = ({
               {/* High-Resolution Illustration with Bouncy Spring Interaction */}
               <motion.div
                 key={currentItem.id}
-                initial={{ scale: 0.82, rotate: -4, opacity: 0.7 }}
+                initial={{ scale: 0.78, rotate: -5, opacity: 0.7 }}
                 animate={{ scale: 1, rotate: 0, opacity: 1 }}
-                whileHover={{ scale: 1.09, rotate: 2.5, y: -4 }}
-                whileTap={{ scale: 0.86, rotate: -3.5 }}
-                transition={{ type: 'spring', stiffness: 460, damping: 14, mass: 0.65 }}
-                className="relative w-36 h-36 sm:w-44 sm:h-44 rounded-[24px] bg-white border-2 border-white p-2 shadow-md mb-2.5 flex items-center justify-center overflow-hidden cursor-pointer"
+                whileHover={{ scale: 1.1, rotate: 2.5, y: -5 }}
+                whileTap={{ scale: 0.82, rotate: -4 }}
+                transition={{ type: 'spring', stiffness: 520, damping: 13, mass: 0.6 }}
+                onClick={(e) => {
+                  triggerMagicBurstFromElement(e.currentTarget, 'card', currentItem.themeColor || '#10B981');
+                  sounds.playCartoonChime();
+                  speakText(`${currentItem.objectName}! ${currentItem.letter} is for ${currentItem.objectName}!`);
+                }}
+                className="relative w-48 h-48 sm:w-60 sm:h-60 rounded-[26px] bg-white border-2 border-white p-1.5 shadow-md mb-3 flex items-center justify-center overflow-hidden cursor-pointer select-none"
               >
                 <AbcIllustrationPreview
                   item={currentItem}
-                  className="w-full h-full object-contain rounded-[18px] cursor-pointer select-none"
-                  onClick={() => {
-                    sounds.playPop();
-                    speakText(`${currentItem.objectName}! ${currentItem.letter} is for ${currentItem.objectName}!`);
-                  }}
+                  className="w-full h-full object-contain rounded-[20px] cursor-pointer select-none pointer-events-none"
                   title={`Tap to hear ${currentItem.objectName}`}
                 />
               </motion.div>
@@ -969,6 +1069,28 @@ export const ABCLearningScreen: React.FC<ABCLearningScreenProps> = ({
               >
                 {currentItem.objectName}
               </h3>
+
+              {/* Interactive Letter-by-Letter Phonics Clap Strip */}
+              <div className="flex flex-wrap items-center justify-center gap-1 mt-1.5">
+                {wordLetters.map((ch, idx) => (
+                  <button
+                    key={`${ch}-${idx}`}
+                    type="button"
+                    onClick={() => {
+                      sounds.playPop();
+                      speakText(ch);
+                    }}
+                    className={`min-w-[30px] h-8 px-1.5 rounded-[9px] text-xs font-black cursor-pointer border-b-2 transition-colors ${
+                      idx === 0
+                        ? 'bg-emerald-500 text-white border-emerald-700'
+                        : 'bg-[#EFF4FC] hover:bg-sky-100 text-[#1A2B49] border-[#CBD9F0]'
+                    }`}
+                    title={`Hear letter ${ch}`}
+                  >
+                    {ch}
+                  </button>
+                ))}
+              </div>
 
               {/* Sentence Subtitle */}
               <div className="mt-2.5 w-full p-3 rounded-[16px] bg-[#F4F8FF] border border-[#DCE6F7] flex items-center justify-center gap-2">
@@ -1175,23 +1297,36 @@ export const ABCLearningScreen: React.FC<ABCLearningScreenProps> = ({
             </div>
           )}
 
-          {/* 3. SPELL THE WORD MODE */}
+          {/* 3. SPELL THE WORD MODE (Shuffled tiles, used tracking, Hint & Undo!) */}
           {activeTab === 'spell' && (
-            <div className="ui-8d-card-spring w-full rounded-[26px] p-4 sm:p-5 border border-white/95 flex flex-col items-center text-center">
-              <h3 className="font-['Fredoka','Nunito',sans-serif] text-lg sm:text-xl font-bold text-[#1A2B49] mb-1">
-                Spell the Word: <span className="text-emerald-600">{currentItem.objectName}</span>
-              </h3>
-              <p className="text-xs font-bold text-[#5C6F8C] mb-3.5">
-                Sahi letters tap karke spelling complete karo!
-              </p>
+            <div className="ui-8d-card-spring w-full rounded-[26px] p-4 sm:p-5 border border-white/95 flex flex-col items-center text-center gap-3">
+              <div className="flex items-center justify-center gap-3 w-full">
+                <div className="w-16 h-16 rounded-[18px] bg-sky-50 border-2 border-white shadow-sm overflow-hidden shrink-0 p-1">
+                  <AbcIllustrationPreview
+                    item={currentItem}
+                    className="w-full h-full object-contain"
+                    title={currentItem.objectName}
+                  />
+                </div>
+                <div className="text-left min-w-0">
+                  <h3 className="font-['Fredoka','Nunito',sans-serif] text-lg sm:text-xl font-bold text-[#1A2B49] truncate">
+                    Spell: <span className="text-emerald-600">{currentItem.objectName}</span>
+                  </h3>
+                  <p className="text-xs font-bold text-[#5C6F8C]">
+                    Tap letters in order to build the word!
+                  </p>
+                </div>
+              </div>
 
-              <div className="flex flex-wrap items-center justify-center gap-2 mb-4">
+              <div className="flex flex-wrap items-center justify-center gap-2">
                 {wordLetters.map((_l, i) => (
                   <div
                     key={i}
-                    className={`w-11 h-12 rounded-[14px] border-2 flex items-center justify-center text-xl font-black ${
+                    className={`w-11 h-12 rounded-[14px] border-2 flex items-center justify-center text-xl font-black transition-colors ${
                       spelledLetters[i]
-                        ? 'bg-emerald-500 text-white border-emerald-600 shadow-xs'
+                        ? 'bg-emerald-500 text-white border-emerald-700 shadow-xs'
+                        : i === spelledLetters.length
+                        ? 'bg-amber-50 border-dashed border-amber-500 text-amber-700'
                         : 'bg-[#F4F8FF] border-dashed border-[#BFD4F2] text-[#8DA0BC]'
                     }`}
                   >
@@ -1201,39 +1336,79 @@ export const ABCLearningScreen: React.FC<ABCLearningScreenProps> = ({
               </div>
 
               {isSpellingWon ? (
-                <div className="bg-amber-100 text-amber-900 px-4 py-2.5 rounded-[16px] font-black text-sm mb-2 flex items-center gap-2 animate-bounce">
+                <div className="bg-amber-100 text-amber-900 px-4 py-2.5 rounded-[16px] font-black text-sm flex items-center gap-2">
                   <CheckCircle2 className="w-5 h-5 text-emerald-600" />
-                  <span>Shabaash! You Spelled {currentItem.objectName}! ⭐</span>
+                  <span>Shabaash! You Spelled {currentItem.objectName}! +5 ⭐</span>
                 </div>
               ) : (
-                <div className="flex flex-wrap items-center justify-center gap-2 mb-2">
-                  {[...wordLetters].sort().map((char, idx) => (
-                    <motion.button
-                      key={idx}
-                      data-magic-fx="custom"
-                      whileHover={{ y: -2, scale: 1.06 }}
-                      whileTap={{ scale: 0.9 }}
-                      transition={BOUNCY_TAP_SPRING}
-                      onClick={(e) => handleAddSpellingLetter(char, e)}
-                      className="w-12 h-12 rounded-[14px] bg-gradient-to-b from-indigo-400 to-indigo-600 hover:from-indigo-500 hover:to-indigo-700 text-white font-black text-lg shadow-sm border-b-[3px] border-indigo-800 cursor-pointer"
+                <>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    {shuffledSpellTiles.map((tile, idx) => {
+                      const isUsed = usedTileIndices.includes(idx);
+                      return (
+                        <motion.button
+                          key={`${tile.char}-${tile.origIdx}-${idx}`}
+                          data-magic-fx="custom"
+                          whileHover={!isUsed ? { y: -2, scale: 1.06 } : undefined}
+                          whileTap={!isUsed ? { scale: 0.9 } : undefined}
+                          transition={BOUNCY_TAP_SPRING}
+                          disabled={isUsed}
+                          onClick={(e) => handleAddSpellingLetter(idx, tile.char, e)}
+                          className={`w-12 h-12 rounded-[14px] font-black text-lg shadow-sm border-b-[3px] transition-all ${
+                            isUsed
+                              ? 'bg-slate-100 text-slate-300 border-slate-200 cursor-not-allowed scale-95'
+                              : 'bg-gradient-to-b from-indigo-400 to-indigo-600 hover:from-indigo-500 hover:to-indigo-700 text-white border-indigo-800 cursor-pointer'
+                          }`}
+                        >
+                          {tile.char}
+                        </motion.button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={handleSpellHint}
+                      className="min-h-[42px] px-3.5 rounded-[14px] bg-amber-300 hover:bg-amber-400 text-amber-950 font-black text-xs border-b-[3px] border-amber-600 flex items-center gap-1.5 cursor-pointer"
                     >
-                      {char}
-                    </motion.button>
-                  ))}
-                  <motion.button
-                    whileTap={{ scale: 0.94 }}
-                    transition={BOUNCY_TAP_SPRING}
-                    onClick={() => {
-                      sounds.playTap();
-                      setSpelledLetters([]);
-                    }}
-                    className="min-h-[48px] px-3.5 rounded-[14px] bg-[#EFF4FC] hover:bg-[#E1EAF9] text-[#425573] cursor-pointer flex items-center gap-1.5 text-xs font-extrabold border border-[#DCE6F7]"
-                    title="Reset"
-                  >
-                    <RotateCcw className="w-4 h-4" />
-                    <span>Reset</span>
-                  </motion.button>
-                </div>
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Hint</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sounds.playPop();
+                        speakText(`${currentItem.objectName}. ${wordLetters.join(' - ')}`);
+                      }}
+                      className="min-h-[42px] px-3.5 rounded-[14px] bg-sky-100 hover:bg-sky-200 text-sky-900 font-black text-xs border border-sky-300 flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>Hear</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleSpellUndo}
+                      disabled={spelledLetters.length === 0}
+                      className="min-h-[42px] px-3.5 rounded-[14px] bg-[#EFF4FC] hover:bg-[#E1EAF9] disabled:opacity-40 text-[#425573] font-extrabold text-xs border border-[#DCE6F7] flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <RotateCcw className="w-3.5 h-3.5" />
+                      <span>Undo</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sounds.playTap();
+                        setSpelledLetters([]);
+                        setUsedTileIndices([]);
+                        setSpellShuffleSeed((s) => s + 1);
+                      }}
+                      className="min-h-[42px] px-3.5 rounded-[14px] bg-purple-50 hover:bg-purple-100 text-purple-900 font-extrabold text-xs border border-purple-200 cursor-pointer"
+                    >
+                      Mix
+                    </button>
+                  </div>
+                </>
               )}
             </div>
           )}
@@ -1260,28 +1435,54 @@ export const ABCLearningScreen: React.FC<ABCLearningScreenProps> = ({
                     <motion.button
                       key={opt.id}
                       data-magic-fx="custom"
-                      whileHover={{ y: -5, scale: 1.05, rotate: 1.5 }}
-                      whileTap={{ scale: 0.88, rotate: -2 }}
+                      whileHover={{ y: -4, scale: 1.03 }}
+                      whileTap={{ scale: 0.92 }}
                       transition={{ type: 'spring', stiffness: 460, damping: 15, mass: 0.65 }}
                       onClick={(e) => handleQuizAnswer(opt, e)}
-                      className={`group p-4 rounded-[20px] bg-gradient-to-br ${opt.bgGradient} text-white font-black shadow-md border-b-4 border-black/20 flex items-center justify-between cursor-pointer ${
+                      className={`group p-3.5 rounded-[20px] bg-gradient-to-br ${opt.bgGradient} text-white font-black shadow-md border-b-4 border-black/20 flex ${
+                        quizMode === 'picture'
+                          ? 'flex-col items-center justify-center gap-2'
+                          : 'items-center justify-between'
+                      } cursor-pointer ${
                         isShaking ? 'animate-shake ring-4 ring-rose-400' : ''
                       }`}
                     >
-                      <div className="flex flex-col items-start text-left">
-                        <span className="font-['Fredoka','Nunito',sans-serif] text-3xl sm:text-4xl drop-shadow-xs font-bold">
-                          {opt.letter} {opt.lowercase}
-                        </span>
-                        <span className="text-xs font-bold text-white/90 truncate mt-0.5">
-                          {opt.objectName}
-                        </span>
-                      </div>
-                      <div className="w-12 h-12 rounded-[14px] bg-white p-1 border border-white/80 shadow-xs flex items-center justify-center shrink-0 overflow-hidden">
-                        <AbcIllustrationPreview
-                          item={opt}
-                          className="w-full h-full object-contain pointer-events-none"
-                        />
-                      </div>
+                      {quizMode === 'picture' ? (
+                        <>
+                          <div className="w-20 h-20 rounded-[18px] bg-white p-1.5 border border-white/80 shadow-xs flex items-center justify-center shrink-0 overflow-hidden">
+                            <AbcIllustrationPreview
+                              item={opt}
+                              className="w-full h-full object-contain pointer-events-none"
+                            />
+                          </div>
+                          <span className="text-xs sm:text-sm font-black tracking-wide drop-shadow-xs">
+                            {opt.objectName}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <div className="flex flex-col items-start text-left">
+                            <span className="font-['Fredoka','Nunito',sans-serif] text-3xl sm:text-4xl drop-shadow-xs font-bold">
+                              {opt.letter} {opt.lowercase}
+                            </span>
+                            <span className="text-xs font-bold text-white/90 truncate mt-0.5">
+                              {quizHintRevealed || quizFeedback?.type === 'correct'
+                                ? opt.objectName
+                                : `/${opt.phonics}/`}
+                            </span>
+                          </div>
+                          <div className="w-12 h-12 rounded-[14px] bg-white p-1 border border-white/80 shadow-xs flex items-center justify-center shrink-0 overflow-hidden">
+                            {quizHintRevealed || quizFeedback?.type === 'correct' ? (
+                              <AbcIllustrationPreview
+                                item={opt}
+                                className="w-full h-full object-contain pointer-events-none"
+                              />
+                            ) : (
+                              <span className="text-xl text-slate-400 font-black">?</span>
+                            )}
+                          </div>
+                        </>
+                      )}
                     </motion.button>
                   );
                 })}
@@ -1396,29 +1597,53 @@ export const ABCLearningScreen: React.FC<ABCLearningScreenProps> = ({
               </motion.button>
             </div>
 
-            <div className="grid grid-cols-6 sm:grid-cols-9 gap-2">
+            <div className="grid grid-cols-4 sm:grid-cols-6 md:grid-cols-7 gap-2">
               {abcData.map((item, idx) => {
                 const isLearned = learnedLetters.includes(item.letter);
                 const isActive = currentIndex === idx;
                 return (
                   <motion.button
                     key={item.letter}
-                    whileHover={{ y: -4, scale: 1.12, rotate: -2 }}
-                    whileTap={{ scale: 0.82, rotate: 4 }}
-                    animate={{ scale: isActive ? 1.06 : 1 }}
-                    transition={{ type: 'spring', stiffness: 480, damping: 14, mass: 0.6 }}
-                    onClick={() => handleLetterPick(idx)}
-                    className={`relative min-h-[44px] rounded-[14px] font-black text-sm flex items-center justify-center transition-colors cursor-pointer ${
+                    type="button"
+                    whileHover={{ y: -5, scale: 1.09, rotate: -1.8 }}
+                    whileTap={{ scale: 0.82, rotate: 3.5 }}
+                    animate={{ scale: isActive ? 1.05 : 1 }}
+                    transition={{ type: 'spring', stiffness: 520, damping: 13, mass: 0.58 }}
+                    onClick={(e) => {
+                      triggerMagicBurstFromElement(e.currentTarget, 'card', item.themeColor || '#10B981');
+                      handleLetterPick(idx);
+                    }}
+                    className={`relative p-1.5 min-h-[68px] rounded-[16px] flex flex-col items-center justify-center gap-0.5 transition-colors cursor-pointer border-2 border-b-[3px] ${
                       isActive
-                        ? 'bg-emerald-500 text-white shadow-sm ring-2 ring-emerald-300 border-b-[3px] border-emerald-700'
+                        ? 'bg-emerald-500 text-white border-emerald-600 border-b-emerald-800 shadow-md ring-2 ring-emerald-300'
                         : isLearned
-                        ? 'bg-amber-100 text-amber-950 border border-amber-300 hover:bg-amber-200'
-                        : 'bg-[#F4F8FF] hover:bg-[#E7F0FD] text-[#1A2B49] border border-[#DCE6F7]'
+                        ? 'bg-amber-50 text-amber-950 border-amber-300 border-b-amber-500 hover:bg-amber-100'
+                        : 'bg-[#F8FAFF] hover:bg-[#EBF3FF] text-[#1A2B49] border-[#DCE6F7] border-b-[#C4D5F0]'
                     }`}
+                    title={`${item.letter} for ${item.objectName}`}
                   >
-                    <span>{item.letter}</span>
+                    <div className="w-11 h-11 rounded-[12px] bg-white overflow-hidden flex items-center justify-center p-0.5 shadow-2xs shrink-0">
+                      {item.coloredImagePath ? (
+                        <img
+                          src={item.coloredImagePath}
+                          alt={`${item.letter} for ${item.objectName}`}
+                          loading="lazy"
+                          decoding="async"
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-contain"
+                        />
+                      ) : (
+                        <span className="text-base font-black text-emerald-700">{item.letter}</span>
+                      )}
+                    </div>
+                    <span className="font-black text-xs leading-none tracking-tight">
+                      {item.letter}
+                      <span className={`text-[10px] font-bold ml-0.5 ${isActive ? 'text-white/90' : 'text-[#5C6F8C]'}`}>
+                        {item.lowercase}
+                      </span>
+                    </span>
                     {isLearned && (
-                      <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-amber-400 text-amber-950 text-[9px] flex items-center justify-center font-black border border-white">
+                      <span className="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-amber-400 text-amber-950 text-[9px] flex items-center justify-center font-black border border-white shadow-xs">
                         ✓
                       </span>
                     )}

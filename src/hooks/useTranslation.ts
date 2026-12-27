@@ -35,8 +35,12 @@ export function useTranslation(overrideLang?: LanguageCode) {
       }
     };
     checkSettings();
-    const interval = setInterval(checkSettings, 300);
-    return () => clearInterval(interval);
+    window.addEventListener('storage', checkSettings);
+    window.addEventListener('focus', checkSettings);
+    return () => {
+      window.removeEventListener('storage', checkSettings);
+      window.removeEventListener('focus', checkSettings);
+    };
   }, [overrideLang, lang]);
 
   const t: TranslationStrings = translations[lang] || translations.en;

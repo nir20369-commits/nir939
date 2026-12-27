@@ -16,6 +16,10 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // ironSource (LevelPlay) Mediation SDK repository
+        maven { url = uri("https://android-sdk.is.com/") }
+        // Mintegral Mediation SDK repository (overseas)
+        maven { url = uri("https://dl-maven-android.mintegral.com/repository/mbridge_android_sdk_oversea") }
     }
 }
 

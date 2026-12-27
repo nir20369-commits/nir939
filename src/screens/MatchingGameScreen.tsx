@@ -1,25 +1,38 @@
 import React, { useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import {
   ArrowLeft,
   Sparkles,
   CheckCircle2,
   RotateCcw,
-  Trophy,
   ChevronRight,
   ChevronLeft,
   Volume2,
-  HelpCircle,
   Star,
-  Grid,
+  Zap,
+  Lightbulb,
+  Flame,
 } from 'lucide-react';
-import { markActivityCompleted } from '../services/progressDatabase';
+import {
+  getActivityMasteryStars,
+  getCategoryMasteryStats,
+  MasteryStarRating,
+  recordActivityMastery,
+  subscribeProgressDatabase,
+} from '../services/progressDatabase';
+import { adMobService } from '../services/adMobService';
 import { recordMissionProgress } from '../services/storage';
 import { sounds, speakText } from '../services/soundEffects';
 import { triggerCelebration } from '../components/ConfettiExplosion';
 import { AdMobBanner } from '../components/AdMobBanner';
 import { GameHeroBanner } from '../components/GameHeroBanner';
-import matchingGameHeroPromax from '../assets/images/matching_game_hero_promax_1798030794168.jpg';
+import { FloatingBackButton } from '../components/FloatingBackButton';
+import { MasteryStars } from '../components/MasteryStars';
+import { RewardedAdModal } from '../components/RewardedAdModal';
+import { BOUNCY_CARD_SPRING, BOUNCY_TAP_SPRING } from '../components/SpringMotion';
+import { triggerMagicBurstFromElement } from '../components/MagicSpellBurst';
+import arcadeMatchingPuppyBuddy from '../assets/images/arcade_matching_puppy_buddy_1798357023491.jpg';
 
 interface MatchingGameScreenProps {
   onBack: () => void;
@@ -466,22 +479,56 @@ const SHOWCASE_FEATURED_CATEGORIES: MatchingCategory[] = [
   'fruit_name',
 ];
 
+const ALL_MATCH_CATEGORIES = Object.keys(MATCHING_DATABASE) as MatchingCategory[];
+
+function computeMatchingMasteryStars(mistakes: number): 1 | 2 | 3 {
+  if (mistakes <= 1) return 3;
+  if (mistakes <= 3) return 2;
+  return 1;
+}
+
 export const MatchingGameScreen: React.FC<MatchingGameScreenProps> = ({
+  onBack,
   onStarEarned,
 }) => {
   const [currentView, setCurrentView] = useState<'menu' | 'playing'>('menu');
   const [activeCategory, setActiveCategory] = useState<MatchingCategory>('shadow');
-  const [difficulty, setDifficulty] = useState<3 | 4 | 6>(4); // Easy: 3, Med: 4, Hard: 6
+  const [difficulty, setDifficulty] = useState<3 | 4 | 6>(4);
   const [leftItems, setLeftItems] = useState<MatchItem[]>([]);
   const [rightItems, setRightItems] = useState<MatchItem[]>([]);
   const [selectedLeftId, setSelectedLeftId] = useState<string | null>(null);
   const [selectedRightId, setSelectedRightId] = useState<string | null>(null);
   const [matchedIds, setMatchedIds] = useState<string[]>([]);
   const [justMatchedId, setJustMatchedId] = useState<string | null>(null);
+  const [mistakesCount, setMistakesCount] = useState(0);
+  const [roundMasteryStars, setRoundMasteryStars] = useState<1 | 2 | 3>(3);
   const [isCompleted, setIsCompleted] = useState(false);
   const [wrongRightId, setWrongRightId] = useState<string | null>(null);
+  const [isRewardModalOpen, setIsRewardModalOpen] = useState(false);
+  const [boostRemainingSec, setBoostRemainingSec] = useState(0);
+  const [streak, setStreak] = useState(0);
+  const [consecutiveMisses, setConsecutiveMisses] = useState(0);
+  const [hintPairId, setHintPairId] = useState<string | null>(null);
+  const [replayCount, setReplayCount] = useState(0);
+  const [, setMasteryVersion] = useState(0);
 
-  // Initialize round
+  useEffect(() => {
+    const unsubDb = subscribeProgressDatabase(() => setMasteryVersion((v) => v + 1));
+    const unsubBoost = adMobService.subscribeStarBooster(setBoostRemainingSec);
+    return () => {
+      unsubDb();
+      unsubBoost();
+    };
+  }, []);
+
+  const matchingMasterySummary = getCategoryMasteryStats(
+    'matching',
+    ALL_MATCH_CATEGORIES.length
+  );
+  const activeCategoryBestStars: MasteryStarRating = getActivityMasteryStars(
+    `matching_${activeCategory}`
+  );
+
   const startRound = (cat: MatchingCategory, pairCount: 3 | 4 | 6 = difficulty) => {
     setActiveCategory(cat);
     setDifficulty(pairCount);
@@ -493,23 +540,42 @@ export const MatchingGameScreen: React.FC<MatchingGameScreenProps> = ({
     setSelectedRightId(null);
     setWrongRightId(null);
     setMatchedIds([]);
+    setMistakesCount(0);
+    setStreak(0);
+    setConsecutiveMisses(0);
+    setHintPairId(null);
     setIsCompleted(false);
     setCurrentView('playing');
 
     if (cat === 'shadow') {
-      speakText('Shadow Matching! Tap any colorful picture or dark silhouette to make a match!');
+      speakText('Chalo shadow dhoondho! Left se rangin picture dabao aur right mein uski kaali parchhai milao!');
     } else {
-      speakText(`Match ${MATCHING_DATABASE[cat].title}!`);
+      speakText(`Chalo jodi milao! ${MATCHING_DATABASE[cat].title}!`);
     }
   };
 
-  // Check a match attempt between left and right ids
+  const handleMatchingHint = () => {
+    const nextItem = leftItems.find((item) => !matchedIds.includes(item.id));
+    if (!nextItem) return;
+    sounds.playCartoonChime();
+    setHintPairId(nextItem.id);
+    setConsecutiveMisses(0);
+    speakText(`Dekho! ${nextItem.speakLeft} aur uski sahi jodi chamak rahi hai!`);
+    window.setTimeout(() => {
+      setHintPairId((cur) => (cur === nextItem.id ? null : cur));
+    }, 2200);
+  };
+
   const checkPairMatch = (leftId: string, rightId: string) => {
+    const catMeta = MATCHING_DATABASE[activeCategory];
     if (leftId === rightId) {
-      // Correct Match!
       sounds.playGiggleChime();
       sounds.playPuzzleSnapCheer();
       const updated = [...matchedIds, leftId];
+      const nextStreak = streak + 1;
+      setStreak(nextStreak);
+      setConsecutiveMisses(0);
+      setHintPairId(null);
       setMatchedIds(updated);
       setJustMatchedId(leftId);
       window.setTimeout(() => {
@@ -524,129 +590,243 @@ export const MatchingGameScreen: React.FC<MatchingGameScreenProps> = ({
       } catch {}
 
       const matchedItem = leftItems.find((l) => l.id === leftId);
+      const streakBonus = nextStreak >= 2 ? 1 : 0;
       if (activeCategory === 'shadow') {
-        speakText(`Super! You matched the ${matchedItem?.speakLeft || 'picture'} with its shadow!`);
+        speakText(`Shabash! ${matchedItem?.speakLeft || 'Picture'} ki sahi parchhai mil gayi!`);
       } else if (leftId === 'tomato') {
-        speakText('Yes! Fresh Tomato is a healthy, delicious vegetable in our kitchen!');
+        speakText('Wah! Laal Tomato hamare kitchen mein ek healthy veggie hai!');
+      } else if (nextStreak >= 3) {
+        speakText(`Wah! ${nextStreak} ki streak ban gayi! Bahut badiya!`);
       } else {
-        speakText(`Yes! ${matchedItem?.speakLeft || ''} matches!`);
+        speakText(`Bilkul sahi! ${matchedItem?.speakLeft || ''} match ho gaya!`);
       }
 
-      onStarEarned(2);
+      onStarEarned(2 + streakBonus);
 
       if (updated.length === leftItems.length) {
-        // Round Completed
+        const earnedMastery = computeMatchingMasteryStars(mistakesCount);
+        setRoundMasteryStars(earnedMastery);
         sounds.playMissionCompleteCheer();
         setIsCompleted(true);
         recordMissionProgress('win_matching', 1);
-        onStarEarned(5);
+
+        const isReplay = replayCount > 0;
+        const replayBonus = isReplay ? 5 : 0;
+        const winBonus = (earnedMastery === 3 ? 8 : earnedMastery === 2 ? 6 : 5) + replayBonus;
+        setReplayCount((r) => r + 1);
+        onStarEarned(winBonus);
+
+        recordActivityMastery(
+          `matching_${activeCategory}`,
+          'matching',
+          catMeta.title,
+          earnedMastery,
+          { difficulty, mistakesCount }
+        );
+
         try {
           confetti({ particleCount: 75, spread: 80, origin: { y: 0.6 } });
         } catch {}
         triggerCelebration({
-          title: `Matching Round Won!`,
-          subtitle: `Splendid! You matched all items in ${currentCategoryData.title}!`,
+          title: isReplay ? `Replay Bonus! (${earnedMastery}/3 ★)` : `Matching Won! (${earnedMastery}/3 ★)`,
+          subtitle: isReplay
+            ? `Wah champion! +5 Replay Bonus ke saath saari jodiyaan mil gayin!`
+            : `Shabash! ${catMeta.title} ki saari jodiyaan sahi milayin!`,
           icon: '✨',
-          stars: 7,
+          stars: winBonus + 2,
         });
+        speakText(
+          isReplay
+            ? `Wah champion! Replay bonus plus 5 stars ke saath saari jodiyaan mil gayin!`
+            : `Shabash! Saari jodiyaan sahi mil gayin! Bahut badiya!`
+        );
       }
     } else {
-      // Gentle incorrect feedback
       sounds.playCartoonBoing();
+      setStreak(0);
+      setConsecutiveMisses((m) => m + 1);
+      setMistakesCount((m) => m + 1);
       setWrongRightId(rightId);
 
       if (activeCategory === 'shadow') {
         const leftSelected = leftItems.find((l) => l.id === leftId);
         speakText(
           leftSelected
-            ? `That's a different shadow! Look closely at the shape of the ${leftSelected.speakLeft}!`
-            : "Look closely at the silhouette's shape and try again!"
+            ? `Ek aur try karo! ${leftSelected.speakLeft} ka shape dhyan se dekho!`
+            : 'Ek aur try karo! Parchhai ka shape dhyan se dekho!'
         );
       } else {
-        speakText('Oops! Not quite that one. Try another match!');
+        speakText('Ek aur try karo! Doosri jodi check karo!');
       }
 
       setTimeout(() => setWrongRightId(null), 1000);
     }
   };
 
-  // Handle Left Tap
   const handleLeftClick = (item: MatchItem) => {
     if (matchedIds.includes(item.id)) return;
     sounds.playTap();
     setWrongRightId(null);
 
     if (selectedRightId) {
-      // User tapped right shadow first, now tapped left item!
       checkPairMatch(item.id, selectedRightId);
     } else {
       setSelectedLeftId(item.id);
       if (activeCategory === 'shadow') {
-        speakText(`${item.speakLeft}! Can you find its dark shadow?`);
+        speakText(`${item.speakLeft}! Chalo iski kaali parchhai dhoondho!`);
       } else {
         speakText(item.speakLeft);
       }
     }
   };
 
-  // Handle Right Tap
   const handleRightClick = (item: MatchItem) => {
     if (matchedIds.includes(item.id)) return;
     sounds.playTap();
     setWrongRightId(null);
 
     if (selectedLeftId) {
-      // User tapped left item first, now tapped right item!
       checkPairMatch(selectedLeftId, item.id);
     } else {
-      // User tapped right item first! Select right and prompt for left
       setSelectedRightId(item.id);
       if (activeCategory === 'shadow') {
-        speakText('You tapped this shadow! Can you find its colorful picture on the left?');
+        speakText('Parchhai chuni hai! Ab left se iski rangin picture dhoondho!');
       } else {
-        speakText(item.speakRight || 'Find the matching item on the left!');
+        speakText(item.speakRight || 'Left se sahi jodi chuno!');
       }
     }
   };
 
+  const renderBoosterModal = () => (
+    <RewardedAdModal
+      isOpen={isRewardModalOpen}
+      onClose={() => setIsRewardModalOpen(false)}
+      onRewardEarned={(amount) => {
+        onStarEarned(amount);
+        speakText(`Yay! Plus ${amount} bonus stars and 2 times star booster unlocked!`);
+      }}
+      rewardTitle="+30 Bonus Stars & 10m 2× Stars"
+      rewardStars={30}
+      boostMinutes={10}
+    />
+  );
+
   // ==========================================
-  // VIEW 1: CATEGORY SELECTION MENU (EXACT PHOTO LAYOUT)
+  // VIEW 1: FULL-SCREEN 8D CATEGORY MENU
   // ==========================================
   if (currentView === 'menu') {
     return (
-      <div className="flex-1 w-full ui-8d-canvas text-[#263650] flex flex-col justify-between overflow-y-auto select-none">
-        {/* 6 Showcase Feature Cards Grid */}
-        <div className="p-4 sm:p-6 max-w-5xl w-full mx-auto space-y-5">
-          <GameHeroBanner
-            imageSrc={matchingGameHeroPromax}
-            imageAlt="3D smiling golden puppy and duckling matching glossy picture cards"
-            kicker="10 Fun Match Worlds"
-            title="Matching Game Studio"
-            subtitle="Sahi jodi milao aur stars jeeto — match animals, shadows, fruits & more!"
-            voiceGuide="Matching Game Studio! Sahi jodi milao aur golden stars jeeto!"
-            borderClassName="border-[#B5D7FF]"
-          />
+      <div className="relative flex-1 w-full bg-gradient-to-br from-[#E2F3FF] via-[#EFF6FF] to-[#FFEAF6] text-[#263650] flex flex-col justify-between overflow-y-auto overflow-x-hidden select-none">
+        <FloatingBackButton
+          onBack={onBack}
+          label="Home"
+          rightSlot={
+            <div className="flex items-center gap-1.5">
+              {boostRemainingSec > 0 && (
+                <div className="min-h-[44px] px-3 rounded-full bg-gradient-to-r from-amber-300 to-amber-400 border-2 border-white shadow-sm flex items-center gap-1 text-[11px] font-black text-amber-950 whitespace-nowrap tabular-nums">
+                  <Zap className="w-3.5 h-3.5 fill-amber-950" />
+                  <span>2× {Math.ceil(boostRemainingSec / 60)}m</span>
+                </div>
+              )}
+              <div className="min-h-[44px] px-3 rounded-full bg-white border-2 border-sky-200 shadow-sm flex items-center gap-1.5 text-xs font-black text-slate-800 whitespace-nowrap tabular-nums">
+                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
+                <span>
+                  {matchingMasterySummary.earnedStars}/{matchingMasterySummary.maxStars} ★
+                </span>
+              </div>
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.93 }}
+                transition={BOUNCY_TAP_SPRING}
+                onClick={() => {
+                  sounds.playPop();
+                  setIsRewardModalOpen(true);
+                }}
+                className="min-h-[44px] px-3 rounded-full bg-gradient-to-b from-[#FFE071] to-[#F59E0B] border-2 border-white shadow-[0_8px_20px_-8px_rgba(217,119,6,0.55)] flex items-center gap-1 text-xs font-black text-amber-950 cursor-pointer whitespace-nowrap"
+                aria-label="Boost stars with short clip"
+              >
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
+                <span>+30 ★</span>
+              </motion.button>
+            </div>
+          }
+        />
+
+        <div className="relative z-10 px-3.5 sm:px-6 pt-16 sm:pt-20 pb-5 max-w-5xl w-full mx-auto space-y-4">
+          <motion.div
+            initial={{ opacity: 0, y: 12, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={BOUNCY_CARD_SPRING}
+          >
+            <GameHeroBanner
+              imageSrc={arcadeMatchingPuppyBuddy}
+              imageAlt="3D happy golden retriever puppy detective holding a magnifying glass"
+              kicker="10 Match Worlds"
+              title="Matching Game Studio"
+              subtitle="Sahi jodi milao, Hint lo, streak banao aur replay stars jeeto!"
+              voiceGuide="Chalo jodi milao! Sahi pictures aur shadows milao aur stars jeeto!"
+              borderClassName="border-white"
+            />
+          </motion.div>
+
+          {/* Frosted 8D Pairs Selector Strip */}
+          <div className="ks-home-section-glass rounded-[24px] p-2.5 sm:px-4 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-black text-slate-700 px-1">
+              Difficulty:
+            </span>
+            <div className="grid grid-cols-3 gap-1.5 flex-1 sm:flex-initial">
+              {([3, 4, 6] as const).map((cnt) => (
+                <motion.button
+                  key={cnt}
+                  type="button"
+                  whileTap={{ scale: 0.94 }}
+                  transition={BOUNCY_TAP_SPRING}
+                  onClick={() => {
+                    sounds.playTap();
+                    setDifficulty(cnt);
+                  }}
+                  className={`min-h-[44px] px-3 py-1.5 rounded-xl font-black text-xs cursor-pointer border-b-[3px] whitespace-nowrap ${
+                    difficulty === cnt
+                      ? 'bg-gradient-to-b from-[#FFE071] to-[#F59E0B] text-amber-950 border-amber-700 shadow-xs'
+                      : 'bg-white/90 text-slate-700 border-slate-300 hover:bg-white'
+                  }`}
+                >
+                  {cnt} Pairs
+                </motion.button>
+              ))}
+            </div>
+          </div>
 
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
-            {SHOWCASE_FEATURED_CATEGORIES.map((catKey) => {
+            {SHOWCASE_FEATURED_CATEGORIES.map((catKey, idx) => {
               const cat = MATCHING_DATABASE[catKey];
               const isShadow = catKey === 'shadow';
+              const catStars = getActivityMasteryStars(`matching_${catKey}`);
 
               return (
-                <button
+                <motion.button
                   key={catKey}
-                  onClick={() => startRound(catKey, 4)}
-                  className={`cartoon-btn-3d bg-white rounded-3xl p-3 sm:p-4 border-4 ${cat.borderColor} shadow-md flex flex-col items-center text-center cursor-pointer hover:scale-102 transition-all relative overflow-hidden group`}
+                  type="button"
+                  initial={{ opacity: 0, y: 12 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ ...BOUNCY_CARD_SPRING, delay: idx * 0.03 }}
+                  whileHover={{ y: -3, scale: 1.02 }}
+                  whileTap={{ scale: 0.95 }}
+                  onClick={(e) => {
+                    triggerMagicBurstFromElement(e.currentTarget, 'spark');
+                    startRound(catKey, difficulty);
+                  }}
+                  className={`ui-8d-card-spring bg-white rounded-[26px] p-3.5 sm:p-4 border-2 border-b-4 border-sky-100 shadow-[0_14px_26px_-12px_rgba(37,59,105,0.2)] flex flex-col items-center text-center cursor-pointer relative overflow-hidden gap-1.5`}
                 >
-                  {/* Decorative corner tag for Shadow */}
                   {isShadow && (
-                    <span className="absolute top-1.5 right-1.5 bg-purple-600 text-white text-[9px] font-black px-2 py-0.5 rounded-full shadow-xs">
-                      HOT ⭐
+                    <span className="absolute top-2 right-2 bg-purple-600 text-white text-[9px] font-black px-2 py-0.5 rounded-full shadow-xs">
+                      POPULAR
                     </span>
                   )}
 
-                  {/* Card Icon Art Preview */}
-                  <div className={`w-20 h-16 rounded-2xl ${cat.badgeBg} flex items-center justify-center gap-1.5 mb-2 shadow-inner border border-slate-200/60`}>
+                  <div
+                    className={`w-20 h-16 rounded-2xl ${cat.badgeBg} flex items-center justify-center gap-1.5 shadow-inner border border-white`}
+                  >
                     {catKey === 'shadow' ? (
                       <div className="flex items-center gap-1">
                         <ShadowVectorArt id="elephant" isShadow={false} size={36} />
@@ -684,7 +864,6 @@ export const MatchingGameScreen: React.FC<MatchingGameScreenProps> = ({
                         <span className="text-sm">🍎🍎🍎</span>
                       </div>
                     ) : (
-                      /* fruit_name */
                       <div className="flex items-center text-2xl gap-1">
                         <span>🍎</span>
                         <span className="text-xs text-slate-400">+</span>
@@ -693,34 +872,40 @@ export const MatchingGameScreen: React.FC<MatchingGameScreenProps> = ({
                     )}
                   </div>
 
-                  {/* Title & Description */}
-                  <h3 className="text-sm sm:text-base font-black text-[#29354A] leading-tight mb-0.5">
+                  <h3 className="text-sm sm:text-base font-black text-[#29354A] leading-tight">
                     {cat.title}
                   </h3>
-                  <p className="text-[10px] sm:text-xs font-bold text-slate-500 line-clamp-1">
+                  <p className="text-[11px] font-bold text-slate-500 line-clamp-1">
                     {cat.subtitle}
                   </p>
-                </button>
+                  <MasteryStars stars={catStars} size="xs" />
+                </motion.button>
               );
             })}
           </div>
 
           {/* Additional Match Games Drawer */}
-          <div className="pt-2">
-            <span className="text-xs font-black text-slate-600 block text-center mb-2">
-              More Educational Matching:
+          <div className="ks-home-section-glass rounded-[26px] p-3 space-y-2.5">
+            <span className="text-xs font-black text-slate-700 block text-center">
+              More Educational Matching Worlds
             </span>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              {(['shape_outline', 'object_color', 'vehicle_location', 'animal_sound'] as MatchingCategory[]).map(
-                (catKey) => {
-                  const cat = MATCHING_DATABASE[catKey];
-                  return (
-                    <button
-                      key={catKey}
-                      onClick={() => startRound(catKey, 4)}
-                      className="cartoon-btn-3d bg-white p-2.5 rounded-2xl border-2 border-slate-200 hover:border-sky-400 text-left flex items-center gap-2 cursor-pointer shadow-xs"
-                    >
-                      <span className="text-xl">
+              {(
+                ['shape_outline', 'object_color', 'vehicle_location', 'animal_sound'] as MatchingCategory[]
+              ).map((catKey) => {
+                const cat = MATCHING_DATABASE[catKey];
+                const catStars = getActivityMasteryStars(`matching_${catKey}`);
+                return (
+                  <motion.button
+                    key={catKey}
+                    type="button"
+                    whileTap={{ scale: 0.94 }}
+                    transition={BOUNCY_TAP_SPRING}
+                    onClick={() => startRound(catKey, difficulty)}
+                    className="min-h-[56px] bg-white/90 hover:bg-white p-2.5 rounded-2xl border-2 border-b-3 border-white hover:border-sky-300 text-left flex items-center justify-between gap-2 cursor-pointer shadow-xs"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="text-xl shrink-0">
                         {catKey === 'shape_outline'
                           ? '🔺'
                           : catKey === 'object_color'
@@ -729,330 +914,422 @@ export const MatchingGameScreen: React.FC<MatchingGameScreenProps> = ({
                           ? '🚀'
                           : '🎵'}
                       </span>
-                      <span className="text-xs font-black text-slate-800 truncate">
-                        {cat.title}
-                      </span>
-                    </button>
-                  );
-                }
-              )}
+                      <div className="min-w-0">
+                        <span className="text-xs font-black text-slate-800 block truncate">
+                          {cat.title}
+                        </span>
+                        <MasteryStars stars={catStars} size="xs" className="mt-0.5" />
+                      </div>
+                    </div>
+                  </motion.button>
+                );
+              })}
             </div>
           </div>
+
+          <div className="pt-1">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.96 }}
+              transition={BOUNCY_TAP_SPRING}
+              onClick={() => startRound(activeCategory, difficulty)}
+              className="cartoon-btn-3d min-h-[50px] w-full max-w-md mx-auto py-2.5 px-5 rounded-2xl bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 text-white font-black text-sm border-b-4 border-cyan-700 flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shadow-md"
+            >
+              <span>Play {MATCHING_DATABASE[activeCategory].title}</span>
+              <ChevronRight className="w-4 h-4 shrink-0" />
+            </motion.button>
+          </div>
+
+          <AdMobBanner className="mt-1" />
         </div>
 
-        {/* Bottom Start / Next Game CTA */}
-        <div className="p-3 sm:p-5 max-w-5xl w-full mx-auto">
-          <button
-            type="button"
-            onClick={() => startRound(activeCategory, difficulty)}
-            className="cartoon-btn-3d min-h-[48px] w-full max-w-md mx-auto py-2.5 px-5 rounded-2xl bg-gradient-to-r from-sky-500 to-cyan-500 hover:from-sky-400 hover:to-cyan-400 text-white font-black text-sm border-b-3 border-cyan-700 flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap"
-          >
-            <span>Play {MATCHING_DATABASE[activeCategory].title}</span>
-            <ChevronRight className="w-4 h-4 shrink-0" />
-          </button>
-        </div>
+        {renderBoosterModal()}
       </div>
     );
   }
 
   // ==========================================
-  // VIEW 2: INTERACTIVE MATCHING GAMEPLAY BOARD
+  // VIEW 2: FULL-SCREEN 8D MATCHING GAMEPLAY BOARD
   // ==========================================
   const currentCategoryData = MATCHING_DATABASE[activeCategory];
   const isShadowMode = activeCategory === 'shadow';
 
   return (
-    <div className="flex-1 w-full ui-8d-canvas text-[#263650] p-3 sm:p-5 flex flex-col justify-between overflow-y-auto select-none">
-      {/* Sub-view Bar for Gameplay */}
-      <div className="flex items-center justify-between max-w-4xl w-full mx-auto pb-2 border-b-2 border-slate-200">
-        <button
-          onClick={() => setCurrentView('menu')}
-          className="cartoon-btn-3d px-3 py-1.5 rounded-2xl bg-white text-slate-800 border-2 border-slate-200 shadow-xs cursor-pointer flex items-center gap-1.5 text-xs font-black"
-        >
-          <ArrowLeft className="w-4 h-4 text-slate-700" />
-          <span>All Match Games</span>
-        </button>
-
-        <div className="flex items-center gap-1.5 bg-white px-3 py-1 rounded-2xl border-2 border-[#54C8F5] shadow-xs">
-          <span className="text-xs font-black text-slate-800">
-            {currentCategoryData.title}
-          </span>
-          <button
-            onClick={() => {
-              if (isShadowMode) {
-                speakText('Shadow Matching! Tap a colorful picture on the left, then find its dark silhouette on the right!');
-              } else {
-                speakText(`Match ${currentCategoryData.title}!`);
-              }
-            }}
-            className="p-0.5 rounded-lg text-sky-600 hover:bg-sky-50"
-            title="Hear instructions"
-          >
-            <Volume2 className="w-3.5 h-3.5" />
-          </button>
-        </div>
-
-        <button
-          onClick={() => startRound(activeCategory, difficulty)}
-          className="cartoon-btn-3d p-1.5 px-2.5 rounded-xl bg-white text-slate-700 border-2 border-slate-200 shadow-xs cursor-pointer flex items-center gap-1 text-xs font-bold"
-          title="Shuffle cards"
-        >
-          <RotateCcw className="w-3.5 h-3.5 text-slate-600" />
-          <span>Shuffle</span>
-        </button>
-      </div>
-
-      {/* Category Cycling Navigation Bar */}
-      <div className="w-full max-w-4xl mx-auto mt-2 flex items-center justify-between gap-2 bg-white/90 p-2 rounded-2xl border-2 border-[#54C8F5] shadow-xs">
-        <button
-          onClick={() => {
-            const keys = Object.keys(MATCHING_DATABASE) as MatchingCategory[];
-            const idx = keys.indexOf(activeCategory);
-            const prevCat = keys[idx > 0 ? idx - 1 : keys.length - 1];
-            startRound(prevCat, difficulty);
-          }}
-          className="cartoon-btn-3d flex items-center gap-1 px-2.5 py-1 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-900 text-xs font-black border border-sky-300 cursor-pointer"
-        >
-          <ChevronLeft className="w-3.5 h-3.5" />
-          <span>◀ Prev Game</span>
-        </button>
-
-        <span className="text-xs font-black text-slate-800 truncate">
-          {currentCategoryData.title}
-        </span>
-
-        <button
-          onClick={() => {
-            const keys = Object.keys(MATCHING_DATABASE) as MatchingCategory[];
-            const idx = keys.indexOf(activeCategory);
-            const nextCat = keys[(idx + 1) % keys.length];
-            startRound(nextCat, difficulty);
-          }}
-          className="cartoon-btn-3d flex items-center gap-1 px-2.5 py-1 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-black border border-sky-600 cursor-pointer"
-        >
-          <span>Next Game ▶</span>
-          <ChevronRight className="w-3.5 h-3.5" />
-        </button>
-      </div>
-
-      {/* Difficulty & Status Bar */}
-      <div className="flex items-center justify-between max-w-4xl w-full mx-auto my-2 px-1">
-        <div className="flex items-center gap-1">
-          <span className="text-xs font-black text-slate-500 mr-1">Pairs:</span>
-          {[3, 4, 6].map((cnt) => (
-            <button
-              key={cnt}
-              onClick={() => startRound(activeCategory, cnt as 3 | 4 | 6)}
-              className={`cartoon-btn-3d px-2.5 py-1 rounded-xl font-black text-xs cursor-pointer ${
-                difficulty === cnt
-                  ? 'bg-[#FFD65A] text-amber-950 shadow-xs border-b-2 border-amber-600'
-                  : 'bg-white text-slate-600 border border-slate-200'
-              }`}
+    <div className="relative flex-1 w-full bg-gradient-to-br from-[#E2F3FF] via-[#EFF6FF] to-[#FFEAF6] text-[#263650] flex flex-col justify-between overflow-y-auto overflow-x-hidden select-none">
+      <FloatingBackButton
+        onBack={() => setCurrentView('menu')}
+        label="Worlds"
+        rightSlot={
+          <div className="flex items-center gap-1.5">
+            {boostRemainingSec > 0 && (
+              <div className="min-h-[44px] px-3 rounded-full bg-gradient-to-r from-amber-300 to-amber-400 border-2 border-white shadow-sm flex items-center gap-1 text-[11px] font-black text-amber-950 whitespace-nowrap tabular-nums">
+                <Zap className="w-3.5 h-3.5 fill-amber-950" />
+                <span>2× {Math.ceil(boostRemainingSec / 60)}m</span>
+              </div>
+            )}
+            <div className="min-h-[44px] px-3 rounded-full bg-white border-2 border-sky-200 shadow-sm flex items-center gap-1.5 text-xs font-black text-slate-800 whitespace-nowrap">
+              <MasteryStars stars={activeCategoryBestStars} size="xs" />
+            </div>
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.93 }}
+              transition={BOUNCY_TAP_SPRING}
+              onClick={() => startRound(activeCategory, difficulty)}
+              className="min-h-[44px] px-3.5 rounded-full bg-white text-slate-800 border-2 border-sky-200 shadow-sm cursor-pointer flex items-center gap-1.5 text-xs font-black whitespace-nowrap"
+              title="Shuffle cards"
             >
-              {cnt} Pairs
-            </button>
-          ))}
-        </div>
+              <RotateCcw className="w-3.5 h-3.5 text-sky-600" />
+              <span>Shuffle</span>
+            </motion.button>
+          </div>
+        }
+      />
 
-        <div className="text-xs font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full flex items-center gap-1 tabular-nums">
-          <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
-          <span>
-            {matchedIds.length} / {leftItems.length}
-          </span>
-        </div>
-      </div>
-
-      {/* Main Matching Game Board */}
-      <div className="flex-1 max-w-4xl w-full mx-auto flex flex-col justify-center my-1">
-        <div className="bg-white rounded-3xl p-4 sm:p-6 border-4 border-[#54C8F5] shadow-xl relative">
-          <div className="grid grid-cols-2 gap-3 sm:gap-4">
-            {/* Left Column Items */}
-            <div className="space-y-2">
-              <span className="text-[11px] font-black text-slate-400 block text-center mb-1">
-                1. Tap picture:
-              </span>
-              {leftItems.map((item) => {
-                const isMatched = matchedIds.includes(item.id);
-                const isSelected = selectedLeftId === item.id;
-                const isJustMatched = justMatchedId === item.id;
-
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => handleLeftClick(item)}
-                    disabled={isMatched}
-                    className={`cartoon-btn-3d relative w-full p-2.5 rounded-2xl border-2 flex items-center gap-2 cursor-pointer transition-all ${
-                      isJustMatched
-                        ? 'bg-emerald-100 border-emerald-500 ring-4 ring-emerald-300 sticker-spring-in'
-                        : isMatched
-                        ? 'bg-emerald-50 border-emerald-300 opacity-70 cursor-not-allowed'
-                        : isSelected
-                        ? 'bg-[#54C8F5] text-white border-[#2998c3] ring-4 ring-sky-200 scale-102 shadow-md'
-                        : 'bg-white border-slate-200 hover:border-[#54C8F5] text-slate-800'
-                    }`}
-                  >
-                    {isShadowMode ? (
-                      <span className="w-12 h-12 rounded-xl bg-amber-50 border-2 border-amber-300 shadow-xs flex items-center justify-center shrink-0">
-                        <ShadowVectorArt id={item.leftIcon} isShadow={false} size={36} />
-                      </span>
-                    ) : (
-                      <span className="text-2xl sm:text-3xl shrink-0">{item.leftIcon}</span>
-                    )}
-
-                    <span className="text-xs sm:text-sm font-black truncate">{item.leftText}</span>
-                    {isMatched && <CheckCircle2 className="w-4 h-4 text-emerald-600 ml-auto shrink-0" />}
-                    {isJustMatched && (
-                      <span className="absolute -top-2.5 right-2 bg-amber-400 text-amber-950 text-[10px] font-black px-2 py-0.5 rounded-full border border-white shadow animate-bounce">
-                        ✨ Match! +2 ⭐
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+      <div className="relative z-10 max-w-4xl w-full mx-auto px-3 sm:px-5 pt-16 sm:pt-20 pb-5 flex flex-col gap-3 flex-1 justify-between">
+        {/* Frosted 8D Title & Pairs Control Strip */}
+        <div className="ks-home-section-glass rounded-[26px] p-3 sm:px-4 space-y-2.5 shrink-0">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <img
+                src={arcadeMatchingPuppyBuddy}
+                alt="Puppy detective buddy"
+                referrerPolicy="no-referrer"
+                className="w-9 h-9 rounded-full object-cover border-2 border-sky-200 shrink-0 shadow-xs"
+              />
+              <h2 className="font-['Fredoka'] text-base sm:text-xl font-bold text-[#24324D] truncate">
+                {currentCategoryData.title}
+              </h2>
+              <button
+                type="button"
+                onClick={() => {
+                  if (isShadowMode) {
+                    speakText('Shadow Matching! Left se rangin picture dabao, phir right mein uski parchhai milao!');
+                  } else {
+                    speakText(`Chalo ${currentCategoryData.title} milao!`);
+                  }
+                }}
+                className="min-w-[40px] min-h-[40px] rounded-xl bg-sky-100 hover:bg-sky-200 text-sky-700 flex items-center justify-center cursor-pointer"
+                title="Hear instructions"
+                aria-label="Hear game instructions"
+              >
+                <Volume2 className="w-4 h-4" />
+              </button>
             </div>
 
-            {/* Right Column Items */}
-            <div className="space-y-2">
-              <span className="text-[11px] font-black text-slate-400 block text-center mb-1">
-                2. Find {isShadowMode ? 'shadow' : 'match'}:
+            <div className="flex flex-wrap items-center gap-2 text-xs font-black tabular-nums">
+              <span className="flex items-center gap-1 bg-amber-100 text-amber-950 border border-amber-300 px-2.5 py-1.5 rounded-xl">
+                <Flame className="w-3.5 h-3.5 text-orange-600 fill-orange-500" />
+                {streak}
               </span>
-              {rightItems.map((item) => {
-                const isMatched = matchedIds.includes(item.id);
-                const isSelected = selectedRightId === item.id;
-                const isWrong = wrongRightId === item.id;
-                const isJustMatched = justMatchedId === item.id;
-
-                return (
-                  <button
-                    key={item.id}
-                    onClick={() => handleRightClick(item)}
-                    disabled={isMatched}
-                    className={`cartoon-btn-3d relative w-full p-2.5 rounded-2xl border-2 flex items-center gap-2 cursor-pointer transition-all ${
-                      isWrong
-                        ? 'bg-rose-500 text-white border-rose-700 animate-shake ring-4 ring-rose-200'
-                        : isJustMatched
-                        ? 'bg-emerald-100 border-emerald-500 ring-4 ring-emerald-300 sticker-spring-in'
-                        : isMatched
-                        ? 'bg-emerald-50 border-emerald-300 opacity-90 cursor-not-allowed'
-                        : isSelected
-                        ? 'bg-[#B9A2FF] text-white border-[#8b5cf6] ring-4 ring-purple-200 scale-102 shadow-md'
-                        : 'bg-white border-slate-200 hover:border-[#54C8F5] text-slate-800'
-                    }`}
-                  >
-                    {isShadowMode ? (
-                      <span
-                        className={`w-12 h-12 rounded-xl border-2 shadow-inner flex items-center justify-center shrink-0 transition-all ${
-                          isMatched
-                            ? 'bg-emerald-100 border-emerald-400'
-                            : isSelected
-                            ? 'bg-purple-100 border-purple-400'
-                            : 'bg-slate-100 border-slate-300'
-                        }`}
-                      >
-                        {/* If matched: reveals full color art! If playing: renders true solid crisp silhouette */}
-                        <ShadowVectorArt
-                          id={item.rightIcon}
-                          isShadow={!isMatched}
-                          size={36}
-                        />
-                      </span>
-                    ) : (
-                      <span className="text-2xl sm:text-3xl shrink-0">{item.rightIcon}</span>
-                    )}
-
-                    <span className="text-xs sm:text-sm font-black truncate">
-                      {isShadowMode ? (isMatched ? `${item.speakLeft} Shadow` : 'Find Shadow') : item.rightText}
-                    </span>
-
-                    {isMatched && <CheckCircle2 className="w-4 h-4 text-emerald-600 ml-auto shrink-0" />}
-                    {isJustMatched && (
-                      <span className="absolute -top-2 right-2 text-base animate-ping pointer-events-none">
-                        ✨
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+              <span className="text-emerald-800 bg-emerald-100 border border-emerald-200 px-3 py-1.5 rounded-xl flex items-center gap-1">
+                <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
+                <span>
+                  {matchedIds.length} / {leftItems.length}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={handleMatchingHint}
+                className={`min-h-[40px] px-3 py-1.5 rounded-xl font-black text-xs inline-flex items-center gap-1 cursor-pointer border-b-2 transition-all ${
+                  consecutiveMisses >= 2
+                    ? 'bg-amber-400 text-amber-950 border-amber-600 ring-4 ring-amber-200 animate-pulse'
+                    : 'bg-amber-100 hover:bg-amber-200 text-amber-950 border-amber-300'
+                }`}
+              >
+                <Lightbulb className="w-3.5 h-3.5" />
+                <span>Hint</span>
+              </button>
             </div>
           </div>
 
-          {/* Victory Modal Overlay */}
-          {isCompleted && (
-            <div className="absolute inset-0 bg-white/95 rounded-3xl p-6 flex flex-col items-center justify-center text-center space-y-3 z-30 animate-in zoom-in-75 duration-200">
-              <div className="w-16 h-16 rounded-3xl bg-[#FFD65A] text-amber-950 flex items-center justify-center text-3xl shadow-lg animate-bounce border-2 border-amber-500">
-                🏆
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-black text-slate-600 mr-0.5">Pairs:</span>
+              {([3, 4, 6] as const).map((cnt) => (
+                <motion.button
+                  key={cnt}
+                  type="button"
+                  whileTap={{ scale: 0.94 }}
+                  transition={BOUNCY_TAP_SPRING}
+                  onClick={() => startRound(activeCategory, cnt)}
+                  className={`min-h-[40px] px-3 py-1 rounded-xl font-black text-xs cursor-pointer border-b-2 whitespace-nowrap ${
+                    difficulty === cnt
+                      ? 'bg-[#FFD65A] text-amber-950 border-amber-600 shadow-xs'
+                      : 'bg-white/90 text-slate-700 border-slate-200 hover:bg-white'
+                  }`}
+                >
+                  {cnt} Pairs
+                </motion.button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={onBack}
+              className="min-h-[40px] px-3 rounded-xl bg-white/90 hover:bg-white text-slate-700 border border-slate-200 text-xs font-black flex items-center gap-1 cursor-pointer whitespace-nowrap"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Exit to Home</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Main Solid High-Contrast Matching Game Board */}
+        <div className="flex-1 w-full flex flex-col justify-center">
+          <div className="ui-8d-card-spring bg-white rounded-[30px] p-3.5 sm:p-6 border-2 border-sky-100 shadow-[0_18px_36px_-14px_rgba(37,59,105,0.2)] relative">
+            <div className="grid grid-cols-2 gap-3 sm:gap-4">
+              {/* Left Column Items */}
+              <div className="space-y-2.5">
+                <span className="text-[11px] font-black text-slate-500 block text-center">
+                  1. Tap picture
+                </span>
+                {leftItems.map((item) => {
+                  const isMatched = matchedIds.includes(item.id);
+                  const isSelected = selectedLeftId === item.id;
+                  const isJustMatched = justMatchedId === item.id;
+                  const isHinted = hintPairId === item.id && !isMatched;
+
+                  return (
+                    <motion.button
+                      key={item.id}
+                      type="button"
+                      whileTap={!isMatched ? { scale: 0.95 } : undefined}
+                      transition={BOUNCY_TAP_SPRING}
+                      onClick={() => handleLeftClick(item)}
+                      disabled={isMatched}
+                      className={`relative w-full min-h-[60px] p-2.5 rounded-2xl border-2 border-b-4 flex items-center gap-2 cursor-pointer transition-colors ${
+                        isJustMatched
+                          ? 'bg-emerald-100 border-emerald-500 ring-4 ring-emerald-300 sticker-spring-in'
+                          : isMatched
+                          ? 'bg-emerald-50 border-emerald-300 opacity-75 cursor-not-allowed'
+                          : isHinted
+                          ? 'bg-amber-100 text-amber-950 border-amber-400 ring-4 ring-amber-300 shadow-md animate-pulse'
+                          : isSelected
+                          ? 'bg-[#54C8F5] text-white border-[#2998c3] ring-4 ring-sky-200 shadow-md'
+                          : 'bg-white border-slate-200 hover:border-[#54C8F5] text-slate-800 shadow-xs'
+                      }`}
+                    >
+                      {isShadowMode ? (
+                        <span className="w-12 h-12 rounded-xl bg-amber-50 border-2 border-amber-300 shadow-xs flex items-center justify-center shrink-0">
+                          <ShadowVectorArt id={item.leftIcon} isShadow={false} size={36} />
+                        </span>
+                      ) : (
+                        <span className="text-2xl sm:text-3xl shrink-0">{item.leftIcon}</span>
+                      )}
+
+                      <span className="text-xs sm:text-sm font-black truncate">{item.leftText}</span>
+                      {isMatched && <CheckCircle2 className="w-4 h-4 text-emerald-600 ml-auto shrink-0" />}
+                      {isJustMatched && (
+                        <span className="absolute -top-2.5 right-2 bg-amber-400 text-amber-950 text-[10px] font-black px-2 py-0.5 rounded-full border border-white shadow animate-bounce">
+                          ✨ +2 ⭐
+                        </span>
+                      )}
+                    </motion.button>
+                  );
+                })}
               </div>
 
-              <h3 className="text-xl font-black text-[#29354A]">
-                All Pairs Matched!
-              </h3>
+              {/* Right Column Items */}
+              <div className="space-y-2.5">
+                <span className="text-[11px] font-black text-slate-500 block text-center">
+                  2. Find {isShadowMode ? 'shadow' : 'match'}
+                </span>
+                {rightItems.map((item) => {
+                  const isMatched = matchedIds.includes(item.id);
+                  const isSelected = selectedRightId === item.id;
+                  const isWrong = wrongRightId === item.id;
+                  const isJustMatched = justMatchedId === item.id;
+                  const isHinted = hintPairId === item.id && !isMatched;
 
-              <p className="text-xs font-semibold text-slate-600">
-                You matched all {leftItems.length} pairs of {currentCategoryData.title}!
-              </p>
+                  return (
+                    <motion.button
+                      key={item.id}
+                      type="button"
+                      whileTap={!isMatched ? { scale: 0.95 } : undefined}
+                      transition={BOUNCY_TAP_SPRING}
+                      onClick={() => handleRightClick(item)}
+                      disabled={isMatched}
+                      className={`relative w-full min-h-[60px] p-2.5 rounded-2xl border-2 border-b-4 flex items-center gap-2 cursor-pointer transition-colors ${
+                        isWrong
+                          ? 'bg-rose-500 text-white border-rose-700 animate-shake ring-4 ring-rose-200'
+                          : isJustMatched
+                          ? 'bg-emerald-100 border-emerald-500 ring-4 ring-emerald-300 sticker-spring-in'
+                          : isMatched
+                          ? 'bg-emerald-50 border-emerald-300 opacity-90 cursor-not-allowed'
+                          : isHinted
+                          ? 'bg-amber-100 text-amber-950 border-amber-400 ring-4 ring-amber-300 shadow-md animate-pulse'
+                          : isSelected
+                          ? 'bg-[#B9A2FF] text-white border-[#8b5cf6] ring-4 ring-purple-200 shadow-md'
+                          : 'bg-white border-slate-200 hover:border-[#54C8F5] text-slate-800 shadow-xs'
+                      }`}
+                    >
+                      {isShadowMode ? (
+                        <span
+                          className={`w-12 h-12 rounded-xl border-2 shadow-inner flex items-center justify-center shrink-0 transition-all ${
+                            isMatched
+                              ? 'bg-emerald-100 border-emerald-400'
+                              : isSelected
+                              ? 'bg-purple-100 border-purple-400'
+                              : 'bg-slate-100 border-slate-300'
+                          }`}
+                        >
+                          <ShadowVectorArt
+                            id={item.rightIcon}
+                            isShadow={!isMatched}
+                            size={36}
+                          />
+                        </span>
+                      ) : (
+                        <span className="text-2xl sm:text-3xl shrink-0">{item.rightIcon}</span>
+                      )}
 
-              <div className="flex items-center gap-2 pt-2">
-                <button
-                  onClick={() => startRound(activeCategory, difficulty)}
-                  className="cartoon-btn-3d px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-black text-xs cursor-pointer"
-                >
-                  Play Again
-                </button>
+                      <span className="text-xs sm:text-sm font-black truncate">
+                        {isShadowMode
+                          ? isMatched
+                            ? `${item.speakLeft} Shadow`
+                            : 'Find Shadow'
+                          : item.rightText}
+                      </span>
 
-                <button
-                  onClick={() => {
-                    const keys = Object.keys(MATCHING_DATABASE) as MatchingCategory[];
-                    const nextCat = keys[(keys.indexOf(activeCategory) + 1) % keys.length];
-                    startRound(nextCat, difficulty);
-                  }}
-                  className="cartoon-btn-3d px-5 py-2.5 rounded-2xl bg-cyan-500 hover:bg-cyan-600 text-white font-black text-xs shadow-xs border-b-2 border-cyan-700 cursor-pointer flex items-center gap-1"
-                >
-                  <span>Next Game</span>
-                  <ChevronRight className="w-4 h-4" />
-                </button>
+                      {isMatched && <CheckCircle2 className="w-4 h-4 text-emerald-600 ml-auto shrink-0" />}
+                      {isJustMatched && (
+                        <span className="absolute -top-2 right-2 text-base animate-ping pointer-events-none">
+                          ✨
+                        </span>
+                      )}
+                    </motion.button>
+                  );
+                })}
               </div>
             </div>
-          )}
+
+            {/* Crisp Victory Modal Overlay */}
+            {isCompleted && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.9 }}
+                animate={{ opacity: 1, scale: 1 }}
+                transition={BOUNCY_CARD_SPRING}
+                className="absolute inset-0 bg-white/98 rounded-[30px] p-5 flex flex-col items-center justify-center text-center space-y-2.5 z-30"
+              >
+                <img
+                  src={arcadeMatchingPuppyBuddy}
+                  alt="Puppy detective celebrating"
+                  referrerPolicy="no-referrer"
+                  className="w-16 h-16 rounded-full object-cover border-3 border-sky-300 shadow-md"
+                />
+                <MasteryStars stars={roundMasteryStars} size="lg" animated showLabel />
+
+                <h3 className="font-['Fredoka'] text-2xl font-bold text-[#29354A]">
+                  Shabash! Saari Jodiyaan Mil Gayin!
+                </h3>
+
+                <p className="text-xs font-bold text-slate-600">
+                  {leftItems.length} pairs in {currentCategoryData.title} · {mistakesCount} misses
+                </p>
+                {replayCount > 0 && (
+                  <span className="px-3 py-1 rounded-full bg-emerald-100 border border-emerald-300 text-emerald-900 text-xs font-black">
+                    🔁 Play Again · +5 ★ Replay Bonus!
+                  </span>
+                )}
+
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.95 }}
+                  transition={BOUNCY_TAP_SPRING}
+                  onClick={() => {
+                    sounds.playPop();
+                    setIsRewardModalOpen(true);
+                  }}
+                  className="min-h-[44px] w-full max-w-[260px] px-4 py-2 rounded-2xl bg-gradient-to-r from-amber-300 via-amber-400 to-yellow-400 text-amber-950 font-black text-xs border-2 border-b-4 border-amber-600 shadow-sm cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
+                >
+                  <Sparkles className="w-4 h-4 shrink-0" />
+                  <span>Watch 5s Clip · +30 ★ &amp; 2× Stars</span>
+                </motion.button>
+
+                <div className="flex items-center gap-2.5 pt-1">
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.94 }}
+                    transition={BOUNCY_TAP_SPRING}
+                    onClick={() => startRound(activeCategory, difficulty)}
+                    className="min-h-[46px] px-4 py-2 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs border-2 border-b-4 border-slate-300 cursor-pointer whitespace-nowrap"
+                  >
+                    Play Again
+                  </motion.button>
+
+                  <motion.button
+                    type="button"
+                    whileTap={{ scale: 0.94 }}
+                    transition={BOUNCY_TAP_SPRING}
+                    onClick={() => {
+                      const nextCat =
+                        ALL_MATCH_CATEGORIES[
+                          (ALL_MATCH_CATEGORIES.indexOf(activeCategory) + 1) %
+                            ALL_MATCH_CATEGORIES.length
+                        ];
+                      startRound(nextCat, difficulty);
+                    }}
+                    className="min-h-[46px] px-5 py-2 rounded-2xl bg-gradient-to-b from-sky-400 to-cyan-600 text-white font-black text-xs shadow-sm border-2 border-b-4 border-cyan-800 cursor-pointer flex items-center gap-1 whitespace-nowrap"
+                  >
+                    <span>Next Game</span>
+                    <ChevronRight className="w-4 h-4" />
+                  </motion.button>
+                </div>
+              </motion.div>
+            )}
+          </div>
         </div>
+
+        {/* Frosted 8D Bottom Prev / Next Matching Game Bar */}
+        <div className="ks-home-section-glass p-2.5 rounded-[26px] shrink-0 space-y-2">
+          <div className="flex items-center justify-between px-2 text-xs font-black text-slate-800">
+            <span className="truncate">{currentCategoryData.title}</span>
+            <span className="tabular-nums text-slate-600">
+              {ALL_MATCH_CATEGORIES.indexOf(activeCategory) + 1} / {ALL_MATCH_CATEGORIES.length}
+            </span>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.95 }}
+              transition={BOUNCY_TAP_SPRING}
+              onClick={() => {
+                const idx = ALL_MATCH_CATEGORIES.indexOf(activeCategory);
+                const prevCat =
+                  ALL_MATCH_CATEGORIES[idx > 0 ? idx - 1 : ALL_MATCH_CATEGORIES.length - 1];
+                sounds.playPop();
+                startRound(prevCat, difficulty);
+              }}
+              className="min-h-[48px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-2xl bg-white/95 hover:bg-sky-50 text-sky-950 text-xs sm:text-sm font-black border-2 border-b-4 border-sky-200 cursor-pointer whitespace-nowrap shadow-xs"
+            >
+              <ChevronLeft className="w-4 h-4 shrink-0" />
+              <span>Prev Game</span>
+            </motion.button>
+
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.95 }}
+              transition={BOUNCY_TAP_SPRING}
+              onClick={() => {
+                const idx = ALL_MATCH_CATEGORIES.indexOf(activeCategory);
+                const nextCat =
+                  ALL_MATCH_CATEGORIES[(idx + 1) % ALL_MATCH_CATEGORIES.length];
+                sounds.playPop();
+                startRound(nextCat, difficulty);
+              }}
+              className="min-h-[48px] flex items-center justify-center gap-1.5 px-3 py-2 rounded-2xl bg-gradient-to-b from-sky-400 to-cyan-600 hover:brightness-105 text-white text-xs sm:text-sm font-black border-2 border-b-4 border-cyan-800 cursor-pointer whitespace-nowrap shadow-sm"
+            >
+              <span>Next Game</span>
+              <ChevronRight className="w-4 h-4 shrink-0" />
+            </motion.button>
+          </div>
+        </div>
+
+        <AdMobBanner className="mt-1" />
       </div>
 
-      {/* Persistent Bottom Prev / Next Matching Game Bar */}
-      <div className="w-full max-w-4xl mx-auto mt-2 bg-white/95 p-2 rounded-3xl border-2 border-[#54C8F5] shadow-xs flex items-center justify-between gap-2 shrink-0">
-        <button
-          type="button"
-          onClick={() => {
-            const keys = Object.keys(MATCHING_DATABASE) as MatchingCategory[];
-            const idx = keys.indexOf(activeCategory);
-            const prevCat = keys[idx > 0 ? idx - 1 : keys.length - 1];
-            sounds.playPop();
-            startRound(prevCat, difficulty);
-          }}
-          className="cartoon-btn-3d min-h-[44px] flex-1 flex items-center justify-center gap-1 px-3 py-2 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-900 text-xs font-black border-b-2 border-sky-300 cursor-pointer whitespace-nowrap"
-        >
-          <ChevronLeft className="w-4 h-4 shrink-0" />
-          <span>Prev Game</span>
-        </button>
-
-        <span className="text-xs font-black text-slate-700 px-1 truncate whitespace-nowrap">
-          {(Object.keys(MATCHING_DATABASE) as MatchingCategory[]).indexOf(activeCategory) + 1} / {Object.keys(MATCHING_DATABASE).length}
-        </span>
-
-        <button
-          type="button"
-          onClick={() => {
-            const keys = Object.keys(MATCHING_DATABASE) as MatchingCategory[];
-            const idx = keys.indexOf(activeCategory);
-            const nextCat = keys[(idx + 1) % keys.length];
-            sounds.playPop();
-            startRound(nextCat, difficulty);
-          }}
-          className="cartoon-btn-3d min-h-[44px] flex-1 flex items-center justify-center gap-1 px-3 py-2 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-black border-b-2 border-sky-700 cursor-pointer whitespace-nowrap"
-        >
-          <span>Next Game</span>
-          <ChevronRight className="w-4 h-4 shrink-0" />
-        </button>
-      </div>
-      <AdMobBanner className="mt-2" />
+      {renderBoosterModal()}
     </div>
   );
 };
+

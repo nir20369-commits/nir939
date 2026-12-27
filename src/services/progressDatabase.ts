@@ -189,10 +189,55 @@ export function getCompletedIdsForCategory(category: ActivityRecord['category'])
     .map((r) => r.id);
 }
 
+export type MasteryStarRating = 0 | 1 | 2 | 3;
+
+/**
+ * Get the best 1–3 star mastery rating saved for a given activity ID.
+ */
+export function getActivityMasteryStars(id: string): MasteryStarRating {
+  const rec = dbInstance.records[id];
+  if (!rec) return 0;
+  const raw = Number(rec.metadata?.masteryStars ?? (rec.completed ? 1 : 0));
+  if (raw >= 3) return 3;
+  if (raw >= 2) return 2;
+  if (raw >= 1) return 1;
+  return 0;
+}
+
+/**
+ * Aggregate 3-star mastery progress for a game category (e.g. jigsaw, matching, memory).
+ */
+export function getCategoryMasteryStats(
+  category: ActivityRecord['category'],
+  totalLevels?: number
+): {
+  earnedStars: number;
+  maxStars: number;
+  masteredCount: number;
+  threeStarCount: number;
+} {
+  const records = Object.values(dbInstance.records).filter(
+    (r) => r.category === category && r.completed
+  );
+  let earnedStars = 0;
+  let threeStarCount = 0;
+  records.forEach((r) => {
+    const s = Math.min(3, Math.max(1, Number(r.metadata?.masteryStars ?? 1)));
+    earnedStars += s;
+    if (s === 3) threeStarCount += 1;
+  });
+  const denom = Math.max(totalLevels ?? records.length, records.length);
+  return {
+    earnedStars,
+    maxStars: denom * 3,
+    masteredCount: records.length,
+    threeStarCount,
+  };
+}
+
 /**
  * Mark an activity as completed.
- * IDEMPOTENT: Only marks completed and fires listeners once.
- * Never causes false duplicates on recomposition or revisit.
+ * IDEMPOTENT: Counts completion once, while safely upgrading metadata (like masteryStars) on replay.
  */
 export function markActivityCompleted(
   id: string,
@@ -202,7 +247,20 @@ export function markActivityCompleted(
 ): { isNewCompletion: boolean; record: ActivityRecord } {
   const existing = dbInstance.records[id];
   if (existing && existing.completed) {
-    // Already recorded — update last activity timestamp only
+    const prevStars = Number(existing.metadata?.masteryStars ?? 0);
+    const nextStars = Number(metadata?.masteryStars ?? 0);
+    const mergedMetadata =
+      metadata || existing.metadata
+        ? {
+            ...(existing.metadata || {}),
+            ...(metadata || {}),
+            ...(prevStars || nextStars
+              ? { masteryStars: Math.min(3, Math.max(prevStars, nextStars)) }
+              : {}),
+          }
+        : undefined;
+
+    existing.metadata = mergedMetadata;
     dbInstance.lastActivity = {
       id,
       category,
@@ -232,6 +290,30 @@ export function markActivityCompleted(
 
   persist();
   return { isNewCompletion: true, record: newRecord };
+}
+
+/**
+ * Record a 1–3 star mastery rating for a level or lesson, preserving the player's highest score.
+ */
+export function recordActivityMastery(
+  id: string,
+  category: ActivityRecord['category'],
+  title: string,
+  stars: 1 | 2 | 3,
+  metadata?: Record<string, any>
+): { stars: 1 | 2 | 3; bestStars: 1 | 2 | 3; isBestUpgrade: boolean; isNewCompletion: boolean } {
+  const prevBest = getActivityMasteryStars(id);
+  const { isNewCompletion } = markActivityCompleted(id, category, title, {
+    ...(metadata || {}),
+    masteryStars: stars,
+  });
+  const bestStars = Math.max(prevBest, stars) as 1 | 2 | 3;
+  return {
+    stars,
+    bestStars,
+    isBestUpgrade: stars > prevBest,
+    isNewCompletion,
+  };
 }
 
 /**

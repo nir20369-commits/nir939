@@ -42,12 +42,15 @@ jobs:
         run: |
           rm -f dist/*.zip
           touch dist/.nojekyll
+          cp dist/index.html dist/404.html
           ls -la dist/
           ls -la dist/assets/ | head -n 40
           test -f dist/index.html
+          test -f dist/manifest.webmanifest
           test -d dist/assets/coloring
           test -d dist/assets/alphabet
           test -d dist/assets/audio
+          ! grep -qE '(src|href)="/assets/' dist/index.html
 
       - name: Upload Web Preview Bundle Artifact
         uses: actions/upload-artifact@v4

@@ -7,7 +7,7 @@ import { markActivityCompleted } from '../services/progressDatabase';
 import { triggerStarFlight } from '../components/StarRewardOverlay';
 import { AdMobBanner } from '../components/AdMobBanner';
 import { GameHeroBanner } from '../components/GameHeroBanner';
-import spaceDinoHeroPromax from '../assets/images/space_dino_hero_promax_1798030796747.jpg';
+import spaceDinoHeroPromax from '../assets/images/live_space_dino_rocket_8d_1798358836724.jpg';
 
 interface SpaceDinoScreenProps {
   onBack: () => void;
@@ -91,6 +91,8 @@ export const SpaceDinoScreen: React.FC<SpaceDinoScreenProps> = ({
   // Quiz state
   const [quizIndex, setQuizIndex] = useState(0);
   const [quizSolved, setQuizSolved] = useState(0);
+  const [quizStreak, setQuizStreak] = useState(0);
+  const [showClueHint, setShowClueHint] = useState(false);
   const [quizFeedback, setQuizFeedback] = useState<{ type: 'ok' | 'try'; text: string } | null>(null);
   const cardRef = useRef<HTMLDivElement>(null);
 
@@ -120,21 +122,27 @@ export const SpaceDinoScreen: React.FC<SpaceDinoScreenProps> = ({
       sounds.playMissionCompleteCheer();
       confetti({ particleCount: 55, spread: 70, origin: { y: 0.6 } });
       recordMissionProgress('space_explorer', 1);
-      onStarEarned(5);
+      const nextStreak = quizStreak + 1;
+      setQuizStreak(nextStreak);
+      const reward = nextStreak % 3 === 0 ? 7 : 5;
+      onStarEarned(reward);
       if (cardRef.current) {
-        triggerStarFlight({ amount: 5, sourceElement: cardRef.current, label: 'Quiz Star!' });
+        triggerStarFlight({ amount: reward, sourceElement: cardRef.current, label: nextStreak % 3 === 0 ? '3 Streak!' : 'Quiz Star!' });
       }
       setQuizSolved((s) => s + 1);
-      setQuizFeedback({ type: 'ok', text: `Woohoo! Yes, ${choice.title}! +5 Stars!` });
-      speakText(`Woohoo! Yes, ${choice.title}! Great explorer!`);
+      setShowClueHint(false);
+      setQuizFeedback({ type: 'ok', text: `Wah! Bilkul sahi, ${choice.title}! +${reward} Stars!` });
+      speakText(`Shabash! Bilkul sahi, ${choice.title}!`);
       setTimeout(() => {
         setQuizFeedback(null);
         setQuizIndex((idx) => (idx + 1) % DISCOVERIES.length);
       }, 1500);
     } else {
       sounds.playBoing();
-      setQuizFeedback({ type: 'try', text: 'Almost! Listen to the clue and try again!' });
-      speakText('Almost! Try another picture!');
+      setQuizStreak(0);
+      setShowClueHint(true);
+      setQuizFeedback({ type: 'try', text: `Hint: Ye ${currentQuestion.category === 'space' ? 'Outer Space' : 'Dino World'} se hai!` });
+      speakText('Koi baat nahi! Clue dekho aur phir se try karo!');
     }
   };
 
@@ -143,15 +151,15 @@ export const SpaceDinoScreen: React.FC<SpaceDinoScreenProps> = ({
       <div className="max-w-6xl w-full mx-auto space-y-3">
       <GameHeroBanner
         imageSrc={spaceDinoHeroPromax}
-        imageAlt="3D smiling baby T-Rex astronaut waving next to a pastel rocket and planets"
-        kicker="Planets & Dinosaurs"
+        imageAlt="3D smiling green baby dinosaur astronaut floating beside a toy rocket and candy planets"
+        kicker="LIVE 8D SPACE & DINO"
         title="Space & Dino Explorer"
         subtitle="Rockets, smiling planets aur friendly dinosaurs ke facts jaano!"
-        voiceGuide="Space and Dino Explorer! Planets, rockets aur dinosaurs ke baare me seekho!"
+        voiceGuide="Space and Dino Explorer mein swagat hai! Planets, rockets aur dinosaurs ke baare me seekho!"
         borderClassName="border-[#B5D7FF]"
         compact
         rightSlot={
-          <span className="hidden sm:inline-flex items-center px-3 py-2 rounded-2xl bg-white/20 backdrop-blur-md border border-white/30 text-xs font-black tabular-nums whitespace-nowrap">
+          <span className="hidden sm:inline-flex items-center px-3 py-2 rounded-2xl bg-white border-2 border-sky-200 text-indigo-950 text-xs font-black tabular-nums whitespace-nowrap shadow-xs">
             {discoveredIds.length}/{DISCOVERIES.length} Found
           </span>
         }
@@ -193,15 +201,21 @@ export const SpaceDinoScreen: React.FC<SpaceDinoScreenProps> = ({
       {tab === 'explore' ? (
         <div className="space-y-3" ref={cardRef}>
           {/* Featured Fact Spotlight */}
-          <div className={`bg-gradient-to-br ${selectedItem.badgeColor} rounded-3xl p-4 border-2 shadow-sm text-center space-y-2.5`}>
-            <div className="w-20 h-20 rounded-3xl bg-white/90 mx-auto border-2 border-white shadow-sm flex items-center justify-center text-5xl">
+          <div className={`relative overflow-hidden bg-gradient-to-br ${selectedItem.badgeColor} rounded-3xl p-4 border-2 shadow-sm text-center space-y-2.5`}>
+            <img
+              src={spaceDinoHeroPromax}
+              alt="Starry live cartoon space backdrop"
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover opacity-15 pointer-events-none select-none"
+            />
+            <div className="relative z-10 w-20 h-20 rounded-3xl bg-white/95 mx-auto border-2 border-white shadow-sm flex items-center justify-center text-5xl">
               {selectedItem.emoji}
             </div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/80 text-[11px] font-black uppercase">
+            <div className="relative z-10 inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-white/90 text-[11px] font-black uppercase">
               {selectedItem.category === 'space' ? '🌌 Outer Space' : '🦴 Dino World'}
             </div>
-            <h2 className="text-xl font-black">{selectedItem.title}</h2>
-            <p className="text-xs sm:text-sm font-bold leading-relaxed max-w-md mx-auto">
+            <h2 className="relative z-10 text-xl font-black">{selectedItem.title}</h2>
+            <p className="relative z-10 text-xs sm:text-sm font-bold leading-relaxed max-w-md mx-auto">
               {selectedItem.fact}
             </p>
             <button
@@ -251,16 +265,30 @@ export const SpaceDinoScreen: React.FC<SpaceDinoScreenProps> = ({
             <h2 className="text-base sm:text-lg font-black text-slate-800">
               {currentQuestion.quizClue}
             </h2>
-            <button
-              onClick={() => {
-                sounds.playTap();
-                speakText(currentQuestion.quizClue);
-              }}
-              className="min-h-[36px] px-3 py-1 rounded-xl bg-sky-50 text-sky-800 border border-sky-200 text-xs font-black inline-flex items-center gap-1 cursor-pointer"
-            >
-              <Volume2 className="w-3.5 h-3.5" />
-              <span>Hear Question</span>
-            </button>
+            <div className="flex items-center justify-center gap-2 flex-wrap">
+              <button
+                onClick={() => {
+                  sounds.playTap();
+                  speakText(currentQuestion.quizClue);
+                }}
+                className="min-h-[36px] px-3 py-1 rounded-xl bg-sky-50 text-sky-800 border border-sky-200 text-xs font-black inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Volume2 className="w-3.5 h-3.5" />
+                <span>Hear Question</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  sounds.playChime();
+                  setShowClueHint(true);
+                  speakText(`Hint! Ye ${currentQuestion.category === 'space' ? 'Outer Space' : 'Dino World'} se hai!`);
+                }}
+                className="min-h-[36px] px-3 py-1 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs font-black inline-flex items-center gap-1 cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                <span>Hint</span>
+              </button>
+            </div>
           </div>
 
           {quizFeedback && (
@@ -288,9 +316,12 @@ export const SpaceDinoScreen: React.FC<SpaceDinoScreenProps> = ({
             ))}
           </div>
 
-          <div className="flex items-center justify-center gap-2 text-xs font-black text-emerald-800 bg-emerald-50 py-2 rounded-2xl border border-emerald-200">
+          <div className="flex items-center justify-center gap-3 text-xs font-black text-emerald-800 bg-emerald-50 py-2 px-3 rounded-2xl border border-emerald-200">
             <Trophy className="w-4 h-4 text-amber-500" />
-            <span>Quizzes Solved This Session: {quizSolved}</span>
+            <span>Solved: {quizSolved}</span>
+            <span>·</span>
+            <span>Streak: {quizStreak} 🔥</span>
+            {showClueHint && <span className="text-amber-700">· {currentQuestion.emoji}</span>}
           </div>
         </div>
       )}

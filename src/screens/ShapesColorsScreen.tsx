@@ -388,6 +388,7 @@ export const ShapesColorsScreen: React.FC<ShapesColorsScreenProps> = ({
   const [quizTarget, setQuizTarget] = useState<ShapeData>(ALL_17_SHAPES[0]);
   const [quizOptions, setQuizOptions] = useState<ShapeData[]>([]);
   const [quizFeedback, setQuizFeedback] = useState<string | null>(null);
+  const [quizStreak, setQuizStreak] = useState(0);
 
   const currentShape = ALL_17_SHAPES[selectedShapeIndex];
 
@@ -399,7 +400,7 @@ export const ShapesColorsScreen: React.FC<ShapesColorsScreenProps> = ({
     const combined = [target, ...others].sort(() => Math.random() - 0.5);
     setQuizOptions(combined);
     setQuizFeedback(null);
-    speakText(`Can you find the ${target.name}?`);
+    speakText(`Chalo dhoondho: ${target.name} kahan hai?`);
   };
 
   useEffect(() => {
@@ -812,7 +813,7 @@ export const ShapesColorsScreen: React.FC<ShapesColorsScreenProps> = ({
                   x: e.clientX,
                   y: e.clientY,
                 });
-                speakText(`Hooray! Mixing creates ${res.name}!`);
+                speakText(`Wah! Dono rang milane se ban gaya ${res.name}!`);
                 onStarEarned(2);
               }}
               className="min-h-[44px] py-2.5 px-6 rounded-[16px] bg-gradient-to-b from-[#9878F8] to-[#7B59DC] text-white font-extrabold text-xs sm:text-sm shadow-sm border-b-[3px] border-[#5436B0] cursor-pointer"
@@ -842,25 +843,29 @@ export const ShapesColorsScreen: React.FC<ShapesColorsScreenProps> = ({
                   transition={BOUNCY_CARD_SPRING}
                   onClick={(e) => {
                     if (opt.id === quizTarget.id) {
+                      const nextStreak = quizStreak + 1;
+                      const reward = nextStreak % 3 === 0 ? 5 : 3;
+                      setQuizStreak(nextStreak);
                       sounds.playFanfare();
-                      onStarEarned(3);
+                      onStarEarned(reward);
                       setQuizFeedback('correct');
                       triggerMagicBurstFromElement(e.currentTarget, 'spell', opt.colorHex, {
                         x: e.clientX,
                         y: e.clientY,
                       });
                       triggerCelebration({
-                        title: `Shape Found!`,
-                        subtitle: `Great eye! You correctly identified the ${opt.name}!`,
+                        title: nextStreak % 3 === 0 ? `${nextStreak} Shape Streak!` : `Shape Found!`,
+                        subtitle: `Shabash! Tumne ${opt.name} sahi pehchan liya!`,
                         icon: '📐',
-                        stars: 3,
+                        stars: reward,
                       });
-                      speakText(`Correct! You found the ${opt.name}!`);
+                      speakText(`Shabash! Bilkul sahi! Ye ${opt.name} hai!`);
                       setTimeout(startQuizRound, 1500);
                     } else {
+                      setQuizStreak(0);
                       sounds.playBoing();
                       setQuizFeedback('wrong');
-                      speakText(`That is the ${opt.name}. Try again!`);
+                      speakText(`Ye toh ${opt.name} hai! Ek aur try karo!`);
                     }
                   }}
                   className="p-4 rounded-[22px] bg-[#F4F8FF] hover:bg-purple-50 border border-[#DCE6F7] flex flex-col items-center justify-center cursor-pointer shadow-xs transition-colors"
@@ -877,12 +882,12 @@ export const ShapesColorsScreen: React.FC<ShapesColorsScreenProps> = ({
 
             {quizFeedback === 'correct' && (
               <div className="text-xs sm:text-sm font-black text-emerald-800 bg-emerald-100 px-4 py-2 rounded-[14px] border border-emerald-300 animate-bounce">
-                Super Job! That is the {quizTarget.name}! ⭐ +3
+                Shabash! Ye {quizTarget.name} hai! ⭐ Streak: {quizStreak} 🔥
               </div>
             )}
             {quizFeedback === 'wrong' && (
               <div className="text-xs sm:text-sm font-bold text-rose-700 bg-rose-100 px-4 py-2 rounded-[14px] border border-rose-200">
-                Keep looking! You can do it!
+                Hint: {quizTarget.description} Ek aur try karo!
               </div>
             )}
           </div>

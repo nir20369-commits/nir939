@@ -6,6 +6,9 @@ import {
   deleteDoc,
   collection,
   getDocs,
+  query,
+  where,
+  limit,
   serverTimestamp,
   Timestamp,
 } from 'firebase/firestore';
@@ -259,17 +262,24 @@ export async function fetchAllCloudArtworks(uid: string): Promise<SavedArtwork[]
   const safeUid = sanitizeFirestoreId(uid);
   const path = `users/${safeUid}/artworks`;
   try {
-    const snap = await getDocs(collection(db, 'users', safeUid, 'artworks'));
-    return snap.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: String(data.id || d.id),
-        title: String(data.title || 'My Art'),
-        timestamp: Number(data.timestamp || Date.now()),
-        dataUrl: String(data.dataUrl || ''),
-        templateId: data.templateId ? String(data.templateId) : undefined,
-      };
-    });
+    const q = query(
+      collection(db, 'users', safeUid, 'artworks'),
+      where('userId', '==', safeUid),
+      limit(36)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => {
+        const data = d.data();
+        return {
+          id: String(data.id || d.id),
+          title: String(data.title || 'My Art'),
+          timestamp: Number(data.timestamp || Date.now()),
+          dataUrl: String(data.dataUrl || ''),
+          templateId: data.templateId ? String(data.templateId) : undefined,
+        };
+      })
+      .filter((a) => Boolean(a.dataUrl.trim()));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, path);
   }

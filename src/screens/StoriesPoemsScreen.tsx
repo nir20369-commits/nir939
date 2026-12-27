@@ -579,22 +579,43 @@ export const StoriesPoemsScreen: React.FC<StoriesPoemsScreenProps> = ({
               <div className="lg:col-span-6 space-y-3">
                 <motion.div
                   key={pageImageKey}
-                  initial={{ opacity: 1, scale: 0.99 }}
+                  initial={{ opacity: 1, scale: 0.985 }}
                   animate={{ opacity: 1, scale: 1 }}
-                  transition={{ duration: 0.2, ease: 'easeOut' }}
-                  className={`relative w-full h-56 sm:h-72 lg:h-80 rounded-2xl overflow-hidden border-2 border-amber-300 shadow-md bg-gradient-to-br ${story.gradient}`}
+                  whileTap={{ scale: 0.98 }}
+                  transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  role="button"
+                  tabIndex={0}
+                  aria-label={`Tap story scene to hear ${localizedStory.title} page ${pageIdx + 1}`}
+                  onClick={(e) => {
+                    setIsAutoReading(false);
+                    triggerMagicBurstFromElement(e.currentTarget, 'spark', '#F59E0B', {
+                      x: e.clientX,
+                      y: e.clientY,
+                    });
+                    narrateStoryPage(storyIdx, pageIdx, selectedLang, 0, true);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setIsAutoReading(false);
+                      narrateStoryPage(storyIdx, pageIdx, selectedLang, 0, true);
+                    }
+                  }}
+                  className={`relative w-full h-56 sm:h-72 lg:h-80 rounded-2xl overflow-hidden border-2 shadow-md cursor-pointer group bg-gradient-to-br ${story.gradient} ${
+                    isReadingPage ? 'border-amber-500 ring-2 ring-amber-300/80' : 'border-amber-300 hover:border-amber-400'
+                  }`}
                 >
                   {pageVisual.pageImage && !failedImages[pageImageKey] ? (
                     <img
                       src={pageVisual.pageImage}
                       alt={`${localizedStory.title} - Page ${pageIdx + 1}`}
                       loading="eager"
-                      decoding="sync"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       onError={() =>
                         setFailedImages((p) => ({ ...p, [pageImageKey]: true }))
                       }
-                      className={`absolute inset-0 w-full h-full object-cover ${pageVisual.imageClassName || 'object-center'}`}
+                      className={`absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03] ${pageVisual.imageClassName || 'object-center'}`}
                     />
                   ) : pageVisual.svgScene ? (
                     <StorySceneIllustration
@@ -607,7 +628,32 @@ export const StoriesPoemsScreen: React.FC<StoriesPoemsScreenProps> = ({
                     </div>
                   )}
 
-                  <div className="absolute bottom-2.5 right-2.5 bg-white/95 px-2.5 py-1 rounded-xl border border-amber-200 text-lg shadow-xs">
+                  {/* Interactive Tap-to-Hear Scene Badge */}
+                  <div className="absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1.5 bg-white/95 text-[#182A48] px-2.5 py-1 rounded-full border border-amber-200 shadow-sm text-[11px] font-black pointer-events-none">
+                    <Volume2 className={`w-3.5 h-3.5 text-amber-600 ${isReadingPage ? 'animate-bounce' : ''}`} />
+                    <span>{isReadingPage ? 'Playing Scene...' : 'Tap Scene to Hear'}</span>
+                  </div>
+
+                  {/* Live Character Speech Bubble Pop */}
+                  {activeSpeakerProfile && storyKaraoke && (
+                    <motion.div
+                      key={`${pageImageKey}-bubble-${storyKaraoke.beatIndex}`}
+                      initial={{ opacity: 0, y: 8, scale: 0.92 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      transition={{ duration: 0.18, ease: 'easeOut' }}
+                      className="absolute bottom-2.5 left-2.5 right-14 z-10 bg-white/95 border-2 border-amber-300 rounded-2xl px-3 py-1.5 shadow-lg pointer-events-none"
+                    >
+                      <div className="text-[10px] font-black text-amber-800 flex items-center gap-1 leading-none">
+                        <span>{activeSpeakerProfile.emoji}</span>
+                        <span>{activeSpeakerProfile.label}</span>
+                      </div>
+                      <p className="text-[11px] sm:text-xs font-extrabold text-[#182A48] line-clamp-1 mt-0.5 leading-snug">
+                        {pageBeats[storyKaraoke.beatIndex]?.text || ''}
+                      </p>
+                    </motion.div>
+                  )}
+
+                  <div className="absolute bottom-2.5 right-2.5 z-10 bg-white/95 px-2.5 py-1 rounded-xl border border-amber-200 text-lg shadow-xs pointer-events-none">
                     {pageVisual.sceneEmoji}
                   </div>
                 </motion.div>
@@ -1018,7 +1064,7 @@ export const StoriesPoemsScreen: React.FC<StoriesPoemsScreenProps> = ({
                       src={poem.poemImage}
                       alt={localizedPoem.title}
                       loading="eager"
-                      decoding="sync"
+                      decoding="async"
                       referrerPolicy="no-referrer"
                       onError={() =>
                         setFailedImages((p) => ({ ...p, [`poem_${poem.id}`]: true }))

@@ -1,19 +1,19 @@
 @import "tailwindcss";
 
 :root {
-  /* Kids Studio Pro Max Color Tokens */
-  --ks-primary: #4C91E8;
-  --ks-secondary: #9274E8;
+  /* Kids Studio Pro Max — Ultra-HD High-Contrast Color Tokens */
+  --ks-primary: #3B82F6;
+  --ks-secondary: #7C5CE6;
   --ks-sky: #DCEEFF;
   --ks-lavender: #EFE9FF;
   --ks-mint: #E3F6E8;
   --ks-peach: #FCE8DE;
   --ks-yellow: #FFE5A5;
-  --ks-bg: #F5F8FF;
+  --ks-bg: #EEF5FF;
   --ks-surface: #FFFFFF;
-  --ks-text-primary: #263650;
-  --ks-text-secondary: #77859A;
-  --ks-border-soft: #DCE6F7;
+  --ks-text-primary: #111F38;
+  --ks-text-secondary: #435775;
+  --ks-border-soft: #D0E0F7;
 
   /* 4dp Spacing Scale */
   --ks-space-1: 4px;
@@ -46,6 +46,8 @@
     font-family: 'Nunito', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     user-select: none;
     background-color: var(--ks-bg);
     color: var(--ks-text-primary);
@@ -87,7 +89,7 @@
 
 .ks-body {
   font-family: 'Nunito', 'Noto Sans Devanagari', sans-serif;
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.55;
   color: var(--ks-text-secondary);
 }
@@ -100,43 +102,190 @@
   color: var(--ks-text-secondary);
 }
 
-/* Pro Max Magical Playroom Sky-Pastel Canvas */
+/* Ultra-HD Clean Canvas — keeps backdrop crisp without washed-out fog */
 .ui-8d-canvas {
-  background-color: #DCEEFF;
-  background-image:
-    radial-gradient(circle at 12% 8%, rgba(169, 217, 255, 0.72) 0%, transparent 46%),
-    radial-gradient(circle at 88% 12%, rgba(255, 241, 200, 0.52) 0%, transparent 42%),
-    radial-gradient(circle at 82% 86%, rgba(212, 242, 228, 0.62) 0%, transparent 46%),
-    linear-gradient(180deg, #CFE8FF 0%, #EEF6FF 55%, #EBF5FA 100%);
-  background-attachment: scroll;
+  background-color: transparent;
+}
+
+@keyframes magic-border-shimmer {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes magic-glow-breathe {
+  0%, 100% {
+    opacity: 0.62;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Crisp Magical Perimeter Ring — GPU opacity-only pulse (zero background-position repaint) */
+.magic-glow-border {
+  position: relative;
+}
+
+.magic-glow-border::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 2.5px;
+  background: linear-gradient(125deg, #38BDF8, #C084FC, #FACC15, #4ADE80, #FB7185, #38BDF8);
+  -webkit-mask:
+    linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0.9;
+  animation: magic-glow-breathe 3.4s ease-in-out infinite;
+  z-index: 2;
+}
+
+/* Promo-Card Style Crisp 3D Beveled Frame — Ultra-HD #FFFFFF clarity + smooth 60fps shadows */
+.promo-card-frame {
+  position: relative;
+  overflow: hidden;
+  background-color: #FFFFFF;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.99),
+    0 10px 20px -10px rgba(17, 31, 56, 0.22),
+    0 5px 0 var(--promo-lip, rgba(147, 191, 246, 0.94));
+  transition:
+    box-shadow 0.18s ease-out,
+    border-color 0.18s ease-out;
+}
+
+.promo-card-frame.promo-card-speaking {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 1),
+    0 0 0 3px rgba(59, 130, 246, 0.35),
+    0 14px 26px -10px rgba(37, 99, 235, 0.34),
+    0 6px 0 var(--promo-lip, rgba(59, 130, 246, 0.98));
+}
+
+@media (hover: hover) {
+  .promo-card-frame:hover {
+    box-shadow:
+      inset 0 2px 0 rgba(255, 255, 255, 1),
+      0 14px 26px -10px rgba(37, 99, 235, 0.28),
+      0 6px 0 var(--promo-lip, rgba(96, 165, 250, 0.98));
+  }
+}
+
+.promo-card-frame:active {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 4px 10px -4px rgba(17, 31, 56, 0.18),
+    0 2px 0 var(--promo-lip, rgba(130, 178, 242, 0.94));
+}
+
+.promo-card-frame:focus-visible {
+  outline: 3px solid rgba(59, 130, 246, 0.95);
+  outline-offset: 2px;
+}
+
+/* 8D Diorama Inner Viewport with Specular Rim + Compositor-Only Glint */
+.card-8d-media-frame {
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.72),
+    inset 0 -3px 8px rgba(17, 31, 56, 0.12),
+    0 4px 12px -4px rgba(28, 60, 118, 0.22);
+}
+
+.card-8d-gloss {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 28%,
+    rgba(255, 255, 255, 0.36) 48%,
+    transparent 68%
+  );
+  transform: translateX(-115%);
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  z-index: 2;
+}
+
+.group:hover .card-8d-gloss {
+  transform: translateX(115%);
+}
+
+.card-8d-play-jewel {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.95),
+    0 4px 12px rgba(17, 31, 56, 0.28),
+    0 2px 0 rgba(37, 99, 235, 0.35);
+}
+
+.promo-hero-frame {
+  position: relative;
+  background-color: #FFFFFF;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 1),
+    0 20px 44px -16px rgba(17, 31, 56, 0.26),
+    0 0 24px -6px rgba(99, 102, 241, 0.24),
+    0 6px 0 rgba(146, 192, 246, 0.9);
+}
+
+.promo-quick-tile {
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    0 8px 18px -8px rgba(20, 48, 98, 0.24),
+    0 4px 0 rgba(255, 255, 255, 0.94);
+  transition:
+    box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.18s ease;
+}
+
+.promo-quick-tile:hover {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 1),
+    0 14px 26px -8px rgba(37, 99, 235, 0.32),
+    0 0 16px -3px rgba(167, 139, 250, 0.32),
+    0 4px 0 rgba(255, 255, 255, 1);
 }
 
 /* Crisp Outer Stage Backdrop (used only when optional Phone Preview Frame is enabled) */
 .ui-8d-stage-bg {
-  background-color: #4C91E8;
+  background-color: #3B82F6;
   background-image:
-    radial-gradient(circle at 14% 16%, rgba(255, 229, 165, 0.35) 0%, transparent 42%),
-    radial-gradient(circle at 86% 20%, rgba(146, 116, 232, 0.32) 0%, transparent 44%),
-    linear-gradient(135deg, #4C91E8 0%, #6D82EA 52%, #9274E8 100%);
+    radial-gradient(circle at 14% 16%, rgba(255, 229, 165, 0.32) 0%, transparent 42%),
+    radial-gradient(circle at 86% 20%, rgba(124, 92, 230, 0.32) 0%, transparent 44%),
+    linear-gradient(135deg, #3B82F6 0%, #6366F1 52%, #7C5CE6 100%);
 }
 
 /* Clean Elevated Tactile Surface (22px cards) */
 .ui-8d-surface {
-  background-color: var(--ks-surface);
+  background-color: #FFFFFF;
   border-radius: var(--ks-radius-card);
   box-shadow:
-    0 12px 26px -14px rgba(24, 54, 108, 0.14),
-    0 3px 0 rgba(198, 216, 242, 0.55),
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.98);
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
+    0 10px 22px -12px rgba(17, 31, 56, 0.18),
+    0 4px 0 rgba(174, 202, 240, 0.82);
 }
 
-/* Ultra-HD 8D Pro Max Large Panel (28px corners) */
+/* Ultra-HD Pro Max Large Panel (28px corners) */
 .ui-promax-panel {
-  background-color: rgba(255, 255, 255, 0.96);
+  background-color: #FFFFFF;
   box-shadow:
-    0 24px 52px -22px rgba(20, 56, 116, 0.24),
-    0 5px 0 rgba(188, 212, 244, 0.55),
-    inset 0 2px 0 rgba(255, 255, 255, 1);
+    inset 0 2px 0 rgba(255, 255, 255, 1),
+    0 18px 40px -16px rgba(17, 31, 56, 0.24),
+    0 5px 0 rgba(172, 200, 240, 0.8);
 }
 
 /* Crisp Glossy 3D Asset Medallion Frame */
@@ -144,77 +293,78 @@
   position: relative;
   overflow: hidden;
   box-shadow:
-    0 6px 14px -5px rgba(24, 54, 108, 0.18),
-    inset 0 2px 0 rgba(255, 255, 255, 0.92);
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.95),
+    0 4px 10px -4px rgba(17, 31, 56, 0.22);
 }
 
-/* Smooth Hardware-Accelerated Bouncy 8D Cartoon Card (single clean elevation) */
+/* Smooth Hardware-Accelerated Crisp 3D Cartoon Card */
 .ui-8d-card {
   position: relative;
   overflow: hidden;
-  will-change: transform;
-  background-color: rgba(255, 255, 255, 0.96);
+  background-color: #FFFFFF;
   box-shadow:
-    0 12px 26px -14px rgba(22, 54, 108, 0.19),
-    0 4px 0 rgba(192, 214, 242, 0.62),
-    inset 0 1.5px 0 rgba(255, 255, 255, 1);
+    inset 0 2px 0 rgba(255, 255, 255, 0.98),
+    0 10px 20px -10px rgba(17, 31, 56, 0.18),
+    0 4px 0 rgba(172, 200, 240, 0.84);
   transition:
-    transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1),
+    transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1),
     box-shadow 0.2s cubic-bezier(0.16, 1, 0.3, 1),
     border-color 0.18s ease;
 }
 
 .ui-8d-card:hover {
   box-shadow:
-    0 20px 36px -14px rgba(42, 116, 224, 0.28),
-    0 5px 0 rgba(162, 196, 242, 0.85),
-    inset 0 1.5px 0 rgba(255, 255, 255, 1);
+    inset 0 2px 0 rgba(255, 255, 255, 1),
+    0 16px 28px -10px rgba(37, 99, 235, 0.26),
+    0 0 16px -4px rgba(96, 165, 250, 0.32),
+    0 5px 0 rgba(138, 182, 242, 0.95);
 }
 
 .ui-8d-card:active {
   box-shadow:
-    0 4px 10px -4px rgba(38, 54, 80, 0.14),
-    0 2px 0 rgba(192, 214, 242, 0.82) !important;
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 4px 10px -4px rgba(17, 31, 56, 0.16),
+    0 2px 0 rgba(172, 200, 240, 0.9) !important;
 }
 
-/* Framer Motion-driven 8D Cartoon Card (no CSS transform transition to prevent spring jitter) */
+/* Framer Motion-driven Crisp 3D Cartoon Card (zero CSS transform/mask repaint conflict) */
 .ui-8d-card-spring {
   position: relative;
   overflow: hidden;
-  will-change: transform;
-  background-color: rgba(255, 255, 255, 0.96);
+  background-color: #FFFFFF;
   box-shadow:
-    0 12px 26px -14px rgba(22, 54, 108, 0.18),
-    0 4px 0 rgba(192, 214, 242, 0.62),
-    inset 0 1.5px 0 rgba(255, 255, 255, 1);
+    inset 0 2px 0 rgba(255, 255, 255, 0.98),
+    0 8px 18px -10px rgba(17, 31, 56, 0.18),
+    0 4px 0 rgba(172, 200, 240, 0.84);
   transition:
-    box-shadow 0.22s cubic-bezier(0.16, 1, 0.3, 1),
-    border-color 0.2s ease,
-    background-color 0.2s ease;
+    box-shadow 0.18s ease-out,
+    border-color 0.18s ease-out;
 }
 
-.ui-8d-card-spring:hover {
-  box-shadow:
-    0 22px 40px -14px rgba(42, 116, 224, 0.30),
-    0 6px 0 rgba(154, 192, 242, 0.88),
-    inset 0 1.5px 0 rgba(255, 255, 255, 1);
+@media (hover: hover) {
+  .ui-8d-card-spring:hover {
+    box-shadow:
+      inset 0 2px 0 rgba(255, 255, 255, 1),
+      0 14px 24px -10px rgba(37, 99, 235, 0.24),
+      0 5px 0 rgba(132, 178, 242, 0.95);
+  }
 }
 
 .ui-8d-card-spring:active {
   box-shadow:
-    0 5px 12px -4px rgba(38, 54, 80, 0.16),
-    0 2px 0 rgba(182, 206, 238, 0.88),
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.95);
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 4px 10px -4px rgba(17, 31, 56, 0.18),
+    0 2px 0 rgba(164, 194, 236, 0.9);
 }
 
 .ui-8d-card-spring:focus-visible {
-  outline: 3px solid rgba(76, 145, 232, 0.9);
+  outline: 3px solid rgba(59, 130, 246, 0.95);
   outline-offset: 2px;
 }
 
-/* Subtle Specular Studio Highlight on Artwork Frames */
+/* Razor-Clean Top Edge Rim (no milky fog across artwork) */
 .ui-8d-gloss {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.04) 36%, transparent 62%);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, transparent 18%);
 }
 
 /* Tactile Bouncy Cartoon Button Physics (16px radius) */
@@ -261,64 +411,43 @@
   box-shadow: 0 2px 0 rgba(203, 217, 240, 0.72), 0 4px 6px rgba(38, 54, 80, 0.06);
 }
 
-/* Optical Crystal Frosted Glassmorphism Header & Bottom Navigation */
+/* Crisp High-Clarity Solid Header & Bottom Navigation (zero backdrop-blur scroll lag) */
 .glass-header-frosted {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.76) 0%,
-    rgba(241, 248, 255, 0.64) 100%
-  );
-  backdrop-filter: blur(28px) saturate(200%);
-  -webkit-backdrop-filter: blur(28px) saturate(200%);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.86);
-  box-shadow:
-    0 10px 30px -18px rgba(18, 56, 112, 0.24),
-    0 1px 0 rgba(184, 210, 244, 0.65),
-    inset 0 1px 0 rgba(255, 255, 255, 1);
+  background: rgba(255, 255, 255, 0.985);
+  border-bottom: 1.5px solid #D5E3F8;
+  box-shadow: 0 4px 16px -10px rgba(20, 48, 98, 0.2);
 }
 
 .glass-bottom-frosted {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.74) 0%,
-    rgba(245, 250, 255, 0.88) 100%
-  );
-  backdrop-filter: blur(28px) saturate(200%);
-  -webkit-backdrop-filter: blur(28px) saturate(200%);
-  border-top: 1px solid rgba(255, 255, 255, 0.9);
-  box-shadow:
-    0 -10px 28px -16px rgba(18, 56, 112, 0.2),
-    inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  background: rgba(255, 255, 255, 0.99);
+  border-top: 1.5px solid #D5E3F8;
+  box-shadow: 0 -4px 14px -10px rgba(20, 48, 98, 0.16);
 }
 
-/* Inner Screen Frosted Board Surface */
+/* Defer off-screen Home section layout & paint for instant scrolling on phones */
+.ks-lazy-section {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 620px;
+}
+
+/* Crisp Solid White 3D Section Board Surface */
 .ks-home-section-glass {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.86) 0%,
-    rgba(248, 251, 255, 0.80) 100%
-  );
-  backdrop-filter: blur(20px) saturate(165%);
-  -webkit-backdrop-filter: blur(20px) saturate(165%);
-  border: 1.5px solid rgba(255, 255, 255, 0.94);
+  background-color: #FFFFFF;
+  border: 2px solid #C8DCF8;
   box-shadow:
-    0 14px 32px -18px rgba(22, 56, 110, 0.18),
-    0 3px 0 rgba(206, 222, 246, 0.42),
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.98);
+    inset 0 2px 0 rgba(255, 255, 255, 1),
+    0 12px 24px -14px rgba(17, 31, 56, 0.2),
+    0 4px 0 rgba(172, 200, 240, 0.82);
 }
 
-/* Airy Borderless Section Title Bar for Home (prevents card-inside-card clutter) */
+/* Crisp 3D Section Title Bar for Home */
 .ks-section-title-bar {
-  background: linear-gradient(
-    90deg,
-    rgba(255, 255, 255, 0.80) 0%,
-    rgba(255, 255, 255, 0.56) 65%,
-    rgba(255, 255, 255, 0.24) 100%
-  );
-  backdrop-filter: blur(14px) saturate(160%);
-  -webkit-backdrop-filter: blur(14px) saturate(160%);
-  border: 1px solid rgba(255, 255, 255, 0.78);
-  box-shadow: 0 6px 18px -14px rgba(22, 56, 110, 0.22);
+  background-color: #FFFFFF;
+  border: 2px solid #C8DCF8;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 1),
+    0 8px 18px -10px rgba(17, 31, 56, 0.18),
+    0 4px 0 rgba(174, 202, 242, 0.78);
 }
 
 /* Kid-Friendly Controlled Animations */
@@ -407,8 +536,8 @@
 }
 
 @keyframes sticker-twinkle-pulse {
-  0%, 100% { transform: scale(1); filter: drop-shadow(0 0 3px rgba(250, 204, 21, 0.5)); }
-  50% { transform: scale(1.1); filter: drop-shadow(0 0 10px rgba(250, 204, 21, 0.9)); }
+  0%, 100% { transform: scale(1); opacity: 0.85; }
+  50% { transform: scale(1.1); opacity: 1; }
 }
 
 @keyframes sticker-orbit-spin {
@@ -542,9 +671,15 @@
   position: absolute;
   inset: 0;
   width: 42%;
-  background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.4) 50%, rgba(255,255,255,0) 100%);
+  opacity: 0;
+  transform: translateX(-140%) skewX(-20deg);
+  background: linear-gradient(90deg, rgba(255,255,255,0) 0%, rgba(255,255,255,0.42) 50%, rgba(255,255,255,0) 100%);
   pointer-events: none;
-  animation: hero-shimmer-btn 4.2s ease-in-out infinite;
+}
+
+.ui-hero-shine:hover::after,
+.ui-hero-shine:focus-visible::after {
+  animation: hero-shimmer-btn 0.85s ease-out 1;
 }
 
 /* 8D Magical Sky World Ambient Animations (GPU-only transform & opacity) */
@@ -669,12 +804,17 @@
   .magic-mote-float,
   .magic-wand-bob,
   .magic-aura-glow,
+  .magic-glow-border::after,
+  .promo-card-frame::after,
+  .ui-8d-card-spring::after,
   .ui-hero-shine::after {
     animation: none !important;
   }
   .cartoon-btn-3d,
   .ui-8d-card,
   .ui-8d-card-spring,
+  .promo-card-frame,
+  .card-8d-gloss,
   .ui-option-tile {
     transition: none !important;
   }

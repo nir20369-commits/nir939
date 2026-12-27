@@ -5,7 +5,7 @@ import { sounds, speakText } from '../services/soundEffects';
 import { recordMissionProgress } from '../services/storage';
 import { AdMobBanner } from '../components/AdMobBanner';
 import { GameHeroBanner } from '../components/GameHeroBanner';
-import scienceLabHeroPromax from '../assets/images/science_lab_hero_promax_1798030796821.jpg';
+import scienceLabHeroPromax from '../assets/images/live_science_bear_lab_8d_1798358838723.jpg';
 import { triggerStarFlight } from '../components/StarRewardOverlay';
 
 interface ScienceLabScreenProps {
@@ -91,7 +91,7 @@ export const ScienceLabScreen: React.FC<ScienceLabScreenProps> = ({
       setBloomClaimed(true);
       sounds.playFanfare();
       confetti({ particleCount: 55, spread: 70, origin: { y: 0.6 } });
-      speakText(`Hooray! Your ${currentPlant.name} bloomed! ${currentPlant.fact}`);
+      speakText(`Wah! Tumhara ${currentPlant.name} khil gaya! ${currentPlant.fact}`);
       onStarEarned(5);
       triggerStarFlight({ amount: 5 });
       recordMissionProgress('puzzles', 1);
@@ -107,14 +107,22 @@ export const ScienceLabScreen: React.FC<ScienceLabScreenProps> = ({
     sounds.playStarPopBurst();
     if (type === 'sun') {
       setSunLevel((v) => Math.min(2, v + 1));
-      speakText('Warm sunshine gives leaves energy to grow!');
+      speakText('Garrm dhoop se pattiyon ko energy milti hai!');
     } else if (type === 'water') {
       setWaterLevel((v) => Math.min(2, v + 1));
-      speakText('Cool water helps the roots grow strong!');
+      speakText('Thanda paani jadon ko majboot banata hai!');
     } else {
       setSoilLevel((v) => Math.min(2, v + 1));
-      speakText('Rich soil gives healthy nutrients!');
+      speakText('Acchi mitti paudhe ko taakat deti hai!');
     }
+  };
+
+  const handleMagicGrow = () => {
+    sounds.playFanfare();
+    setSunLevel(2);
+    setWaterLevel(2);
+    setSoilLevel(2);
+    speakText(`Magic Grow! Dekho ${currentPlant.name} kitna sundar khil gaya!`);
   };
 
   const handleNewSeed = () => {
@@ -124,7 +132,7 @@ export const ScienceLabScreen: React.FC<ScienceLabScreenProps> = ({
     setWaterLevel(0);
     setSoilLevel(0);
     setBloomClaimed(false);
-    speakText('Let us plant a brand new seed!');
+    speakText('Chalo ek naya beej ugayein!');
   };
 
   // --- Tab 2: Sink or Float State ---
@@ -144,14 +152,14 @@ export const ScienceLabScreen: React.FC<ScienceLabScreenProps> = ({
       const reward = nextStreak >= 3 ? 5 : 3;
       sounds.playFanfare();
       confetti({ particleCount: 35, spread: 55, origin: { y: 0.65 } });
-      speakText(`Awesome! ${currentFloatItem.fact}`);
+      speakText(`Shabash! Bilkul sahi! ${currentFloatItem.fact}`);
       onStarEarned(reward);
       triggerStarFlight({ amount: reward });
       recordMissionProgress('puzzles', 1);
     } else {
       setFloatStreak(0);
       sounds.playBloop();
-      speakText(`Good try! ${currentFloatItem.fact}`);
+      speakText(`Koi baat nahi! Suno: ${currentFloatItem.fact}`);
     }
   };
 
@@ -179,7 +187,7 @@ export const ScienceLabScreen: React.FC<ScienceLabScreenProps> = ({
       const reward = nextStreak >= 3 ? 5 : 3;
       sounds.playFanfare();
       confetti({ particleCount: 36, spread: 60, origin: { y: 0.65 } });
-      speakText(`Great sorting! ${currentEcoItem.tip}`);
+      speakText(`Shabash! Sahi bin chuna! ${currentEcoItem.tip}`);
       onStarEarned(reward);
       triggerStarFlight({ amount: reward });
       recordMissionProgress('puzzles', 1);
@@ -187,7 +195,7 @@ export const ScienceLabScreen: React.FC<ScienceLabScreenProps> = ({
       setEcoResult('wrong');
       setEcoStreak(0);
       sounds.playBoing();
-      speakText(`Try another bin for ${currentEcoItem.name}!`);
+      speakText(`Arre nahi! ${currentEcoItem.name} ke liye doosra bin try karo!`);
     }
   };
 
@@ -203,11 +211,11 @@ export const ScienceLabScreen: React.FC<ScienceLabScreenProps> = ({
       <div className="max-w-6xl w-full mx-auto flex flex-col gap-3">
       <GameHeroBanner
         imageSrc={scienceLabHeroPromax}
-        imageAlt="3D smiling baby owl and bunny watering a happy sprout with bubbles and prism"
-        kicker="Eco & Discovery Play"
+        imageAlt="3D smiling baby polar bear with colorful goggles watching a rainbow flower sprout in a treehouse lab"
+        kicker="LIVE 8D SCIENCE LAB"
         title="Nature & Science Lab"
         subtitle="Paudhe ugao, float-sink test karo aur Earth ko green banao!"
-        voiceGuide="Nature and Science Lab! Paudhon ko paani do aur science experiments khelo!"
+        voiceGuide="Nature and Science Lab mein swagat hai! Paudhon ko paani do aur mast science games khelo!"
         borderClassName="border-[#B6E2C4]"
         compact
         rightSlot={
@@ -268,6 +276,12 @@ export const ScienceLabScreen: React.FC<ScienceLabScreenProps> = ({
         <div className="space-y-3">
           {/* Interactive SVG Garden Stage */}
           <div className="bg-gradient-to-b from-sky-200 via-sky-100 to-emerald-100 rounded-3xl p-4 border-4 border-emerald-300 shadow-lg flex flex-col items-center relative overflow-hidden">
+            <img
+              src={scienceLabHeroPromax}
+              alt="Sunny magical treehouse science garden backdrop"
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover opacity-20 pointer-events-none select-none"
+            />
             {/* Sun in sky */}
             <div
               className={`absolute top-3 right-4 transition-transform duration-500 ${
@@ -277,7 +291,7 @@ export const ScienceLabScreen: React.FC<ScienceLabScreenProps> = ({
               <span className="text-4xl">☀️</span>
             </div>
 
-            <span className="text-xs font-black text-emerald-900 bg-white/85 px-3 py-1 rounded-full border border-emerald-200 mb-2">
+            <span className="relative z-10 text-xs font-black text-emerald-900 bg-white/95 px-3 py-1 rounded-full border border-emerald-200 mb-2">
               {currentPlant.name} • Stage {growthStage + 1} / 4
             </span>
 
@@ -342,42 +356,52 @@ export const ScienceLabScreen: React.FC<ScienceLabScreenProps> = ({
 
           {/* Care Buttons */}
           {growthStage < 3 ? (
-            <div className="grid grid-cols-3 gap-2">
+            <div className="space-y-2">
+              <div className="grid grid-cols-3 gap-2">
+                <button
+                  onClick={() => handleFeedPlant('sun')}
+                  disabled={sunLevel >= 2}
+                  className={`cartoon-btn-3d py-3 px-2 rounded-2xl font-black text-xs border-b-4 flex flex-col items-center gap-1 cursor-pointer ${
+                    sunLevel >= 2
+                      ? 'bg-slate-200 text-slate-400 border-slate-300'
+                      : 'bg-amber-400 hover:bg-amber-500 text-amber-950 border-amber-600'
+                  }`}
+                >
+                  <Sun className="w-5 h-5" />
+                  <span>Give Sun</span>
+                </button>
+                <button
+                  onClick={() => handleFeedPlant('water')}
+                  disabled={waterLevel >= 2}
+                  className={`cartoon-btn-3d py-3 px-2 rounded-2xl font-black text-xs border-b-4 flex flex-col items-center gap-1 cursor-pointer ${
+                    waterLevel >= 2
+                      ? 'bg-slate-200 text-slate-400 border-slate-300'
+                      : 'bg-sky-500 hover:bg-sky-600 text-white border-sky-700'
+                  }`}
+                >
+                  <Droplets className="w-5 h-5" />
+                  <span>Pour Water</span>
+                </button>
+                <button
+                  onClick={() => handleFeedPlant('soil')}
+                  disabled={soilLevel >= 2}
+                  className={`cartoon-btn-3d py-3 px-2 rounded-2xl font-black text-xs border-b-4 flex flex-col items-center gap-1 cursor-pointer ${
+                    soilLevel >= 2
+                      ? 'bg-slate-200 text-slate-400 border-slate-300'
+                      : 'bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-700'
+                  }`}
+                >
+                  <Sparkles className="w-5 h-5" />
+                  <span>Add Soil</span>
+                </button>
+              </div>
               <button
-                onClick={() => handleFeedPlant('sun')}
-                disabled={sunLevel >= 2}
-                className={`cartoon-btn-3d py-3 px-2 rounded-2xl font-black text-xs border-b-4 flex flex-col items-center gap-1 cursor-pointer ${
-                  sunLevel >= 2
-                    ? 'bg-slate-200 text-slate-400 border-slate-300'
-                    : 'bg-amber-400 hover:bg-amber-500 text-amber-950 border-amber-600'
-                }`}
+                type="button"
+                onClick={handleMagicGrow}
+                className="cartoon-btn-3d w-full py-2.5 rounded-2xl bg-gradient-to-r from-fuchsia-500 to-amber-500 text-white font-black text-xs border-b-4 border-fuchsia-700 flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Sun className="w-5 h-5" />
-                <span>Give Sun</span>
-              </button>
-              <button
-                onClick={() => handleFeedPlant('water')}
-                disabled={waterLevel >= 2}
-                className={`cartoon-btn-3d py-3 px-2 rounded-2xl font-black text-xs border-b-4 flex flex-col items-center gap-1 cursor-pointer ${
-                  waterLevel >= 2
-                    ? 'bg-slate-200 text-slate-400 border-slate-300'
-                    : 'bg-sky-500 hover:bg-sky-600 text-white border-sky-700'
-                }`}
-              >
-                <Droplets className="w-5 h-5" />
-                <span>Pour Water</span>
-              </button>
-              <button
-                onClick={() => handleFeedPlant('soil')}
-                disabled={soilLevel >= 2}
-                className={`cartoon-btn-3d py-3 px-2 rounded-2xl font-black text-xs border-b-4 flex flex-col items-center gap-1 cursor-pointer ${
-                  soilLevel >= 2
-                    ? 'bg-slate-200 text-slate-400 border-slate-300'
-                    : 'bg-emerald-500 hover:bg-emerald-600 text-white border-emerald-700'
-                }`}
-              >
-                <Sparkles className="w-5 h-5" />
-                <span>Add Soil</span>
+                <Sparkles className="w-4 h-4" />
+                <span>Magic Grow!</span>
               </button>
             </div>
           ) : (

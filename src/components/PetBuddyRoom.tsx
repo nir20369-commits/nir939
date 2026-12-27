@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
 import confetti from 'canvas-confetti';
-import { Heart, Sparkles, Utensils, Shirt, Check, Palette, X } from 'lucide-react';
+import { Heart, Sparkles, Utensils, Shirt, Check, Palette, X, Wand2 } from 'lucide-react';
 import { PetCharacterId, SavedArtwork, UserProgress } from '../types';
 import {
   PET_CHARACTERS,
@@ -16,204 +16,13 @@ import {
 } from '../services/storage';
 import { sounds, speakText } from '../services/soundEffects';
 import { BOUNCY_CARD_SPRING, BOUNCY_TAP_SPRING } from './SpringMotion';
+import { LayeredCartoonPet } from './LayeredCartoonPet';
+import { PetAvatarCustomizerModal } from './PetAvatarCustomizerModal';
 
 interface PetBuddyRoomProps {
   progress: UserProgress;
   onUpdateProgress: (newProgress: UserProgress) => void;
 }
-
-const LayeredCartoonPet: React.FC<{
-  petId: PetCharacterId;
-  hatId: string | null;
-  outfitId: string | null;
-  glassesId: string | null;
-  isChewing: boolean;
-}> = ({ petId, hatId, outfitId, glassesId, isChewing }) => {
-  const palette: Record<
-    PetCharacterId,
-    { body: string; belly: string; ear: string; accent: string }
-  > = {
-    lion: { body: '#FBBF24', belly: '#FEF3C7', ear: '#D97706', accent: '#B45309' },
-    bunny: { body: '#F9A8D4', belly: '#FFF1F2', ear: '#F472B6', accent: '#DB2777' },
-    dino: { body: '#34D399', belly: '#D1FAE5', ear: '#059669', accent: '#047857' },
-    unicorn: { body: '#DDD6FE', belly: '#FAF5FF', ear: '#A78BFA', accent: '#7C3AED' },
-    puppy: { body: '#D97706', belly: '#FEF3C7', ear: '#92400E', accent: '#0284C7' },
-    panda: { body: '#F8FAFC', belly: '#E2E8F0', ear: '#1E293B', accent: '#10B981' },
-  };
-  const c = palette[petId] || palette.lion;
-
-  return (
-    <svg viewBox="0 0 180 190" className="w-44 h-44 sm:w-52 sm:h-52 drop-shadow-md select-none">
-      {/* Superhero Cape (renders behind body if equipped) */}
-      {outfitId === 'hero_cape' && (
-        <path
-          d="M 48 110 Q 18 145 28 176 Q 90 166 152 176 Q 162 145 132 110 Z"
-          fill="#EF4444"
-          stroke="#991B1B"
-          strokeWidth="3"
-        />
-      )}
-
-      {/* Animal Ears / Mane / Unicorn Horn */}
-      {petId === 'lion' && (
-        <g>
-          <circle cx="90" cy="76" r="46" fill={c.accent} />
-          {[0, 45, 90, 135, 180, 225, 270, 315].map((deg) => {
-            const rad = (deg * Math.PI) / 180;
-            return (
-              <circle
-                key={deg}
-                cx={90 + Math.cos(rad) * 40}
-                cy={76 + Math.sin(rad) * 40}
-                r="13"
-                fill={c.ear}
-              />
-            );
-          })}
-        </g>
-      )}
-      {petId === 'bunny' && (
-        <g>
-          <ellipse cx="64" cy="34" rx="12" ry="30" transform="rotate(-10 64 34)" fill={c.body} />
-          <ellipse cx="116" cy="34" rx="12" ry="30" transform="rotate(10 116 34)" fill={c.body} />
-          <ellipse cx="64" cy="34" rx="6" ry="20" transform="rotate(-10 64 34)" fill={c.belly} />
-          <ellipse cx="116" cy="34" rx="6" ry="20" transform="rotate(10 116 34)" fill={c.belly} />
-        </g>
-      )}
-      {petId === 'unicorn' && (
-        <g>
-          <polygon points="50,55 44,24 68,42" fill={c.body} />
-          <polygon points="130,55 136,24 112,42" fill={c.body} />
-          <polygon points="82,42 90,10 98,42" fill="#FACC15" stroke="#D97706" strokeWidth="2" />
-        </g>
-      )}
-      {petId === 'puppy' && (
-        <g>
-          <ellipse cx="44" cy="82" rx="14" ry="28" transform="rotate(14 44 82)" fill={c.ear} />
-          <ellipse cx="136" cy="82" rx="14" ry="28" transform="rotate(-14 136 82)" fill={c.ear} />
-        </g>
-      )}
-      {(petId === 'panda' || petId === 'dino') && (
-        <g>
-          <circle cx="54" cy="44" r="15" fill={c.ear} />
-          <circle cx="126" cy="44" r="15" fill={c.ear} />
-        </g>
-      )}
-
-      {/* Plump Body */}
-      <ellipse
-        cx="90"
-        cy="138"
-        rx="42"
-        ry="36"
-        fill={c.body}
-        stroke={petId === 'panda' ? '#334155' : 'none'}
-        strokeWidth="2.5"
-      />
-      <ellipse cx="90" cy="142" rx="25" ry="24" fill={c.belly} />
-      {/* Little Paws */}
-      <ellipse cx="64" cy="168" rx="14" ry="9" fill={petId === 'panda' ? '#1E293B' : c.body} />
-      <ellipse cx="116" cy="168" rx="14" ry="9" fill={petId === 'panda' ? '#1E293B' : c.body} />
-
-      {/* Cute Round Head */}
-      <circle
-        cx="90"
-        cy="78"
-        r="38"
-        fill={c.body}
-        stroke={petId === 'panda' ? '#334155' : 'none'}
-        strokeWidth="2.5"
-      />
-
-      {/* Panda Eye Patches */}
-      {petId === 'panda' && (
-        <g>
-          <ellipse cx="73" cy="73" rx="10" ry="12" transform="rotate(-12 73 73)" fill="#1E293B" />
-          <ellipse cx="107" cy="73" rx="10" ry="12" transform="rotate(12 107 73)" fill="#1E293B" />
-        </g>
-      )}
-
-      {/* Muzzle / Cheeks */}
-      <ellipse cx="90" cy="91" rx="20" ry="14" fill={c.belly} />
-      <ellipse cx="62" cy="85" rx="7" ry="4" fill="#FDA4AF" opacity="0.7" />
-      <ellipse cx="118" cy="85" rx="7" ry="4" fill="#FDA4AF" opacity="0.7" />
-
-      {/* Expressive Shiny Eyes */}
-      <circle cx="74" cy="73" r="6" fill={petId === 'panda' ? '#FFFFFF' : '#1E293B'} />
-      <circle cx="106" cy="73" r="6" fill={petId === 'panda' ? '#FFFFFF' : '#1E293B'} />
-      <circle cx="72" cy="71" r="2.2" fill={petId === 'panda' ? '#1E293B' : '#FFFFFF'} />
-      <circle cx="104" cy="71" r="2.2" fill={petId === 'panda' ? '#1E293B' : '#FFFFFF'} />
-
-      {/* Cute Nose & Happy Mouth */}
-      <ellipse cx="90" cy="84" rx="6" ry="4" fill="#1E293B" />
-      {isChewing ? (
-        <circle cx="90" cy="96" r="7" fill="#FB7185" stroke="#881337" strokeWidth="2" />
-      ) : (
-        <path
-          d="M 80 93 Q 90 101 100 93"
-          fill="none"
-          stroke="#1E293B"
-          strokeWidth="3"
-          strokeLinecap="round"
-        />
-      )}
-
-      {/* Equipped Glasses Overlay */}
-      {glassesId === 'star_shades' && (
-        <g>
-          <rect x="57" y="63" width="28" height="18" rx="6" fill="#0F172A" stroke="#FACC15" strokeWidth="2.5" />
-          <rect x="95" y="63" width="28" height="18" rx="6" fill="#0F172A" stroke="#FACC15" strokeWidth="2.5" />
-          <line x1="85" y1="71" x2="95" y2="71" stroke="#FACC15" strokeWidth="3" />
-        </g>
-      )}
-      {glassesId === 'flower_glasses' && (
-        <g>
-          <circle cx="73" cy="73" r="12" fill="rgba(56,189,248,0.2)" stroke="#EC4899" strokeWidth="3" />
-          <circle cx="107" cy="73" r="12" fill="rgba(56,189,248,0.2)" stroke="#EC4899" strokeWidth="3" />
-          <line x1="85" y1="73" x2="95" y2="73" stroke="#EC4899" strokeWidth="3" />
-        </g>
-      )}
-
-      {/* Equipped Outfit Collar Overlay */}
-      {outfitId === 'bowtie_red' && (
-        <g transform="translate(90,113)">
-          <polygon points="0,0 -14,-8 -14,8" fill="#EF4444" stroke="#991B1B" strokeWidth="1.5" />
-          <polygon points="0,0 14,-8 14,8" fill="#EF4444" stroke="#991B1B" strokeWidth="1.5" />
-          <circle cx="0" cy="0" r="4.5" fill="#FCA5A5" stroke="#991B1B" strokeWidth="1.5" />
-        </g>
-      )}
-      {outfitId === 'scarf_warm' && (
-        <g>
-          <path d="M 62 110 Q 90 124 118 110" fill="none" stroke="#38BDF8" strokeWidth="11" strokeLinecap="round" />
-          <path d="M 62 110 Q 90 124 118 110" fill="none" stroke="#FACC15" strokeWidth="4" strokeLinecap="round" />
-          <rect x="98" y="114" width="12" height="24" rx="4" fill="#38BDF8" />
-        </g>
-      )}
-
-      {/* Equipped Hats Overlay */}
-      {hatId === 'crown' && (
-        <g transform="translate(65,18)">
-          <polygon points="0,24 6,4 18,16 25,0 32,16 44,4 50,24" fill="#FACC15" stroke="#B45309" strokeWidth="2.5" strokeLinejoin="round" />
-          <circle cx="25" cy="14" r="3.5" fill="#EF4444" />
-        </g>
-      )}
-      {hatId === 'party_cap' && (
-        <g transform="translate(68,12)">
-          <polygon points="22,0 0,32 44,32" fill="#EC4899" stroke="#9D174D" strokeWidth="2" />
-          <circle cx="22" cy="0" r="6" fill="#FACC15" />
-          <line x1="10" y1="22" x2="34" y2="22" stroke="#FDE047" strokeWidth="4" />
-        </g>
-      )}
-      {hatId === 'wizard_hat' && (
-        <g transform="translate(56,8)">
-          <ellipse cx="34" cy="34" rx="32" ry="7" fill="#6D28D9" stroke="#4C1D95" strokeWidth="2" />
-          <polygon points="34,0 14,34 54,34" fill="#7C3AED" stroke="#4C1D95" strokeWidth="2" />
-          <text x="34" y="26" textAnchor="middle" fontSize="13">⭐</text>
-        </g>
-      )}
-    </svg>
-  );
-};
 
 export const PetBuddyRoom: React.FC<PetBuddyRoomProps> = ({
   progress,
@@ -228,6 +37,7 @@ export const PetBuddyRoom: React.FC<PetBuddyRoomProps> = ({
   const [wallArt, setWallArt] = useState(() => getPetRoomArtwork());
   const [savedArts, setSavedArts] = useState<SavedArtwork[]>(() => getSavedArtworks().slice(0, 6));
   const [previewWallModal, setPreviewWallModal] = useState(false);
+  const [isCustomizerOpen, setIsCustomizerOpen] = useState(false);
 
   // Keep Pet Buddy wall frame always synced with the child's latest saved coloring pages
   useEffect(() => {
@@ -367,7 +177,7 @@ export const PetBuddyRoom: React.FC<PetBuddyRoomProps> = ({
           ))}
 
           {/* Framed Coloring Masterpiece Hanging on the Pet Buddy Room Wall */}
-          {wallArt && (
+          {wallArt && wallArt.dataUrl && (
             <button
               type="button"
               onClick={(e) => {
@@ -489,11 +299,15 @@ export const PetBuddyRoom: React.FC<PetBuddyRoomProps> = ({
                       isHung ? 'border-amber-500 ring-2 ring-amber-300' : 'border-slate-200 hover:border-amber-300'
                     }`}
                   >
-                    <img
-                      src={art.dataUrl}
-                      alt={art.title}
-                      className="w-full h-full object-contain"
-                    />
+                    {art.dataUrl ? (
+                      <img
+                        src={art.dataUrl}
+                        alt={art.title}
+                        className="w-full h-full object-contain"
+                      />
+                    ) : (
+                      <span className="text-xl flex items-center justify-center w-full h-full">🎨</span>
+                    )}
                   </button>
                 );
               })}
@@ -518,14 +332,14 @@ export const PetBuddyRoom: React.FC<PetBuddyRoomProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-1.5 bg-slate-100 p-1.5 rounded-2xl shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1.5 rounded-2xl shrink-0">
             <button
               type="button"
               onClick={() => {
                 sounds.playTap();
                 setSubMode('feed');
               }}
-              className={`min-h-[48px] px-4 py-2 rounded-xl text-sm font-black flex items-center gap-2 cursor-pointer whitespace-nowrap transition-colors ${
+              className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
                 subMode === 'feed'
                   ? 'bg-emerald-500 text-white shadow-sm'
                   : 'text-slate-700 hover:text-slate-950'
@@ -540,7 +354,7 @@ export const PetBuddyRoom: React.FC<PetBuddyRoomProps> = ({
                 sounds.playTap();
                 setSubMode('dress');
               }}
-              className={`min-h-[48px] px-4 py-2 rounded-xl text-sm font-black flex items-center gap-2 cursor-pointer whitespace-nowrap transition-colors ${
+              className={`min-h-[44px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black flex items-center gap-1.5 cursor-pointer whitespace-nowrap transition-colors ${
                 subMode === 'dress'
                   ? 'bg-indigo-500 text-white shadow-sm'
                   : 'text-slate-700 hover:text-slate-950'
@@ -548,6 +362,17 @@ export const PetBuddyRoom: React.FC<PetBuddyRoomProps> = ({
             >
               <Shirt className="w-4 h-4" />
               <span>Dress Up</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                sounds.playPop();
+                setIsCustomizerOpen(true);
+              }}
+              className="min-h-[44px] px-3.5 py-2 rounded-xl text-xs sm:text-sm font-black bg-gradient-to-r from-violet-500 to-indigo-600 text-white shadow-sm flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <Wand2 className="w-4 h-4" />
+              <span>Customizer</span>
             </button>
           </div>
         </div>
@@ -689,11 +514,15 @@ export const PetBuddyRoom: React.FC<PetBuddyRoomProps> = ({
               </button>
             </div>
             <div className="rounded-2xl border-4 border-amber-300 bg-white p-2 overflow-hidden shadow-inner">
-              <img
-                src={wallArt.dataUrl}
-                alt={`Framed artwork: ${wallArt.title}`}
-                className="w-full aspect-square object-contain"
-              />
+              {wallArt.dataUrl ? (
+                <img
+                  src={wallArt.dataUrl}
+                  alt={`Framed artwork: ${wallArt.title}`}
+                  className="w-full aspect-square object-contain"
+                />
+              ) : (
+                <div className="w-full aspect-square flex items-center justify-center text-6xl">🎨</div>
+              )}
             </div>
             <button
               type="button"
@@ -705,6 +534,13 @@ export const PetBuddyRoom: React.FC<PetBuddyRoomProps> = ({
           </motion.div>
         </div>
       )}
+
+      <PetAvatarCustomizerModal
+        isOpen={isCustomizerOpen}
+        onClose={() => setIsCustomizerOpen(false)}
+        progress={progress}
+        onProgressUpdate={onUpdateProgress}
+      />
     </div>
   );
 };

@@ -5,6 +5,7 @@ import { sounds, speakText } from '../services/soundEffects';
 import { AppSettings } from '../types';
 import { getChildAvatarById } from '../data/childAvatars';
 import splash8dHero from '../assets/images/ui_8d_splash_hero_1797424018653.jpg';
+import liveMagicKingdomBg from '../assets/images/live_magic_kingdom_bg_1798196964014.jpg';
 import { BOUNCY_CARD_SPRING, BOUNCY_TAP_SPRING } from '../components/SpringMotion';
 import { AdMobBanner } from '../components/AdMobBanner';
 
@@ -42,10 +43,26 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
   };
 
   return (
-    <div className="flex-1 min-h-[100dvh] w-full flex flex-col items-center justify-center px-4 py-6 sm:p-8 bg-gradient-to-b from-[#DCEEFF] via-[#F5F8FF] to-[#EFE9FF] select-none overflow-hidden text-center relative">
-      {/* Soft Ambient Background Shapes */}
-      <div className="pointer-events-none absolute -top-24 -left-24 w-72 h-72 rounded-full bg-[#4C91E8]/15" />
-      <div className="pointer-events-none absolute -bottom-24 -right-24 w-80 h-80 rounded-full bg-[#9274E8]/15" />
+    <div className="flex-1 min-h-[100dvh] w-full flex flex-col items-center justify-center px-4 py-6 sm:p-8 bg-gradient-to-b from-[#9ADBFF] via-[#DCF2FF] to-[#FDE4F2] select-none overflow-hidden text-center relative">
+      {/* Live Ultra-HD Magical Rainbow Kingdom Backdrop — crisp native resolution */}
+      <img
+        src={liveMagicKingdomBg}
+        alt=""
+        aria-hidden="true"
+        referrerPolicy="no-referrer"
+        className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-white/10 via-white/18 to-white/26"
+      />
+      {/* Twinkling Corner Sparkles */}
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="#FFE97D" className="pointer-events-none absolute top-10 left-6 w-6 h-6 magic-sparkle-twinkle">
+        <path d="M12 1.5C12.7 7.6 16.4 11.3 22.5 12C16.4 12.7 12.7 16.4 12 22.5C11.3 16.4 7.6 12.7 1.5 12C7.6 11.3 11.3 7.6 12 1.5Z" />
+      </svg>
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="#FFFFFF" style={{ animationDelay: '1.1s' }} className="pointer-events-none absolute top-16 right-8 w-5 h-5 magic-sparkle-twinkle">
+        <path d="M12 1.5C12.7 7.6 16.4 11.3 22.5 12C16.4 12.7 12.7 16.4 12 22.5C11.3 16.4 7.6 12.7 1.5 12C7.6 11.3 11.3 7.6 12 1.5Z" />
+      </svg>
 
       <div className="relative z-10 w-full max-w-lg mx-auto flex flex-col items-center gap-5 sm:gap-6">
         {/* Clean Eyebrow */}
@@ -53,10 +70,10 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
           initial={{ opacity: 0, y: -12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={BOUNCY_CARD_SPRING}
-          className="inline-flex items-center gap-2 bg-white text-[#263650] font-bold text-xs sm:text-sm px-4 py-2 rounded-full shadow-xs border border-[#DCE6F7]"
+          className="inline-flex items-center gap-2 bg-white text-[#111F38] font-extrabold text-xs sm:text-sm px-4 py-2 rounded-full shadow-sm border-2 border-[#D0E0F7]"
         >
           <span className="text-base">{avatar.emoji}</span>
-          <span>Ages 2–8 · Ultra-HD 3D Cartoon World</span>
+          <span>Ages 2–8 · 3D Cartoon World</span>
         </motion.div>
 
         {/* Crisp 3D Cartoon Hero Showcase */}
@@ -66,13 +83,13 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
           transition={{ ...BOUNCY_CARD_SPRING, delay: 0.05 }}
           className="relative w-full group"
         >
-          <div className="w-full max-w-[440px] mx-auto aspect-[16/10] rounded-[28px] overflow-hidden shadow-[0_20px_44px_-12px_rgba(38,54,80,0.22),0_6px_0_rgba(255,255,255,0.9)] border-4 border-white bg-gradient-to-tr from-[#4C91E8] to-[#9274E8] flex items-center justify-center relative">
+          <div className="w-full max-w-[440px] mx-auto aspect-[16/10] rounded-[28px] overflow-hidden shadow-[0_20px_44px_-12px_rgba(20,48,98,0.26),0_5px_0_rgba(255,255,255,0.95)] border-4 border-white bg-gradient-to-tr from-[#3B82F6] to-[#7C5CE6] flex items-center justify-center relative">
             {!imgFailed ? (
               <img
                 src={splash8dHero}
                 alt="3D cartoon lion cub, baby dinosaur holding a golden star, and bunny painting a rainbow"
                 referrerPolicy="no-referrer"
-                className="w-full h-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+                className="w-full h-full object-cover object-center contrast-[1.04] saturate-[1.06] transition-transform duration-500 group-hover:scale-[1.03]"
                 onError={() => setImgFailed(true)}
               />
             ) : (
@@ -87,20 +104,19 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
                 </span>
               </div>
             )}
-            <div className="ui-8d-gloss absolute inset-0 pointer-events-none" />
           </div>
 
           <motion.div
             animate={{ y: [0, -6, 0] }}
             transition={{ repeat: Infinity, duration: 3, ease: 'easeInOut' }}
-            className="absolute -top-3 right-2 sm:right-5 w-12 h-12 bg-gradient-to-b from-[#FFE5A5] to-[#F59E0B] rounded-[16px] border-2 border-white shadow-[0_6px_14px_rgba(38,54,80,0.2)] flex items-center justify-center text-xl"
+            className="absolute -top-3 right-2 sm:right-5 w-12 h-12 bg-gradient-to-b from-[#FFE5A5] to-[#F59E0B] rounded-[16px] border-2 border-white shadow-[0_6px_14px_rgba(20,48,98,0.22)] flex items-center justify-center text-xl"
           >
             ⭐
           </motion.div>
           <motion.div
             animate={{ y: [0, 6, 0] }}
             transition={{ repeat: Infinity, duration: 3.3, ease: 'easeInOut' }}
-            className="absolute -bottom-3 left-2 sm:left-5 w-12 h-12 bg-gradient-to-b from-[#FCE8DE] to-[#E57B52] rounded-[16px] border-2 border-white shadow-[0_6px_14px_rgba(38,54,80,0.2)] flex items-center justify-center text-xl"
+            className="absolute -bottom-3 left-2 sm:left-5 w-12 h-12 bg-gradient-to-b from-[#FCE8DE] to-[#E57B52] rounded-[16px] border-2 border-white shadow-[0_6px_14px_rgba(20,48,98,0.22)] flex items-center justify-center text-xl"
           >
             🎨
           </motion.div>
@@ -113,11 +129,13 @@ export const SplashScreen: React.FC<SplashScreenProps> = ({
           transition={{ ...BOUNCY_CARD_SPRING, delay: 0.12 }}
           className="space-y-2"
         >
-          <h1 className="text-3xl sm:text-5xl font-extrabold text-[#263650] tracking-tight leading-[1.1] [text-wrap:balance]">
-            Kids Studio
-            <span className="block text-[#4C91E8] mt-1">Play, Color &amp; Learn</span>
+          <h1 className="text-3xl sm:text-5xl font-extrabold text-[#111F38] tracking-tight leading-[1.1] [text-wrap:balance]">
+            Kids Coloring &amp;
+            <span className="block text-[#2563EB] mt-1">
+              Learning Games
+            </span>
           </h1>
-          <p className="text-sm sm:text-base font-semibold text-[#77859A] pt-1">
+          <p className="text-sm sm:text-base font-extrabold text-[#2B3F60] pt-1">
             265 Coloring Pages · ABC · Numbers · Hindi · Puzzles
           </p>
         </motion.div>
