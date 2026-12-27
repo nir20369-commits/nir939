@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.webkit.PermissionRequest
 import android.webkit.WebChromeClient
@@ -51,11 +52,14 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         WindowCompat.setDecorFitsSystemWindows(window, true)
-        window.statusBarColor = Color.parseColor("#CFE8FF")
-        window.navigationBarColor = Color.parseColor("#EBF5FA")
+        applySystemBarColors()
         WindowInsetsControllerCompat(window, window.decorView).apply {
             isAppearanceLightStatusBars = true
             isAppearanceLightNavigationBars = true
+        }
+
+        if (BuildConfig.DEBUG) {
+            WebView.setWebContentsDebuggingEnabled(true)
         }
 
         val assetLoader = WebViewAssetLoader.Builder()
@@ -67,8 +71,7 @@ class MainActivity : ComponentActivity() {
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
-                databaseEnabled = true
-                allowFileAccess = true
+                allowFileAccess = false
                 allowContentAccess = true
                 mediaPlaybackRequiresUserGesture = false
                 useWideViewPort = true
@@ -76,8 +79,18 @@ class MainActivity : ComponentActivity() {
                 builtInZoomControls = false
                 displayZoomControls = false
                 setSupportZoom(false)
+                // Lock text zoom so Android accessibility font size never breaks pixel-exact cartoon cards
+                textZoom = 100
                 cacheMode = WebSettings.LOAD_DEFAULT
                 mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            }
+
+            // Clear stale WebView cache automatically whenever APK versionCode bumps
+            val prefs = getSharedPreferences("kids_studio_host", MODE_PRIVATE)
+            val lastVersion = prefs.getInt("last_version_code", -1)
+            if (lastVersion != BuildConfig.VERSION_CODE) {
+                clearCache(false)
+                prefs.edit().putInt("last_version_code", BuildConfig.VERSION_CODE).apply()
             }
 
             webViewClient = object : WebViewClient() {
@@ -85,7 +98,16 @@ class MainActivity : ComponentActivity() {
                     view: WebView,
                     request: WebResourceRequest
                 ): WebResourceResponse? {
-                    return assetLoader.shouldInterceptRequest(request.url)
+                    val response = assetLoader.shouldInterceptRequest(request.url)
+                    val path = request.url.path ?: return response
+                    if (response != null && path.endsWith(".webmanifest")) {
+                        return WebResourceResponse(
+                            "application/manifest+json",
+                            "UTF-8",
+                            response.data
+                        )
+                    }
+                    return response
                 }
 
                 override fun shouldOverrideUrlLoading(
@@ -136,6 +158,14 @@ class MainActivity : ComponentActivity() {
             webView.restoreState(savedInstanceState)
         } else {
             webView.loadUrl("https://appassets.androidplatform.net/assets/www/index.html")
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun applySystemBarColors() {
+        if (Build.VERSION.SDK_INT < 35) {
+            window.statusBarColor = Color.parseColor("#CFE8FF")
+            window.navigationBarColor = Color.parseColor("#EBF5FA")
         }
     }
 
