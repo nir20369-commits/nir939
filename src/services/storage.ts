@@ -336,6 +336,7 @@ const DEFAULT_CHECK_IN: DailyCheckInState = {
 const DEFAULT_SETTINGS: AppSettings = {
   sfxVolume: 0.8,
   musicVolume: 0.3,
+  speechVolume: 0.9,
   isMuted: false,
   speechEnabled: true,
   speechPitch: 1.04,
@@ -1014,11 +1015,11 @@ export function claimDailyCheckInReward(): {
   const today = getLocalDateKey();
   recordCalendarLoginDate(today);
 
-  if (current.dailyCheckIn?.lastClaimDate === today || current.dailyCheckIn?.claimedToday) {
+  if (current.dailyCheckIn?.lastClaimDate === today) {
     return {
       progress: current,
       rewardStars: 0,
-      streak: Math.max(current.dailyStreak || 1, current.dailyCheckIn?.streakDays || 1),
+      streak: Math.max(1, current.dailyCheckIn?.streakDays || current.dailyStreak || 1),
     };
   }
 
@@ -1028,14 +1029,15 @@ export function claimDailyCheckInReward(): {
   if (lastDate) {
     const diffDays = diffCalendarDays(lastDate, today);
     if (diffDays === 1) {
-      claimStreak = claimStreak + 1;
+      claimStreak = Math.max(1, claimStreak) + 1;
     } else if (diffDays === 0) {
       return { progress: current, rewardStars: 0, streak: Math.max(1, claimStreak) };
     } else {
-      claimStreak = Math.max(1, current.dailyStreak || 1);
+      // Missed one or more days: restart streak at Day 1
+      claimStreak = 1;
     }
   } else {
-    claimStreak = Math.max(1, current.dailyStreak || 1);
+    claimStreak = 1;
   }
 
   const daySlot = ((claimStreak - 1) % DAILY_STREAK_REWARDS.length) + 1;
@@ -1067,7 +1069,7 @@ export function claimDailyCheckInReward(): {
 
   const updatedProgress: UserProgress = {
     ...current,
-    dailyStreak: Math.max(current.dailyStreak || 1, claimStreak),
+    dailyStreak: claimStreak,
     lastActiveDate: today,
     totalStars: current.totalStars + rewardStars,
     unlockedStickers: nextStickers,
@@ -1101,19 +1103,21 @@ export function getCurrentDailyStreakSlot(progress: UserProgress): {
   rewardConfig: (typeof DAILY_STREAK_REWARDS)[number];
 } {
   const today = getLocalDateKey();
-  const claimedToday = Boolean(
-    progress.dailyCheckIn?.claimedToday || progress.dailyCheckIn?.lastClaimDate === today
-  );
+  const claimedToday = Boolean(progress.dailyCheckIn?.lastClaimDate === today);
   const lastClaimDate = progress.dailyCheckIn?.lastClaimDate;
-  let nextStreak = Math.max(progress.dailyStreak || 1, progress.dailyCheckIn?.streakDays || 0);
+  let nextStreak = Math.max(1, progress.dailyCheckIn?.streakDays || progress.dailyStreak || 1);
 
   if (!claimedToday && lastClaimDate) {
     const diff = diffCalendarDays(lastClaimDate, today);
     if (diff === 1) {
-      nextStreak = (progress.dailyCheckIn?.streakDays || 0) + 1;
+      nextStreak = Math.max(1, progress.dailyCheckIn?.streakDays || 0) + 1;
+    } else if (diff > 1) {
+      nextStreak = 1;
     }
+  } else if (!claimedToday && !lastClaimDate) {
+    nextStreak = 1;
   } else if (claimedToday) {
-    nextStreak = Math.max(progress.dailyCheckIn?.streakDays || 1, progress.dailyStreak || 1);
+    nextStreak = Math.max(1, progress.dailyCheckIn?.streakDays || progress.dailyStreak || 1);
   }
 
   const cycleDay = ((Math.max(1, nextStreak) - 1) % DAILY_STREAK_REWARDS.length) + 1;

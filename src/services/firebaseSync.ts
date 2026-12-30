@@ -155,6 +155,7 @@ export async function syncSettingsToCloud(uid: string, settings: AppSettings): P
       speechEnabled: Boolean(settings.speechEnabled),
       sfxVolume: clampFloat(settings.sfxVolume ?? 0.8, 0, 1),
       musicVolume: clampFloat(settings.musicVolume ?? 0.3, 0, 1),
+      speechVolume: clampFloat(settings.speechVolume ?? 0.9, 0, 1),
       streakAnimationEnabled: settings.streakAnimationEnabled !== false,
       showDailyStreak: settings.showDailyStreak !== false,
       parentPinEnabled: Boolean(settings.parentPinEnabled),

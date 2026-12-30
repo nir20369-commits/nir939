@@ -163,6 +163,9 @@ export const FirebaseProvider: React.FC<FirebaseProviderProps> = ({
                 ? data.screenTimeLimitMinutes
                 : local.screenTimeLimitMinutes,
             isMuted: typeof data.isMuted === 'boolean' ? data.isMuted : local.isMuted,
+            sfxVolume: typeof data.sfxVolume === 'number' ? data.sfxVolume : local.sfxVolume,
+            musicVolume: typeof data.musicVolume === 'number' ? data.musicVolume : local.musicVolume,
+            speechVolume: typeof data.speechVolume === 'number' ? data.speechVolume : local.speechVolume,
             speechEnabled:
               typeof data.speechEnabled === 'boolean' ? data.speechEnabled : local.speechEnabled,
             streakAnimationEnabled:

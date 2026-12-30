@@ -23,6 +23,7 @@ export const LANG_LOCALE_MAP: Record<string, string> = {
 
 let currentAppSpeechLanguage = "en";
 let globalSfxVolume = 0.85;
+let globalSpeechVolume = 0.9;
 let globalIsMuted = false;
 let globalSpeechEnabled = true;
 let globalSpeechPitch = 1.04;
@@ -30,11 +31,14 @@ let globalSpeechRate = 0.94;
 
 if (typeof window !== 'undefined') {
   try {
-    const rawSettings = localStorage.getItem('kids_coloring_settings_v1');
+    const rawSettings =
+      localStorage.getItem('kids_game_settings_v2') ||
+      localStorage.getItem('kids_coloring_settings_v1');
     if (rawSettings) {
       const parsed = JSON.parse(rawSettings);
       if (parsed.language) currentAppSpeechLanguage = parsed.language;
       if (typeof parsed.sfxVolume === 'number') globalSfxVolume = Math.max(0, Math.min(1, parsed.sfxVolume));
+      if (typeof parsed.speechVolume === 'number') globalSpeechVolume = Math.max(0, Math.min(1, parsed.speechVolume));
       if (typeof parsed.isMuted === 'boolean') globalIsMuted = parsed.isMuted;
       if (typeof parsed.speechEnabled === 'boolean') globalSpeechEnabled = parsed.speechEnabled;
       if (typeof parsed.speechPitch === 'number') globalSpeechPitch = parsed.speechPitch;
@@ -52,6 +56,7 @@ export function setGlobalSpeechLanguage(lang: string) {
 export function setGlobalAudioSettings(cfg: {
   language?: string;
   sfxVolume?: number;
+  speechVolume?: number;
   isMuted?: boolean;
   speechEnabled?: boolean;
   speechPitch?: number;
@@ -59,6 +64,7 @@ export function setGlobalAudioSettings(cfg: {
 }) {
   if (cfg.language) currentAppSpeechLanguage = cfg.language;
   if (typeof cfg.sfxVolume === 'number') globalSfxVolume = Math.max(0, Math.min(1, cfg.sfxVolume));
+  if (typeof cfg.speechVolume === 'number') globalSpeechVolume = Math.max(0, Math.min(1, cfg.speechVolume));
   if (typeof cfg.isMuted === 'boolean') globalIsMuted = cfg.isMuted;
   if (typeof cfg.speechEnabled === 'boolean') globalSpeechEnabled = cfg.speechEnabled;
   if (typeof cfg.speechPitch === 'number') globalSpeechPitch = Math.max(0.5, Math.min(2, cfg.speechPitch));
@@ -159,6 +165,7 @@ class SoundEngine {
   private musicGain: GainNode | null = null;
   private isMusicPlaying = false;
   private musicTimer: number | null = null;
+  private currentMusicVolume = 0.3;
   private lastSparkTapMs = 0;
   private sampleBufferCache = new Map<string, AudioBuffer>();
   private sampleLoading = new Map<string, Promise<AudioBuffer | null>>();
@@ -1891,6 +1898,7 @@ class SoundEngine {
    * Generates a gentle, peaceful, cheerful music-box style lullaby loop
    */
   startBackgroundMusic(volume = 0.2) {
+    this.currentMusicVolume = Math.max(0, Math.min(1, volume));
     if (this.isMusicPlaying) return;
     const ctx = this.getContext();
     if (!ctx) return;
@@ -1908,14 +1916,19 @@ class SoundEngine {
       if (!this.isMusicPlaying || !this.ctx) return;
       try {
         const curCtx = this.ctx;
-        if (curCtx.state === 'running' && (typeof document === 'undefined' || !document.hidden)) {
+        if (
+          curCtx.state === 'running' &&
+          !globalIsMuted &&
+          this.currentMusicVolume > 0.005 &&
+          (typeof document === 'undefined' || !document.hidden)
+        ) {
           const osc = curCtx.createOscillator();
           const gain = curCtx.createGain();
 
           osc.type = 'sine';
           osc.frequency.setValueAtTime(notes[noteIdx % notes.length], curCtx.currentTime);
 
-          gain.gain.setValueAtTime(volume * 0.12, curCtx.currentTime);
+          gain.gain.setValueAtTime(this.currentMusicVolume * 0.14, curCtx.currentTime);
           gain.gain.exponentialRampToValueAtTime(0.0001, curCtx.currentTime + 0.55);
 
           osc.connect(gain);
@@ -1932,6 +1945,35 @@ class SoundEngine {
     };
 
     playNextNote();
+  }
+
+  setMusicVolume(volume: number) {
+    this.currentMusicVolume = Math.max(0, Math.min(1, volume));
+  }
+
+  playMusicPreview(volume?: number) {
+    const vol = Math.max(0, Math.min(1, volume ?? this.currentMusicVolume));
+    if (vol <= 0.005) return;
+    try {
+      const ctx = this.getContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      const chord = [523.25, 659.25, 783.99];
+      chord.forEach((freq, i) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now + i * 0.09);
+        gain.gain.setValueAtTime(Math.max(0.01, vol * 0.18), now + i * 0.09);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + i * 0.09 + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + i * 0.09);
+        osc.stop(now + i * 0.09 + 0.5);
+      });
+    } catch {
+      // Audio error suppressed
+    }
   }
 
   stopBackgroundMusic() {
@@ -2427,6 +2469,8 @@ export function speakText(
 ) {
   if (options?.enabled === false) return;
   if (globalIsMuted || (!globalSpeechEnabled && options?.enabled !== true)) return;
+  const resolvedVolume = options?.volume ?? Math.max(0, Math.min(1, globalSpeechVolume));
+  if (resolvedVolume <= 0.01) return;
   if (!text || text.trim().length === 0) return;
 
   const sessionId = ++speechSessionCounter;
@@ -2468,7 +2512,7 @@ export function speakText(
     utterance.lang = options?.lang || LANG_LOCALE_MAP[currentAppSpeechLanguage] || 'en-US';
     utterance.pitch = options?.pitch ?? profile?.pitch ?? globalSpeechPitch;
     utterance.rate = options?.rate ?? profile?.rate ?? globalSpeechRate;
-    utterance.volume = options?.volume ?? Math.max(0.2, Math.min(1, globalSfxVolume));
+    utterance.volume = resolvedVolume;
 
     // Rank voices to pick the most natural voice matching language + optional character gender preference
     const voices = cachedVoices.length > 0 ? cachedVoices : window.speechSynthesis.getVoices();

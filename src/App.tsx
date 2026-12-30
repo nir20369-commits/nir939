@@ -192,6 +192,7 @@ export default function App() {
     setGlobalAudioSettings({
       language: settings.language,
       sfxVolume: settings.sfxVolume,
+      speechVolume: settings.speechVolume ?? 0.9,
       isMuted: settings.isMuted,
       speechEnabled: settings.speechEnabled,
       speechPitch: settings.speechPitch,
@@ -199,15 +200,19 @@ export default function App() {
     });
     adMobService.setAdsEnabled(settings.adsEnabled !== false);
     adMobService.setMinIntervalMinutes(settings.adFrequencyMinutes ?? 2);
-    if (!settings.isMuted) {
+    sounds.setMusicVolume(settings.musicVolume);
+    if (!settings.isMuted && settings.musicVolume > 0.005) {
       sounds.startBackgroundMusic(settings.musicVolume);
     } else {
       sounds.stopBackgroundMusic();
     }
+  }, [settings]);
+
+  useEffect(() => {
     return () => {
       sounds.stopBackgroundMusic();
     };
-  }, [settings]);
+  }, []);
 
   // Auto-speak friendly Hinglish & English welcome instruction when child enters a screen
   useEffect(() => {

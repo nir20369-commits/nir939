@@ -40,7 +40,7 @@ import {
   downloadArtworkImage,
   shareArtworkImage,
 } from '../utils/downloadHelper';
-import { KeyRound, Volume2, VolumeX, PartyPopper, Music } from 'lucide-react';
+import { KeyRound, Volume2, VolumeX, PartyPopper, Music, Mic } from 'lucide-react';
 import { setGlobalAudioSettings } from '../services/soundEffects';
 import { adMobService, AdStatsSnapshot, CustomAdUnitIds } from '../services/adMobService';
 import { AdMobBanner } from '../components/AdMobBanner';
@@ -1738,70 +1738,223 @@ export const ParentDashboardScreen: React.FC<ParentDashboardScreenProps> = ({
             </div>
           </div>
 
-          {/* Fine-Grained Audio & Voice Sliders */}
-          <div className="bg-white p-4 rounded-3xl border border-slate-200 shadow-sm space-y-3.5">
-            <h3 className="text-xs font-black text-slate-700 flex items-center gap-1.5">
-              <Volume2 className="w-4 h-4 text-sky-600" />
-              FINE-GRAINED AUDIO &amp; VOICE SETTINGS:
-            </h3>
-
-            {/* Sound Effects Volume Slider */}
-            <div className="space-y-1">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                <span>Sound Effects (SFX) Volume</span>
-                <span className="text-sky-600 font-black">{Math.round((settings.sfxVolume ?? 0.85) * 100)}%</span>
-              </div>
-              <input
-                type="range"
-                min="0"
-                max="100"
-                value={Math.round((settings.sfxVolume ?? 0.85) * 100)}
-                onChange={(e) => {
-                  const vol = parseInt(e.target.value, 10) / 100;
-                  onUpdateSettings({ ...settings, sfxVolume: vol });
-                  setGlobalAudioSettings({ sfxVolume: vol });
+          {/* Fine-Grained Audio & Voice Mixer */}
+          <div className="bg-white p-4 rounded-3xl border-2 border-[#BAE6FD] shadow-[0_6px_0_#E0F2FE] space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-xs font-black text-[#0F172A] flex items-center gap-1.5 tracking-wide">
+                <Volume2 className="w-4 h-4 text-[#0EA5E9]" />
+                <span>AUDIO &amp; VOICE MIXER</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextMuted = !settings.isMuted;
+                  const nextSettings = { ...settings, isMuted: nextMuted };
+                  setGlobalAudioSettings({ isMuted: nextMuted });
+                  if (nextMuted) {
+                    sounds.stopBackgroundMusic();
+                  } else if (settings.musicVolume > 0.005) {
+                    sounds.startBackgroundMusic(settings.musicVolume);
+                  }
+                  onUpdateSettings(nextSettings);
+                  if (!nextMuted) sounds.playPop();
                 }}
-                className="w-full accent-sky-500 cursor-pointer"
-              />
+                className={`px-3 py-1 rounded-full text-[11px] font-black border-2 cursor-pointer transition-colors ${
+                  settings.isMuted
+                    ? 'bg-rose-50 text-rose-600 border-rose-200'
+                    : 'bg-[#E0F2FE] text-[#0284C7] border-[#7DD3FC]'
+                }`}
+              >
+                {settings.isMuted ? 'All Muted' : 'Master ON'}
+              </button>
             </div>
 
-            {/* Background Music Volume Slider */}
-            <div className="space-y-1">
-              <div className="flex items-center justify-between text-xs font-bold text-slate-700">
-                <span>Background Music Volume</span>
-                <span className="text-purple-600 font-black">{Math.round((settings.musicVolume ?? 0.5) * 100)}%</span>
+            {/* 1. Background Music Volume Slider */}
+            <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-[#E0F2FE] space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-black text-[#0F172A]">
+                  <Music className="w-4 h-4 text-purple-600" />
+                  <span>Background Music</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-black text-purple-700 bg-purple-50 border border-purple-200 px-2 py-0.5 rounded-full min-w-[44px] text-center">
+                    {settings.isMuted ? '0%' : `${Math.round((settings.musicVolume ?? 0.3) * 100)}%`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const previewVol = Math.max(0.25, settings.musicVolume ?? 0.3);
+                      if (settings.isMuted) {
+                        const next = { ...settings, isMuted: false, musicVolume: previewVol };
+                        setGlobalAudioSettings({ isMuted: false });
+                        onUpdateSettings(next);
+                      }
+                      sounds.playMusicPreview(previewVol);
+                    }}
+                    className="px-2.5 py-1 rounded-xl bg-purple-100 hover:bg-purple-200 text-purple-800 text-[10px] font-black cursor-pointer transition-colors"
+                  >
+                    Test
+                  </button>
+                </div>
               </div>
               <input
                 type="range"
                 min="0"
                 max="100"
-                value={Math.round((settings.musicVolume ?? 0.5) * 100)}
+                aria-label="Background music volume"
+                value={Math.round((settings.musicVolume ?? 0.3) * 100)}
                 onChange={(e) => {
                   const vol = parseInt(e.target.value, 10) / 100;
-                  onUpdateSettings({ ...settings, musicVolume: vol });
+                  const nextSettings = {
+                    ...settings,
+                    musicVolume: vol,
+                    ...(vol > 0 && settings.isMuted ? { isMuted: false } : {}),
+                  };
+                  setGlobalAudioSettings({ isMuted: nextSettings.isMuted });
+                  sounds.setMusicVolume(vol);
+                  if (!nextSettings.isMuted && vol > 0.005) {
+                    sounds.startBackgroundMusic(vol);
+                  } else {
+                    sounds.stopBackgroundMusic();
+                  }
+                  onUpdateSettings(nextSettings);
                 }}
                 className="w-full accent-purple-500 cursor-pointer"
               />
             </div>
 
-            {/* Voice Prompts Speed & Volume Slider */}
-            <div className="space-y-1">
+            {/* 2. Sound Effects (SFX) Volume Slider */}
+            <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-[#E0F2FE] space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-black text-[#0F172A]">
+                  <Volume2 className="w-4 h-4 text-[#0EA5E9]" />
+                  <span>Sound Effects (SFX)</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-black text-[#0284C7] bg-[#E0F2FE] border border-[#BAE6FD] px-2 py-0.5 rounded-full min-w-[44px] text-center">
+                    {settings.isMuted ? '0%' : `${Math.round((settings.sfxVolume ?? 0.8) * 100)}%`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const previewVol = Math.max(0.4, settings.sfxVolume ?? 0.8);
+                      if (settings.isMuted || (settings.sfxVolume ?? 0) <= 0.01) {
+                        const next = { ...settings, isMuted: false, sfxVolume: previewVol };
+                        setGlobalAudioSettings({ isMuted: false, sfxVolume: previewVol });
+                        onUpdateSettings(next);
+                      }
+                      sounds.playGiggleChime();
+                    }}
+                    className="px-2.5 py-1 rounded-xl bg-[#E0F2FE] hover:bg-[#BAE6FD] text-[#0284C7] text-[10px] font-black cursor-pointer transition-colors"
+                  >
+                    Test
+                  </button>
+                </div>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                aria-label="Sound effects volume"
+                value={Math.round((settings.sfxVolume ?? 0.8) * 100)}
+                onChange={(e) => {
+                  const vol = parseInt(e.target.value, 10) / 100;
+                  const nextSettings = {
+                    ...settings,
+                    sfxVolume: vol,
+                    ...(vol > 0 && settings.isMuted ? { isMuted: false } : {}),
+                  };
+                  setGlobalAudioSettings({ sfxVolume: vol, isMuted: nextSettings.isMuted });
+                  onUpdateSettings(nextSettings);
+                }}
+                className="w-full accent-[#0EA5E9] cursor-pointer"
+              />
+            </div>
+
+            {/* 3. Voice Narration Volume Slider */}
+            <div className="p-3 rounded-2xl bg-[#F8FAFC] border border-[#E0F2FE] space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-black text-[#0F172A]">
+                  <Mic className="w-4 h-4 text-emerald-600" />
+                  <span>Voice Narration</span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <span className="text-xs font-black text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full min-w-[44px] text-center">
+                    {settings.isMuted || !settings.speechEnabled
+                      ? '0%'
+                      : `${Math.round((settings.speechVolume ?? 0.9) * 100)}%`}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const previewVol = Math.max(0.5, settings.speechVolume ?? 0.9);
+                      const next = {
+                        ...settings,
+                        isMuted: false,
+                        speechEnabled: true,
+                        speechVolume: previewVol,
+                      };
+                      setGlobalAudioSettings({
+                        isMuted: false,
+                        speechEnabled: true,
+                        speechVolume: previewVol,
+                      });
+                      onUpdateSettings(next);
+                      speakText('Hello superstar! Voice narration sounds great!', {
+                        volume: previewVol,
+                        enabled: true,
+                      });
+                    }}
+                    className="px-2.5 py-1 rounded-xl bg-emerald-100 hover:bg-emerald-200 text-emerald-800 text-[10px] font-black cursor-pointer transition-colors"
+                  >
+                    Test
+                  </button>
+                </div>
+              </div>
+              <input
+                type="range"
+                min="0"
+                max="100"
+                aria-label="Voice narration volume"
+                value={Math.round((settings.speechVolume ?? 0.9) * 100)}
+                onChange={(e) => {
+                  const vol = parseInt(e.target.value, 10) / 100;
+                  const nextSettings = {
+                    ...settings,
+                    speechVolume: vol,
+                    speechEnabled: vol > 0.01 ? true : false,
+                    ...(vol > 0 && settings.isMuted ? { isMuted: false } : {}),
+                  };
+                  setGlobalAudioSettings({
+                    speechVolume: vol,
+                    speechEnabled: nextSettings.speechEnabled,
+                    isMuted: nextSettings.isMuted,
+                  });
+                  onUpdateSettings(nextSettings);
+                }}
+                className="w-full accent-emerald-500 cursor-pointer"
+              />
+            </div>
+
+            {/* 4. Voice Narration Speed Slider */}
+            <div className="px-1 pt-1 space-y-1.5">
               <div className="flex items-center justify-between text-xs font-bold text-slate-700">
                 <span>Voice Prompts Speed</span>
-                <span className="text-emerald-600 font-black">{(settings.speechRate ?? 0.9).toFixed(1)}x</span>
+                <span className="text-amber-700 font-black">{(settings.speechRate ?? 0.9).toFixed(2)}x</span>
               </div>
               <input
                 type="range"
                 min="50"
                 max="130"
                 step="5"
+                aria-label="Voice narration speed"
                 value={Math.round((settings.speechRate ?? 0.9) * 100)}
                 onChange={(e) => {
                   const rate = parseInt(e.target.value, 10) / 100;
                   onUpdateSettings({ ...settings, speechRate: rate });
                   setGlobalAudioSettings({ speechRate: rate });
                 }}
-                className="w-full accent-emerald-500 cursor-pointer"
+                className="w-full accent-[#FACC15] cursor-pointer"
               />
             </div>
           </div>

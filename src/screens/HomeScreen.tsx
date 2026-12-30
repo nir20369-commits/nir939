@@ -319,6 +319,34 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     setLocalProgress(progress);
   }, [progress]);
 
+  // Auto-prompt Daily Check-In reward once per session when unclaimed
+  useEffect(() => {
+    if (!showDailyStreak) return;
+    const { claimedToday } = getCurrentDailyStreakSlot(localProgress);
+    if (claimedToday) return;
+
+    const todayKey = new Date().toLocaleDateString('en-CA');
+    const sessionKey = `kids_daily_checkin_prompted_${todayKey}`;
+    try {
+      if (sessionStorage.getItem(sessionKey) === '1') return;
+    } catch {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      try {
+        sessionStorage.setItem(sessionKey, '1');
+      } catch {
+        // Ignore sessionStorage restrictions
+      }
+      setIsCheckInModalOpen(true);
+    }, 900);
+
+    return () => window.clearTimeout(timer);
+    // Intentionally run once per mount/day check
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showDailyStreak]);
+
   useEffect(() => {
     const unsubProgress = subscribeProgressDatabase(() => {
       setSummary(getProgressSummary());

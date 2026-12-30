@@ -188,6 +188,7 @@ export interface ChildProfile {
 export interface AppSettings {
   sfxVolume: number;
   musicVolume: number;
+  speechVolume?: number;
   isMuted: boolean;
   speechEnabled: boolean;
   speechPitch: number; // 0.8 - 1.4
