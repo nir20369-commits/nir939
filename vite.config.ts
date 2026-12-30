@@ -19,8 +19,8 @@ export default defineConfig(() => {
           short_name: 'Kids Color',
           description:
             'Ultra-HD 3D Cartoon Play, Color & Learn World for Kids Aged 2–8 with Coloring Pages, ABC Phonics, Numbers 1–100, Puzzles, Mini-Games, and Offline Play.',
-          theme_color: '#4C91E8',
-          background_color: '#DCEEFF',
+          theme_color: '#0EA5E9',
+          background_color: '#E0F2FE',
           display: 'standalone',
           orientation: 'any',
           scope: './',

@@ -114,8 +114,14 @@ export default function App() {
 
   useEffect(() => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+    if (window.location.hostname === 'appassets.androidplatform.net') return;
     try {
-      registerSW({ immediate: true });
+      registerSW({
+        immediate: true,
+        onRegisterError: () => {
+          // Ignore service worker registration errors in restricted hosts/previews
+        },
+      });
     } catch {
       // Service worker registration skipped in unsupported environments
     }

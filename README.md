@@ -1,20 +1,35 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# Kids Coloring & Learning Games
 
-# Run and deploy your AI Studio app
-
-This contains everything you need to run your app locally.
-
-View your app in AI Studio: https://ai.studio/apps/da236bbc-2ae3-464f-b301-af97ea2b22c1
+Ultra-HD cartoon coloring, phonics, numbers, puzzles, stories, and mini-games app built with React, Vite, Tailwind CSS, and an Android WebView wrapper.
 
 ## Run Locally
 
-**Prerequisites:**  Node.js
-
+**Prerequisites:** Node.js 24+
 
 1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+   ```bash
+   npm install --legacy-peer-deps
+   ```
+2. Run the live app:
+   ```bash
+   npm run dev
+   ```
+3. Build for production:
+   ```bash
+   npm run build
+   npm run preview
+   ```
+
+## Deploy Live Preview on GitHub Pages
+
+Do **not** open the root `index.html` directly or deploy from the `main` branch root (it uses TypeScript/Vite source files that must be built first).
+
+1. Push this project to GitHub.
+2. In your GitHub repository, open **Settings → Pages**.
+3. Set **Source** to **GitHub Actions**.
+4. The **Deploy Web Preview to GitHub Pages** workflow builds `dist/` with all relative `./` assets, images, audio, fonts, stylesheets, `sw.js`, and `manifest.webmanifest`, and publishes the exact preview app.
+
+## Build Android APK on GitHub Actions
+
+1. Push this project to `main` (or run the workflow manually from **Actions → Build Kids Studio Android APK → Run workflow**).
+2. The workflow builds the production web app, copies `dist/` into `app/src/main/assets/www/`, compiles the Android APK with Gradle 8.9 + SDK 35, and uploads the `KidsStudio-Debug-APK` artifact.
