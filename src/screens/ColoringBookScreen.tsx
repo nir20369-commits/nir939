@@ -33,7 +33,8 @@ import {
   Play,
   Zap,
   Wand2,
-  Eye
+  Eye,
+  Hand
 } from 'lucide-react';
 import { sounds, speakText } from '../services/soundEffects';
 import { markActivityCompleted } from '../services/progressDatabase';
@@ -312,7 +313,8 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
   const [showToleranceSlider, setShowToleranceSlider] = useState(false);
 
   // Zoom & Pan state
-  const [zoomLevel, setZoomLevel] = useState<number>(1); // 1x, 1.5x, 2x
+  const [zoomLevel, setZoomLevel] = useState<number>(1); // 1x to 3x smooth zoom
+  const [isPanMode, setIsPanMode] = useState<boolean>(false);
   const [showResetConfirm, setShowResetConfirm] = useState(false);
 
   // Drawing Tutorial Mode state
@@ -343,12 +345,41 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
   const studioScrollRef = useRef<HTMLDivElement | null>(null);
   const canvasFrameRef = useRef<HTMLDivElement | null>(null);
   const drawingCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const drawingCtxRef = useRef<CanvasRenderingContext2D | null>(null);
   const outlineCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const boundaryMaskRef = useRef<Uint8Array | null>(null);
+  const brushCursorRef = useRef<HTMLDivElement | null>(null);
+  const zoomBadgeRef = useRef<HTMLSpanElement | null>(null);
 
   const isDrawing = useRef(false);
   const rainbowHue = useRef(0);
   const lastPos = useRef<{ x: number; y: number } | null>(null);
+  const lastMidRef = useRef<{ x: number; y: number } | null>(null);
+  const canvasRectRef = useRef<DOMRect | null>(null);
+  const zoomScrollRef = useRef<HTMLDivElement | null>(null);
+  const liveZoomRef = useRef<number>(1);
+  const isPanningRef = useRef(false);
+  const panStartRef = useRef<{ x: number; y: number; scrollLeft: number; scrollTop: number } | null>(null);
+  const activePointersRef = useRef<Map<number, { x: number; y: number }>>(new Map());
+  const pinchStartRef = useRef<{
+    dist: number;
+    zoom: number;
+    midClientX: number;
+    midClientY: number;
+    containerLeft: number;
+    containerTop: number;
+    scrollLeft: number;
+    scrollTop: number;
+    targetZoom: number;
+    tx: number;
+    ty: number;
+  } | null>(null);
+  const rafPinchRef = useRef<number | null>(null);
+  const touchStrokeStartRef = useRef<{
+    time: number;
+    snapshot: ImageData | null;
+    pushedUndo: boolean;
+  } | null>(null);
   const lastTouchTimeRef = useRef(0);
 
   // Undo & Redo History
@@ -883,7 +914,26 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
   };
 
   useEffect(() => {
+    liveZoomRef.current = zoomLevel;
+    if (zoomBadgeRef.current) {
+      zoomBadgeRef.current.textContent = `${Math.round(zoomLevel * 100)}%`;
+    }
+    canvasRectRef.current = null;
+  }, [zoomLevel]);
+
+  useEffect(() => {
+    const invalidateRect = () => {
+      canvasRectRef.current = null;
+    };
+    window.addEventListener('resize', invalidateRect, { passive: true });
+    window.addEventListener('orientationchange', invalidateRect, { passive: true });
     return () => {
+      window.removeEventListener('resize', invalidateRect);
+      window.removeEventListener('orientationchange', invalidateRect);
+      if (rafPinchRef.current !== null) {
+        cancelAnimationFrame(rafPinchRef.current);
+        rafPinchRef.current = null;
+      }
       try {
         voiceRecognitionRef.current?.abort?.();
       } catch {
@@ -1222,12 +1272,55 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
     onStarEarned(2);
   };
 
-  // Canvas Coordinate Mapping (Consistent across Zoom, Scroll & DPR)
-  const getCanvasCoords = (e: React.MouseEvent | React.TouchEvent) => {
+  // Cached 2D context lookup (avoids repeated lookups during rapid touch strokes)
+  const getDrawingCtx = () => {
+    if (drawingCtxRef.current && drawingCtxRef.current.canvas === drawingCanvasRef.current) {
+      return drawingCtxRef.current;
+    }
     const canvas = drawingCanvasRef.current;
     if (!canvas) return null;
-    const rect = canvas.getBoundingClientRect();
-    if (!rect.width || !rect.height) return null;
+    const ctx = canvas.getContext('2d');
+    drawingCtxRef.current = ctx;
+    return ctx;
+  };
+
+  // Fast DOM-ref brush cursor updater (zero React re-renders while moving/painting)
+  const updateBrushCursorDom = (displayX: number, displayY: number, diameter: number) => {
+    const el = brushCursorRef.current;
+    if (!el) return;
+    const size = Math.max(6, diameter);
+    el.style.width = `${size}px`;
+    el.style.height = `${size}px`;
+    el.style.transform = `translate3d(${displayX}px, ${displayY}px, 0) translate(-50%, -50%)`;
+    el.style.borderColor =
+      activeTool === 'eraser' ? '#64748B' : activeTool === 'rainbow' ? '#0EA5E9' : activeColor;
+    el.style.backgroundColor =
+      activeTool === 'eraser' ? 'rgba(255,255,255,0.55)' : `${activeColor}28`;
+    el.style.opacity = '1';
+  };
+
+  const hideBrushCursorDom = () => {
+    const el = brushCursorRef.current;
+    if (el) el.style.opacity = '0';
+  };
+
+  // Map viewport coords into 800x800 canvas space using cached rect when active
+  const mapClientToCanvas = (clientX: number, clientY: number, rect?: DOMRect | null) => {
+    const activeRect = rect || canvasRectRef.current || drawingCanvasRef.current?.getBoundingClientRect();
+    if (!activeRect || !activeRect.width || !activeRect.height) return null;
+    const x = ((clientX - activeRect.left) / activeRect.width) * CANVAS_SIZE;
+    const y = ((clientY - activeRect.top) / activeRect.height) * CANVAS_SIZE;
+    return {
+      x: Math.max(0, Math.min(CANVAS_SIZE - 1, x)),
+      y: Math.max(0, Math.min(CANVAS_SIZE - 1, y)),
+      displayX: clientX - activeRect.left,
+      displayY: clientY - activeRect.top,
+      rectWidth: activeRect.width,
+    };
+  };
+
+  // Canvas Coordinate Mapping (Consistent across Zoom, Scroll & DPR)
+  const getCanvasCoords = (e: React.PointerEvent<HTMLCanvasElement> | React.MouseEvent | React.TouchEvent) => {
     let clientX: number;
     let clientY: number;
     if ('touches' in e) {
@@ -1239,94 +1332,473 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
       clientX = (e as React.MouseEvent).clientX;
       clientY = (e as React.MouseEvent).clientY;
     }
-
-    const x = Math.floor(((clientX - rect.left) / rect.width) * CANVAS_SIZE);
-    const y = Math.floor(((clientY - rect.top) / rect.height) * CANVAS_SIZE);
-
-    return {
-      x: Math.max(0, Math.min(CANVAS_SIZE - 1, x)),
-      y: Math.max(0, Math.min(CANVAS_SIZE - 1, y))
-    };
+    return mapClientToCanvas(clientX, clientY);
   };
 
-  const handlePointerDown = (e: React.MouseEvent | React.TouchEvent) => {
-    if ('touches' in e) {
-      lastTouchTimeRef.current = Date.now();
-    } else if (Date.now() - lastTouchTimeRef.current < 500) {
-      // Ignore synthetic mouse event fired right after touch on mobile/tablet WebViews
-      return;
+  const getEffectiveBrushWidth = (pressure = 0.5, pointerType = 'mouse') => {
+    if (pointerType === 'pen' && pressure > 0) {
+      const scale = Math.max(0.55, Math.min(1.45, 0.55 + pressure * 0.9));
+      return Math.max(2, brushSize * scale);
     }
-    const coords = getCanvasCoords(e);
+    return brushSize;
+  };
+
+  // Roll back accidental stray dot if finger #2 lands immediately for pinch-to-zoom
+  const cancelAccidentalTouchStroke = () => {
+    isDrawing.current = false;
+    lastPos.current = null;
+    lastMidRef.current = null;
+    const startInfo = touchStrokeStartRef.current;
+    touchStrokeStartRef.current = null;
+    if (startInfo && Date.now() - startInfo.time < 260 && startInfo.snapshot) {
+      const ctx = getDrawingCtx();
+      if (ctx) {
+        ctx.putImageData(startInfo.snapshot, 0, 0);
+      }
+      if (startInfo.pushedUndo && undoStack.current.length > 0) {
+        undoStack.current.pop();
+        setCanUndo(undoStack.current.length > 0);
+      }
+    }
+  };
+
+  // GPU-composited pinch-to-zoom + simultaneous 2-finger pan (zero React re-renders mid-gesture)
+  const startPinchGesture = () => {
+    const scrollEl = zoomScrollRef.current;
+    const frameEl = canvasFrameRef.current;
+    if (!scrollEl || !frameEl || activePointersRef.current.size < 2) return;
+    const pts = Array.from(activePointersRef.current.values());
+    const dist = Math.max(24, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+    const midClientX = (pts[0].x + pts[1].x) * 0.5;
+    const midClientY = (pts[0].y + pts[1].y) * 0.5;
+    const sRect = scrollEl.getBoundingClientRect();
+
+    pinchStartRef.current = {
+      dist,
+      zoom: liveZoomRef.current,
+      midClientX,
+      midClientY,
+      containerLeft: sRect.left,
+      containerTop: sRect.top,
+      scrollLeft: scrollEl.scrollLeft,
+      scrollTop: scrollEl.scrollTop,
+      targetZoom: liveZoomRef.current,
+      tx: 0,
+      ty: 0,
+    };
+    frameEl.style.willChange = 'transform';
+    frameEl.style.transition = 'none';
+    frameEl.style.transformOrigin = '0 0';
+    isPanningRef.current = false;
+    panStartRef.current = null;
+    hideBrushCursorDom();
+  };
+
+  const applyPinchFrame = () => {
+    rafPinchRef.current = null;
+    const pinch = pinchStartRef.current;
+    const frameEl = canvasFrameRef.current;
+    if (!pinch || !frameEl) return;
+
+    const scale = pinch.targetZoom / pinch.zoom;
+    frameEl.style.transform = `translate3d(${pinch.tx}px, ${pinch.ty}px, 0) scale(${scale})`;
+    if (zoomBadgeRef.current) {
+      zoomBadgeRef.current.textContent = `${Math.round(pinch.targetZoom * 100)}%`;
+    }
+  };
+
+  const updatePinchGesture = () => {
+    const pinch = pinchStartRef.current;
+    if (!pinch || activePointersRef.current.size < 2) return;
+    const pts = Array.from(activePointersRef.current.values());
+    const dist = Math.max(24, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+    const midClientX = (pts[0].x + pts[1].x) * 0.5;
+    const midClientY = (pts[0].y + pts[1].y) * 0.5;
+
+    const rawZoom = pinch.zoom * (dist / pinch.dist);
+    const targetZoom = Math.max(1, Math.min(3, rawZoom));
+    const scale = targetZoom / pinch.zoom;
+
+    // Keep the exact point under the kid's fingers anchored + allow smooth 2-finger panning
+    const startOriginX = pinch.midClientX - pinch.containerLeft + pinch.scrollLeft;
+    const startOriginY = pinch.midClientY - pinch.containerTop + pinch.scrollTop;
+    const panDx = midClientX - pinch.midClientX;
+    const panDy = midClientY - pinch.midClientY;
+
+    pinch.targetZoom = targetZoom;
+    pinch.tx = startOriginX * (1 - scale) + panDx;
+    pinch.ty = startOriginY * (1 - scale) + panDy;
+
+    if (rafPinchRef.current === null) {
+      rafPinchRef.current = requestAnimationFrame(applyPinchFrame);
+    }
+  };
+
+  const finishPinchGesture = () => {
+    if (rafPinchRef.current !== null) {
+      cancelAnimationFrame(rafPinchRef.current);
+      rafPinchRef.current = null;
+    }
+    const pinch = pinchStartRef.current;
+    const frameEl = canvasFrameRef.current;
+    const scrollEl = zoomScrollRef.current;
+    pinchStartRef.current = null;
+    if (!pinch) return;
+
+    const finalZoom = Math.max(1, Math.min(3, Number(pinch.targetZoom.toFixed(2))));
+    liveZoomRef.current = finalZoom;
+
+    if (frameEl) {
+      frameEl.style.transition = 'none';
+      frameEl.style.transform = '';
+      frameEl.style.transformOrigin = '';
+      frameEl.style.willChange = '';
+      frameEl.style.width = `${finalZoom * 100}%`;
+      void frameEl.offsetWidth;
+      requestAnimationFrame(() => {
+        if (canvasFrameRef.current) {
+          canvasFrameRef.current.style.transition = 'width 0.14s cubic-bezier(0.22, 1, 0.36, 1)';
+        }
+      });
+    }
+
+    if (scrollEl) {
+      if (finalZoom <= 1) {
+        scrollEl.scrollLeft = 0;
+        scrollEl.scrollTop = 0;
+        setIsPanMode(false);
+      } else {
+        const nextScrollLeft = Math.max(0, pinch.scrollLeft - pinch.tx);
+        const nextScrollTop = Math.max(0, pinch.scrollTop - pinch.ty);
+        // Apply scroll after layout settles to final width
+        requestAnimationFrame(() => {
+          if (zoomScrollRef.current) {
+            zoomScrollRef.current.scrollLeft = nextScrollLeft;
+            zoomScrollRef.current.scrollTop = nextScrollTop;
+            canvasRectRef.current = null;
+          }
+        });
+      }
+    }
+
+    canvasRectRef.current = null;
+    if (zoomBadgeRef.current) {
+      zoomBadgeRef.current.textContent = `${Math.round(finalZoom * 100)}%`;
+    }
+    setZoomLevel(finalZoom);
+  };
+
+  const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    // Track touch pointers for pinch-to-zoom without painting during 2-finger gesture
+    if (e.pointerType === 'touch') {
+      lastTouchTimeRef.current = Date.now();
+      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointersRef.current.size >= 2) {
+        cancelAccidentalTouchStroke();
+        startPinchGesture();
+        return;
+      }
+    }
+
+    // If pan mode is active while zoomed, let the scroll container handle panning
+    if (isPanMode && liveZoomRef.current > 1) return;
+
+    const canvas = drawingCanvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    canvasRectRef.current = rect;
+    const coords = mapClientToCanvas(e.clientX, e.clientY, rect);
     if (!coords) return;
 
     if (activeTool === 'bucket') {
-      executeScanlineFloodFill(coords.x, coords.y, activeColor);
+      executeScanlineFloodFill(Math.floor(coords.x), Math.floor(coords.y), activeColor);
       return;
     }
 
-    pushUndoState();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore pointer capture errors on unsupported browsers
+    }
+
+    const ctx = getDrawingCtx();
+    if (e.pointerType === 'touch' && ctx) {
+      const snapshot = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      undoStack.current.push(snapshot);
+      if (undoStack.current.length > 25) undoStack.current.shift();
+      redoStack.current = [];
+      setCanUndo(true);
+      setCanRedo(false);
+      touchStrokeStartRef.current = { time: Date.now(), snapshot, pushedUndo: true };
+    } else {
+      touchStrokeStartRef.current = null;
+      pushUndoState();
+    }
+
     isDrawing.current = true;
-    lastPos.current = coords;
-    drawStroke(coords.x, coords.y);
+    lastPos.current = { x: coords.x, y: coords.y };
+    lastMidRef.current = { x: coords.x, y: coords.y };
+    const width = getEffectiveBrushWidth(e.pressure, e.pointerType);
+    drawStrokeDot(coords.x, coords.y, width);
+    if (e.pointerType === 'mouse' || e.pointerType === 'pen') {
+      updateBrushCursorDom(
+        coords.displayX,
+        coords.displayY,
+        (width / CANVAS_SIZE) * coords.rectWidth
+      );
+    }
   };
 
-  const handlePointerMove = (e: React.MouseEvent | React.TouchEvent) => {
-    if (!isDrawing.current) return;
-    if (!('touches' in e) && Date.now() - lastTouchTimeRef.current < 500) return;
-    const coords = getCanvasCoords(e);
-    if (!coords) return;
-    drawStroke(coords.x, coords.y);
+  const handleCanvasPointerMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType === 'touch' && activePointersRef.current.has(e.pointerId)) {
+      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointersRef.current.size >= 2 && pinchStartRef.current) {
+        updatePinchGesture();
+        return;
+      }
+    }
+
+    if (pinchStartRef.current) return;
+
+    const nativeEvt = e.nativeEvent as PointerEvent;
+    const isDrawingNow = isDrawing.current && !(isPanMode && liveZoomRef.current > 1);
+
+    if (isDrawingNow) {
+      const rect = canvasRectRef.current || drawingCanvasRef.current?.getBoundingClientRect();
+      if (!rect || !rect.width || !rect.height) return;
+      const events =
+        typeof nativeEvt.getCoalescedEvents === 'function'
+          ? nativeEvt.getCoalescedEvents()
+          : [nativeEvt];
+      const list = events && events.length > 0 ? events : [nativeEvt];
+      const lastEvt = list[list.length - 1];
+
+      for (let i = 0; i < list.length; i++) {
+        const pt = list[i];
+        const coords = mapClientToCanvas(pt.clientX, pt.clientY, rect);
+        if (!coords) continue;
+        const w = getEffectiveBrushWidth(pt.pressure, pt.pointerType || e.pointerType);
+        drawStroke(coords.x, coords.y, w);
+      }
+
+      if (e.pointerType === 'mouse' || e.pointerType === 'pen') {
+        const endCoords = mapClientToCanvas(lastEvt.clientX, lastEvt.clientY, rect);
+        if (endCoords) {
+          const w = getEffectiveBrushWidth(lastEvt.pressure, e.pointerType);
+          updateBrushCursorDom(
+            endCoords.displayX,
+            endCoords.displayY,
+            (w / CANVAS_SIZE) * endCoords.rectWidth
+          );
+        }
+      }
+      return;
+    }
+
+    if ((e.pointerType === 'mouse' || e.pointerType === 'pen') && activeTool !== 'bucket' && !isPanMode) {
+      const coords = mapClientToCanvas(e.clientX, e.clientY);
+      if (coords) {
+        const w = getEffectiveBrushWidth(e.pressure, e.pointerType);
+        updateBrushCursorDom(coords.displayX, coords.displayY, (w / CANVAS_SIZE) * coords.rectWidth);
+      }
+    } else {
+      hideBrushCursorDom();
+    }
   };
 
-  const handlePointerUp = () => {
+  const handleCanvasPointerUp = (e?: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e) {
+      if (e.pointerType === 'touch') {
+        activePointersRef.current.delete(e.pointerId);
+        if (activePointersRef.current.size < 2 && pinchStartRef.current) {
+          finishPinchGesture();
+        }
+      }
+      try {
+        if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+          e.currentTarget.releasePointerCapture(e.pointerId);
+        }
+      } catch {
+        // Ignore release errors
+      }
+    }
     if (isDrawing.current) {
       isDrawing.current = false;
       lastPos.current = null;
+      lastMidRef.current = null;
+    }
+    touchStrokeStartRef.current = null;
+    canvasRectRef.current = null;
+  };
+
+  // Zero-shadowBlur fast stroke style helper (2-pass halo used for neon so mobile stays 60-120fps)
+  const drawColoredSegment = (
+    ctx: CanvasRenderingContext2D,
+    drawPath: () => void,
+    width: number,
+    colorOverride?: string
+  ) => {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.shadowBlur = 0;
+
+    if (activeTool === 'eraser') {
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#ffffff';
+      ctx.fillStyle = '#ffffff';
+      ctx.lineWidth = width;
+      drawPath();
+    } else if (activeTool === 'neon') {
+      // Fast two-pass neon glow without costly canvas shadowBlur
+      ctx.globalAlpha = 0.28;
+      ctx.strokeStyle = activeColor;
+      ctx.fillStyle = activeColor;
+      ctx.lineWidth = width * 1.9;
+      drawPath();
+
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = width * 0.92;
+      drawPath();
+    } else {
+      ctx.globalAlpha = 1;
+      const col = colorOverride || activeColor;
+      ctx.strokeStyle = col;
+      ctx.fillStyle = col;
+      ctx.lineWidth = width;
+      drawPath();
     }
   };
 
-  const drawStroke = (x: number, y: number) => {
-    const canvas = drawingCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+  const drawStrokeDot = (x: number, y: number, width = brushSize) => {
+    const ctx = getDrawingCtx();
     if (!ctx) return;
 
-    ctx.save();
-    ctx.globalCompositeOperation = 'source-over';
-    ctx.lineWidth = brushSize;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
+    const col =
+      activeTool === 'rainbow'
+        ? `hsl(${(rainbowHue.current = (rainbowHue.current + 4) % 360)}, 95%, 52%)`
+        : activeColor;
 
-    if (activeTool === 'eraser') {
-      ctx.strokeStyle = '#ffffff';
-      ctx.shadowBlur = 0;
-    } else if (activeTool === 'rainbow') {
-      rainbowHue.current = (rainbowHue.current + 6) % 360;
-      ctx.strokeStyle = `hsl(${rainbowHue.current}, 100%, 55%)`;
-      ctx.shadowBlur = 4;
-      ctx.shadowColor = ctx.strokeStyle;
-    } else if (activeTool === 'neon') {
-      ctx.strokeStyle = activeColor;
-      ctx.shadowBlur = 12;
-      ctx.shadowColor = activeColor;
-    } else {
-      ctx.strokeStyle = activeColor;
-      ctx.shadowBlur = 0;
-    }
+    drawColoredSegment(
+      ctx,
+      () => {
+        ctx.beginPath();
+        ctx.arc(x, y, ctx.lineWidth / 2, 0, Math.PI * 2);
+        ctx.fill();
+      },
+      width,
+      col
+    );
+  };
 
-    ctx.beginPath();
-    if (lastPos.current) {
-      ctx.moveTo(lastPos.current.x, lastPos.current.y);
-      ctx.lineTo(x, y);
-      ctx.stroke();
+  // Smooth Quadratic Curve Stroke (zero jagged corners, zero save/restore overhead)
+  const drawStroke = (x: number, y: number, width = brushSize) => {
+    const ctx = getDrawingCtx();
+    if (!ctx) return;
+
+    if (lastPos.current && lastMidRef.current) {
+      const prevX = lastPos.current.x;
+      const prevY = lastPos.current.y;
+      const startX = lastMidRef.current.x;
+      const startY = lastMidRef.current.y;
+      const midX = (prevX + x) * 0.5;
+      const midY = (prevY + y) * 0.5;
+      const dist = Math.hypot(x - prevX, y - prevY);
+      if (dist < 0.35) return;
+
+      const col =
+        activeTool === 'rainbow'
+          ? `hsl(${(rainbowHue.current = (rainbowHue.current + Math.min(8, Math.max(1.5, dist * 0.35))) % 360)}, 95%, 52%)`
+          : activeColor;
+
+      drawColoredSegment(
+        ctx,
+        () => {
+          ctx.beginPath();
+          ctx.moveTo(startX, startY);
+          ctx.quadraticCurveTo(prevX, prevY, midX, midY);
+          ctx.stroke();
+        },
+        width,
+        col
+      );
+      lastMidRef.current = { x: midX, y: midY };
     } else {
-      ctx.arc(x, y, brushSize / 2, 0, Math.PI * 2);
-      ctx.fillStyle = ctx.strokeStyle;
-      ctx.fill();
+      drawStrokeDot(x, y, width);
+      lastMidRef.current = { x, y };
     }
-    ctx.restore();
 
     lastPos.current = { x, y };
+  };
+
+  const handleZoomWheel = (e: React.WheelEvent<HTMLDivElement>) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    e.preventDefault();
+    const delta = e.deltaY < 0 ? 0.25 : -0.25;
+    setZoomLevel((prev) => {
+      const next = Math.max(1, Math.min(3, Number((prev + delta).toFixed(2))));
+      liveZoomRef.current = next;
+      if (next <= 1) setIsPanMode(false);
+      return next;
+    });
+  };
+
+  const handlePanPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') {
+      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointersRef.current.size >= 2) {
+        cancelAccidentalTouchStroke();
+        startPinchGesture();
+        return;
+      }
+    }
+    if (!isPanMode || liveZoomRef.current <= 1 || !zoomScrollRef.current) return;
+    isPanningRef.current = true;
+    panStartRef.current = {
+      x: e.clientX,
+      y: e.clientY,
+      scrollLeft: zoomScrollRef.current.scrollLeft,
+      scrollTop: zoomScrollRef.current.scrollTop,
+    };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore capture errors
+    }
+  };
+
+  const handlePanPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch' && activePointersRef.current.has(e.pointerId)) {
+      activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (activePointersRef.current.size >= 2 && pinchStartRef.current) {
+        updatePinchGesture();
+        return;
+      }
+    }
+    if (!isPanningRef.current || !panStartRef.current || !zoomScrollRef.current) return;
+    const dx = e.clientX - panStartRef.current.x;
+    const dy = e.clientY - panStartRef.current.y;
+    zoomScrollRef.current.scrollLeft = panStartRef.current.scrollLeft - dx;
+    zoomScrollRef.current.scrollTop = panStartRef.current.scrollTop - dy;
+  };
+
+  const handlePanPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === 'touch') {
+      activePointersRef.current.delete(e.pointerId);
+      if (activePointersRef.current.size < 2 && pinchStartRef.current) {
+        finishPinchGesture();
+      }
+    }
+    if (!isPanningRef.current) return;
+    isPanningRef.current = false;
+    panStartRef.current = null;
+    canvasRectRef.current = null;
+    try {
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+    } catch {
+      // Ignore release errors
+    }
   };
 
   // Stickers with Spring-Physics Drop & Drag-to-Position
@@ -1639,17 +2111,38 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
 
   const handleZoomIn = () => {
     sounds.playTap();
-    setZoomLevel(prev => Math.min(2, prev + 0.5));
+    setZoomLevel((prev) => {
+      const next = Math.min(3, Number((prev + 0.5).toFixed(2)));
+      liveZoomRef.current = next;
+      return next;
+    });
   };
 
   const handleZoomOut = () => {
     sounds.playTap();
-    setZoomLevel(prev => Math.max(1, prev - 0.5));
+    setZoomLevel((prev) => {
+      const next = Math.max(1, Number((prev - 0.5).toFixed(2)));
+      liveZoomRef.current = next;
+      if (next <= 1) setIsPanMode(false);
+      return next;
+    });
   };
 
   const handleResetZoom = () => {
     sounds.playTap();
+    liveZoomRef.current = 1;
     setZoomLevel(1);
+    setIsPanMode(false);
+    if (canvasFrameRef.current) {
+      canvasFrameRef.current.style.transform = '';
+      canvasFrameRef.current.style.transformOrigin = '';
+      canvasFrameRef.current.style.willChange = '';
+      canvasFrameRef.current.style.width = '100%';
+    }
+    if (zoomScrollRef.current) {
+      zoomScrollRef.current.scrollTo({ top: 0, left: 0, behavior: 'smooth' });
+    }
+    canvasRectRef.current = null;
   };
 
   // Robust Asset Loader Query (Filtering 265 assets or ABC items)
@@ -2239,37 +2732,65 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
           <div className="w-full max-w-[min(100%,600px,max(240px,calc(100dvh-215px)))] min-w-0 relative flex flex-col items-center">
             <div className="w-full flex flex-wrap items-center justify-between gap-2 mb-1.5 px-1">
               <span className="text-xs font-extrabold text-slate-700 bg-white/80 px-2.5 py-1 rounded-full border border-white shadow-xs">
-                Tap karke rang bharo ✨
+                {isPanMode && zoomLevel > 1
+                  ? 'Drag karke page ghumao ✋'
+                  : 'Tap karke rang bharo ✨'}
               </span>
               <div className="flex items-center gap-1 ks-home-section-glass p-1 rounded-xl shrink-0">
                 <button
                   type="button"
                   onClick={handleZoomOut}
-                  className="p-1.5 rounded-lg bg-white/90 hover:bg-white text-slate-700 cursor-pointer"
+                  disabled={zoomLevel <= 1}
+                  className="p-1.5 rounded-lg bg-white/90 hover:bg-white disabled:opacity-40 text-slate-700 cursor-pointer"
                   title="Zoom Out"
+                  aria-label="Zoom Out"
                 >
                   <ZoomOut className="w-3.5 h-3.5" />
                 </button>
-                <span className="text-[11px] font-black text-slate-700 px-1 tabular-nums">
+                <span
+                  ref={zoomBadgeRef}
+                  className="text-[11px] font-black text-slate-700 px-1 tabular-nums min-w-[38px] text-center"
+                >
                   {Math.round(zoomLevel * 100)}%
                 </span>
                 <button
                   type="button"
                   onClick={handleZoomIn}
-                  className="p-1.5 rounded-lg bg-white/90 hover:bg-white text-slate-700 cursor-pointer"
+                  disabled={zoomLevel >= 3}
+                  className="p-1.5 rounded-lg bg-white/90 hover:bg-white disabled:opacity-40 text-slate-700 cursor-pointer"
                   title="Zoom In"
+                  aria-label="Zoom In"
                 >
                   <ZoomIn className="w-3.5 h-3.5" />
                 </button>
                 {zoomLevel > 1 && (
-                  <button
-                    type="button"
-                    onClick={handleResetZoom}
-                    className="p-1.5 rounded-lg bg-rose-100 text-rose-700 cursor-pointer"
-                    title="Reset Zoom"
-                  >
-                    <Maximize2 className="w-3.5 h-3.5" />
-                  </button>
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sounds.playTap();
+                        setIsPanMode((prev) => !prev);
+                      }}
+                      className={`p-1.5 rounded-lg cursor-pointer transition-colors ${
+                        isPanMode
+                          ? 'bg-[#0EA5E9] text-white shadow-xs'
+                          : 'bg-white/90 hover:bg-white text-slate-700'
+                      }`}
+                      title={isPanMode ? 'Switch back to Paint' : 'Move / Pan Canvas'}
+                      aria-label={isPanMode ? 'Switch back to Paint' : 'Move or Pan Canvas'}
+                    >
+                      <Hand className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleResetZoom}
+                      className="p-1.5 rounded-lg bg-rose-100 text-rose-700 cursor-pointer"
+                      title="Reset Zoom"
+                      aria-label="Reset Zoom"
+                    >
+                      <Maximize2 className="w-3.5 h-3.5" />
+                    </button>
+                  </>
                 )}
                 <button
                   type="button"
@@ -2286,15 +2807,24 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
             </div>
 
             <div
-              className={`ui-8d-card-spring w-full aspect-square rounded-[28px] border-4 border-white shadow-[0_18px_40px_-14px_rgba(244,63,94,0.28)] bg-white ${
+              ref={zoomScrollRef}
+              onWheel={handleZoomWheel}
+              onScroll={() => {
+                canvasRectRef.current = null;
+              }}
+              onPointerDown={handlePanPointerDown}
+              onPointerMove={handlePanPointerMove}
+              onPointerUp={handlePanPointerUp}
+              onPointerCancel={handlePanPointerUp}
+              className={`ui-8d-card-spring w-full aspect-square rounded-[28px] border-4 border-white shadow-[0_18px_40px_-14px_rgba(2,132,199,0.28)] bg-white ${
                 zoomLevel > 1 ? 'overflow-auto' : 'overflow-hidden'
-              }`}
+              } ${isPanMode && zoomLevel > 1 ? 'cursor-grab active:cursor-grabbing touch-none' : ''}`}
             >
               <div
                 ref={canvasFrameRef}
                 style={{
-                  width: `${Math.round(zoomLevel * 100)}%`,
-                  transition: 'width 0.15s ease-out',
+                  width: `${zoomLevel * 100}%`,
+                  transition: 'width 0.14s cubic-bezier(0.22, 1, 0.36, 1)',
                 }}
                 className="relative aspect-square bg-white overflow-hidden"
               >
@@ -2310,14 +2840,37 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
                   ref={drawingCanvasRef}
                   width={CANVAS_SIZE}
                   height={CANVAS_SIZE}
-                  onMouseDown={handlePointerDown}
-                  onMouseMove={handlePointerMove}
-                  onMouseUp={handlePointerUp}
-                  onMouseLeave={handlePointerUp}
-                  onTouchStart={handlePointerDown}
-                  onTouchMove={handlePointerMove}
-                  onTouchEnd={handlePointerUp}
-                  className="absolute inset-0 w-full h-full touch-none z-10 cursor-crosshair"
+                  onPointerDown={handleCanvasPointerDown}
+                  onPointerMove={handleCanvasPointerMove}
+                  onPointerUp={handleCanvasPointerUp}
+                  onPointerCancel={handleCanvasPointerUp}
+                  onPointerLeave={(e) => {
+                    hideBrushCursorDom();
+                    handleCanvasPointerUp(e);
+                  }}
+                  className={`absolute inset-0 w-full h-full touch-none z-10 ${
+                    isPanMode && zoomLevel > 1
+                      ? 'pointer-events-none cursor-grab'
+                      : activeTool === 'bucket'
+                      ? 'cursor-crosshair'
+                      : 'cursor-none'
+                  }`}
+                />
+
+                {/* Live Brush Size & Color Preview Ring (GPU DOM ref, zero React re-renders) */}
+                <div
+                  ref={brushCursorRef}
+                  aria-hidden="true"
+                  style={{
+                    left: 0,
+                    top: 0,
+                    opacity: 0,
+                    willChange: 'transform',
+                    borderColor: activeTool === 'eraser' ? '#64748B' : activeColor,
+                  }}
+                  className={`pointer-events-none absolute z-30 rounded-full border-2 ${
+                    activeTool === 'eraser' ? 'border-dashed' : 'border-solid'
+                  } shadow-[0_0_0_1.5px_rgba(255,255,255,0.94)] transition-opacity duration-75`}
                 />
 
                 <canvas
