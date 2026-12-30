@@ -15,11 +15,11 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v6
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
 
       - name: Install web dependencies
-        run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund --legacy-peer-deps
+        run: npm ci --no-audit --no-fund --legacy-peer-deps || npm install --no-audit --no-fund --legacy-peer-deps
 
       - name: Typecheck web app
         run: npm run lint
@@ -59,6 +59,7 @@ jobs:
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "sdk.dir=$SDK_ROOT" > local.properties
           SDKMGR="$(command -v sdkmanager || find "$SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -n 1 || true)"
           if [ -z "$SDKMGR" ]; then
             echo "::error::Android sdkmanager not found under $SDK_ROOT"
@@ -75,6 +76,17 @@ jobs:
 
       - name: Build Debug APK
         run: gradle :app:assembleDebug --no-daemon --no-configuration-cache --stacktrace
+
+      - name: Verify Debug APK artifact
+        shell: bash
+        run: |
+          APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$APK_PATH" ]; then
+            echo "::error::Expected debug APK not found at $APK_PATH"
+            find app/build/outputs -maxdepth 5 2>/dev/null || echo "app/build/outputs does not exist"
+            exit 1
+          fi
+          ls -lh "$APK_PATH"
 
       - name: Upload Debug APK
         uses: actions/upload-artifact@v6
