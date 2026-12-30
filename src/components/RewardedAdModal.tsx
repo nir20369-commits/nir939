@@ -80,7 +80,7 @@ export const RewardedAdModal: React.FC<RewardedAdModalProps> = ({
     <SpringModalOverlay
       isOpen={isOpen}
       onBackdropClick={!isPlaying ? onClose : undefined}
-      backdropClassName="bg-[#1A2438]/72 backdrop-blur-sm"
+      backdropClassName="bg-[#0F172A]/76"
     >
       <SpringModalPanel
         data-ad-slot={slotId}

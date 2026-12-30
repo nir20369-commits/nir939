@@ -1272,7 +1272,6 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
     onStarEarned(2);
   };
 
-  // Cached 2D context lookup (avoids repeated lookups during rapid touch strokes)
   const getDrawingCtx = () => {
     if (drawingCtxRef.current && drawingCtxRef.current.canvas === drawingCanvasRef.current) {
       return drawingCtxRef.current;
@@ -1284,7 +1283,6 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
     return ctx;
   };
 
-  // Fast DOM-ref brush cursor updater (zero React re-renders while moving/painting)
   const updateBrushCursorDom = (displayX: number, displayY: number, diameter: number) => {
     const el = brushCursorRef.current;
     if (!el) return;
@@ -1304,7 +1302,6 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
     if (el) el.style.opacity = '0';
   };
 
-  // Map viewport coords into 800x800 canvas space using cached rect when active
   const mapClientToCanvas = (clientX: number, clientY: number, rect?: DOMRect | null) => {
     const activeRect = rect || canvasRectRef.current || drawingCanvasRef.current?.getBoundingClientRect();
     if (!activeRect || !activeRect.width || !activeRect.height) return null;
@@ -1319,22 +1316,6 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
     };
   };
 
-  // Canvas Coordinate Mapping (Consistent across Zoom, Scroll & DPR)
-  const getCanvasCoords = (e: React.PointerEvent<HTMLCanvasElement> | React.MouseEvent | React.TouchEvent) => {
-    let clientX: number;
-    let clientY: number;
-    if ('touches' in e) {
-      const touch = e.touches[0] || e.changedTouches[0];
-      if (!touch) return null;
-      clientX = touch.clientX;
-      clientY = touch.clientY;
-    } else {
-      clientX = (e as React.MouseEvent).clientX;
-      clientY = (e as React.MouseEvent).clientY;
-    }
-    return mapClientToCanvas(clientX, clientY);
-  };
-
   const getEffectiveBrushWidth = (pressure = 0.5, pointerType = 'mouse') => {
     if (pointerType === 'pen' && pressure > 0) {
       const scale = Math.max(0.55, Math.min(1.45, 0.55 + pressure * 0.9));
@@ -1343,7 +1324,6 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
     return brushSize;
   };
 
-  // Roll back accidental stray dot if finger #2 lands immediately for pinch-to-zoom
   const cancelAccidentalTouchStroke = () => {
     isDrawing.current = false;
     lastPos.current = null;
@@ -1362,7 +1342,6 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
     }
   };
 
-  // GPU-composited pinch-to-zoom + simultaneous 2-finger pan (zero React re-renders mid-gesture)
   const startPinchGesture = () => {
     const scrollEl = zoomScrollRef.current;
     const frameEl = canvasFrameRef.current;
@@ -1415,11 +1394,9 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
     const midClientX = (pts[0].x + pts[1].x) * 0.5;
     const midClientY = (pts[0].y + pts[1].y) * 0.5;
 
-    const rawZoom = pinch.zoom * (dist / pinch.dist);
-    const targetZoom = Math.max(1, Math.min(3, rawZoom));
+    const targetZoom = Math.max(1, Math.min(3, pinch.zoom * (dist / pinch.dist)));
     const scale = targetZoom / pinch.zoom;
 
-    // Keep the exact point under the kid's fingers anchored + allow smooth 2-finger panning
     const startOriginX = pinch.midClientX - pinch.containerLeft + pinch.scrollLeft;
     const startOriginY = pinch.midClientY - pinch.containerTop + pinch.scrollTop;
     const panDx = midClientX - pinch.midClientX;
@@ -1470,7 +1447,6 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
       } else {
         const nextScrollLeft = Math.max(0, pinch.scrollLeft - pinch.tx);
         const nextScrollTop = Math.max(0, pinch.scrollTop - pinch.ty);
-        // Apply scroll after layout settles to final width
         requestAnimationFrame(() => {
           if (zoomScrollRef.current) {
             zoomScrollRef.current.scrollLeft = nextScrollLeft;
@@ -1489,7 +1465,6 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
   };
 
   const handleCanvasPointerDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    // Track touch pointers for pinch-to-zoom without painting during 2-finger gesture
     if (e.pointerType === 'touch') {
       lastTouchTimeRef.current = Date.now();
       activePointersRef.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -1500,7 +1475,6 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
       }
     }
 
-    // If pan mode is active while zoomed, let the scroll container handle panning
     if (isPanMode && liveZoomRef.current > 1) return;
 
     const canvas = drawingCanvasRef.current;
@@ -1518,7 +1492,7 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
     try {
       e.currentTarget.setPointerCapture(e.pointerId);
     } catch {
-      // Ignore pointer capture errors on unsupported browsers
+      // Ignore pointer capture errors
     }
 
     const ctx = getDrawingCtx();
@@ -1631,7 +1605,6 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
     canvasRectRef.current = null;
   };
 
-  // Zero-shadowBlur fast stroke style helper (2-pass halo used for neon so mobile stays 60-120fps)
   const drawColoredSegment = (
     ctx: CanvasRenderingContext2D,
     drawPath: () => void,
@@ -1649,7 +1622,6 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
       ctx.lineWidth = width;
       drawPath();
     } else if (activeTool === 'neon') {
-      // Fast two-pass neon glow without costly canvas shadowBlur
       ctx.globalAlpha = 0.28;
       ctx.strokeStyle = activeColor;
       ctx.fillStyle = activeColor;
@@ -1672,7 +1644,6 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
   const drawStrokeDot = (x: number, y: number, width = brushSize) => {
     const ctx = getDrawingCtx();
     if (!ctx) return;
-
     const col =
       activeTool === 'rainbow'
         ? `hsl(${(rainbowHue.current = (rainbowHue.current + 4) % 360)}, 95%, 52%)`
@@ -1690,7 +1661,6 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
     );
   };
 
-  // Smooth Quadratic Curve Stroke (zero jagged corners, zero save/restore overhead)
   const drawStroke = (x: number, y: number, width = brushSize) => {
     const ctx = getDrawingCtx();
     if (!ctx) return;
@@ -2732,9 +2702,7 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
           <div className="w-full max-w-[min(100%,600px,max(240px,calc(100dvh-215px)))] min-w-0 relative flex flex-col items-center">
             <div className="w-full flex flex-wrap items-center justify-between gap-2 mb-1.5 px-1">
               <span className="text-xs font-extrabold text-slate-700 bg-white/80 px-2.5 py-1 rounded-full border border-white shadow-xs">
-                {isPanMode && zoomLevel > 1
-                  ? 'Drag karke page ghumao ✋'
-                  : 'Tap karke rang bharo ✨'}
+                Tap karke rang bharo ✨
               </span>
               <div className="flex items-center gap-1 ks-home-section-glass p-1 rounded-xl shrink-0">
                 <button
@@ -2743,7 +2711,6 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
                   disabled={zoomLevel <= 1}
                   className="p-1.5 rounded-lg bg-white/90 hover:bg-white disabled:opacity-40 text-slate-700 cursor-pointer"
                   title="Zoom Out"
-                  aria-label="Zoom Out"
                 >
                   <ZoomOut className="w-3.5 h-3.5" />
                 </button>
@@ -2759,7 +2726,6 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
                   disabled={zoomLevel >= 3}
                   className="p-1.5 rounded-lg bg-white/90 hover:bg-white disabled:opacity-40 text-slate-700 cursor-pointer"
                   title="Zoom In"
-                  aria-label="Zoom In"
                 >
                   <ZoomIn className="w-3.5 h-3.5" />
                 </button>
@@ -2777,7 +2743,6 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
                           : 'bg-white/90 hover:bg-white text-slate-700'
                       }`}
                       title={isPanMode ? 'Switch back to Paint' : 'Move / Pan Canvas'}
-                      aria-label={isPanMode ? 'Switch back to Paint' : 'Move or Pan Canvas'}
                     >
                       <Hand className="w-3.5 h-3.5" />
                     </button>
@@ -2786,7 +2751,6 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
                       onClick={handleResetZoom}
                       className="p-1.5 rounded-lg bg-rose-100 text-rose-700 cursor-pointer"
                       title="Reset Zoom"
-                      aria-label="Reset Zoom"
                     >
                       <Maximize2 className="w-3.5 h-3.5" />
                     </button>
@@ -2857,7 +2821,6 @@ export const ColoringBookScreen: React.FC<ColoringBookScreenProps> = ({
                   }`}
                 />
 
-                {/* Live Brush Size & Color Preview Ring (GPU DOM ref, zero React re-renders) */}
                 <div
                   ref={brushCursorRef}
                   aria-hidden="true"

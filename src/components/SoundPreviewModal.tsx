@@ -119,14 +119,14 @@ export const SoundPreviewModal: React.FC<SoundPreviewModalProps> = ({
   return (
     <SpringModalOverlay
       isOpen={isOpen}
-      backdropClassName="bg-slate-950/55 backdrop-blur-sm z-[120]"
+      backdropClassName="bg-slate-950/68 z-[120]"
       onBackdropClick={() => {
         handleStop();
         onClose();
       }}
     >
       <SpringModalPanel
-        className="relative w-full max-w-md rounded-[30px] bg-white/95 backdrop-blur-xl border-4 border-white shadow-[0_24px_60px_rgba(15,23,42,0.35)] overflow-hidden"
+        className="relative w-full max-w-md rounded-[30px] bg-white border-4 border-white shadow-[0_24px_60px_rgba(15,23,42,0.35)] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Top Gradient Header */}

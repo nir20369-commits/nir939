@@ -73,7 +73,7 @@ export const DailyWheelModal: React.FC<DailyWheelModalProps> = ({
     <SpringModalOverlay
       isOpen={isOpen}
       onBackdropClick={!isSpinning ? onClose : undefined}
-      backdropClassName="bg-slate-950/70 backdrop-blur-sm"
+      backdropClassName="bg-slate-950/76"
     >
       <SpringModalPanel className="bg-white rounded-3xl overflow-hidden max-w-sm w-full border border-amber-200 shadow-2xl relative text-center">
         {/* Festive 3D Carnival Header */}
@@ -98,7 +98,7 @@ export const DailyWheelModal: React.FC<DailyWheelModalProps> = ({
                 onClose();
               }}
               aria-label="Close spin wheel"
-              className="absolute top-3 right-3 min-w-[44px] min-h-[44px] rounded-full bg-white/85 backdrop-blur-md text-slate-800 flex items-center justify-center cursor-pointer shadow-sm hover:bg-white"
+              className="absolute top-3 right-3 min-w-[44px] min-h-[44px] rounded-full bg-white text-slate-800 flex items-center justify-center cursor-pointer shadow-sm hover:bg-sky-50"
             >
               <X className="w-5 h-5" />
             </motion.button>

@@ -71,7 +71,7 @@ export const TreasureChestRevealModal: React.FC<TreasureChestRevealModalProps> =
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-50 bg-slate-950/65 backdrop-blur-md flex items-center justify-center p-4 select-none"
+          className="fixed inset-0 z-50 bg-slate-950/76 flex items-center justify-center p-4 select-none"
           onClick={onClose}
         >
           <motion.div
@@ -104,7 +104,7 @@ export const TreasureChestRevealModal: React.FC<TreasureChestRevealModalProps> =
                   onClose();
                 }}
                 aria-label="Close reward popup"
-                className="absolute top-3 right-3 min-w-[44px] min-h-[44px] rounded-full bg-white/85 backdrop-blur-md text-slate-800 hover:bg-white flex items-center justify-center shadow-sm cursor-pointer transition-transform active:scale-95"
+                className="absolute top-3 right-3 min-w-[44px] min-h-[44px] rounded-full bg-white text-slate-800 hover:bg-sky-50 flex items-center justify-center shadow-sm cursor-pointer transition-transform active:scale-95"
               >
                 <X className="w-5 h-5" />
               </button>

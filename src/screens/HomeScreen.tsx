@@ -195,7 +195,7 @@ const IllustratedThumb: React.FC<{
           loading="lazy"
           decoding="async"
           onError={() => setFailed(true)}
-          className="absolute inset-0 w-full h-full object-cover object-center contrast-[1.06] saturate-[1.08] transition-transform duration-200 ease-out group-hover:scale-[1.04]"
+          className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-200 ease-out group-hover:scale-[1.03]"
         />
       ) : (
         <span className="text-4xl transition-transform duration-200 group-hover:scale-110">{fallbackEmoji}</span>
@@ -232,12 +232,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const [adsEnabled, setAdsEnabled] = useState(() => adMobService.getAdsEnabled());
   const [boostRemainingSec, setBoostRemainingSec] = useState(0);
   const [activeZone, setActiveZone] = useState<HomeZoneTab>('all');
-  const [expandedZones, setExpandedZones] = useState<Record<string, boolean>>({});
-  const toggleZoneExpand = (key: string) => {
-    sounds.playPop();
-    setExpandedZones((prev) => ({ ...prev, [key]: !prev[key] }));
-  };
-  const FOCUSED_SECTION_LIMIT = 4;
   const [searchTerm, setSearchTerm] = useState('');
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const [highlightedIdx, setHighlightedIdx] = useState(0);
@@ -1167,7 +1161,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   loading="eager"
                   decoding="async"
                   onError={() => setHeroImgFailed(true)}
-                  className="absolute inset-0 w-full h-full object-cover object-center contrast-[1.04] saturate-[1.06] transition-transform duration-500 group-hover:scale-[1.025]"
+                  className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.02]"
                 />
               ) : (
                 <div className="absolute inset-0 flex items-center justify-center gap-4 text-5xl bg-gradient-to-br from-[#DCEEFF] to-[#EFE9FF]">
@@ -1442,7 +1436,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               src={luckyPrizeWheel}
               alt="3D Rainbow Lucky Prize Wheel"
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover contrast-[1.04] transition-transform duration-300 group-hover:scale-[1.08]"
+              className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.05]"
             />
           </div>
           <div className="min-w-0 flex-1 flex flex-col justify-center gap-0.5">
@@ -1488,7 +1482,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               src={dailyBoostChestImg}
               alt="3D Golden 2x Star Boost Chest"
               referrerPolicy="no-referrer"
-              className="w-full h-full object-cover contrast-[1.04] transition-transform duration-300 group-hover:scale-[1.08]"
+              className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.05]"
             />
           </div>
           <div className="min-w-0 flex-1 flex flex-col justify-center gap-0.5">
@@ -1603,7 +1597,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 src={PRO_MAX_MEDIA.dailyMissionsQuestHero}
                 alt="3D Cartoon Baby Fox Explorer with Golden Star Compass"
                 referrerPolicy="no-referrer"
-                className="w-full h-full object-cover contrast-[1.04] transition-transform duration-300 group-hover:scale-[1.08]"
+                className="w-full h-full object-cover transition-transform duration-200 group-hover:scale-[1.05]"
               />
             </div>
             <div className="min-w-0 flex-1 flex flex-col justify-center gap-0.5">
@@ -1823,7 +1817,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                                     src={entry.imgSrc}
                                     alt={entry.imgAlt || entry.title}
                                     referrerPolicy="no-referrer"
-                                    className="w-full h-full object-cover contrast-[1.05]"
+                                    className="w-full h-full object-cover"
                                   />
                                 ) : (
                                   entry.emoji
@@ -1968,151 +1962,71 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       )}
 
       {/* C. LEARN WORLDS */}
-      {(activeZone === 'learning' || activeZone === 'all') && filteredLearningCards.length > 0 && (() => {
-        const shouldCap = activeZone === 'all' && !normalizedQuery && !expandedZones.learning && filteredLearningCards.length > FOCUSED_SECTION_LIMIT;
-        const visibleCards = shouldCap ? filteredLearningCards.slice(0, FOCUSED_SECTION_LIMIT) : filteredLearningCards;
-        return (
-          <section className="space-y-3.5">
-            <div className="ks-section-title-bar rounded-[18px] px-4 py-3 sm:px-5 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 min-w-0">
-                <h3 className="font-['Fredoka','Nunito','Noto_Sans_Devanagari',sans-serif] text-lg sm:text-xl font-bold text-[#111F38] flex items-center gap-2 shrink-0">
-                  <span className="text-xl leading-none" aria-hidden="true">📚</span>
-                  <span>Learn Worlds</span>
-                </h3>
-                <span className="text-xs font-extrabold text-[#435775] tabular-nums whitespace-nowrap hidden sm:inline">
-                  · {filteredLearningCards.length} worlds
-                </span>
-              </div>
-              {activeZone === 'all' && !normalizedQuery && filteredLearningCards.length > FOCUSED_SECTION_LIMIT ? (
-                <button
-                  type="button"
-                  onClick={() => toggleZoneExpand('learning')}
-                  className="min-h-[36px] px-3 rounded-[11px] bg-[#E6F1FF] hover:bg-[#D4E7FF] text-[#1D4ED8] border border-[#BED8FC] text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
-                >
-                  <span>{expandedZones.learning ? 'Show less' : `View all ${filteredLearningCards.length}`}</span>
-                  <ChevronRight className={`w-3.5 h-3.5 transition-transform ${expandedZones.learning ? '-rotate-90' : ''}`} />
-                </button>
-              ) : (
-                <span className="text-xs font-extrabold text-[#435775] tabular-nums whitespace-nowrap">
-                  {filteredLearningCards.length} worlds
-                </span>
-              )}
-            </div>
-            {renderCardGrid(visibleCards)}
-          </section>
-        );
-      })()}
+      {(activeZone === 'learning' || activeZone === 'all') && filteredLearningCards.length > 0 && (
+        <section className="space-y-3.5">
+          <div className="ks-section-title-bar rounded-[18px] px-4 py-3 sm:px-5 flex items-center justify-between gap-3">
+            <h3 className="font-['Fredoka','Nunito','Noto_Sans_Devanagari',sans-serif] text-lg sm:text-xl font-bold text-[#111F38] flex items-center gap-2 shrink-0">
+              <span className="text-xl leading-none" aria-hidden="true">📚</span>
+              <span>Learn Worlds</span>
+            </h3>
+            <span className="text-xs font-extrabold text-[#435775] tabular-nums whitespace-nowrap">
+              {filteredLearningCards.length} worlds
+            </span>
+          </div>
+          {renderCardGrid(filteredLearningCards)}
+        </section>
+      )}
 
       {/* COPPA-Safe Native Sponsored Partner Card */}
       {activeZone === 'all' && !normalizedQuery && <NativeAdCard />}
 
       {/* D. GAMES & QUIZZES */}
-      {(activeZone === 'adventures' || activeZone === 'all') && filteredAdventureCards.length > 0 && (() => {
-        const shouldCap = activeZone === 'all' && !normalizedQuery && !expandedZones.adventures && filteredAdventureCards.length > FOCUSED_SECTION_LIMIT;
-        const visibleCards = shouldCap ? filteredAdventureCards.slice(0, FOCUSED_SECTION_LIMIT) : filteredAdventureCards;
-        return (
-          <section className="space-y-3.5 ks-lazy-section">
-            <div className="ks-section-title-bar rounded-[18px] px-4 py-3 sm:px-5 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 min-w-0">
-                <h3 className="font-['Fredoka','Nunito','Noto_Sans_Devanagari',sans-serif] text-lg sm:text-xl font-bold text-[#111F38] flex items-center gap-2 shrink-0">
-                  <span className="text-xl leading-none" aria-hidden="true">🎮</span>
-                  <span>Live 8D Cartoon Games</span>
-                </h3>
-                <span className="text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full tabular-nums whitespace-nowrap hidden sm:inline">
-                  {filteredAdventureCards.length} live games
-                </span>
-              </div>
-              {activeZone === 'all' && !normalizedQuery && filteredAdventureCards.length > FOCUSED_SECTION_LIMIT ? (
-                <button
-                  type="button"
-                  onClick={() => toggleZoneExpand('adventures')}
-                  className="min-h-[36px] px-3 rounded-[11px] bg-[#E6F1FF] hover:bg-[#D4E7FF] text-[#1D4ED8] border border-[#BED8FC] text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
-                >
-                  <span>{expandedZones.adventures ? 'Show less' : `View all ${filteredAdventureCards.length}`}</span>
-                  <ChevronRight className={`w-3.5 h-3.5 transition-transform ${expandedZones.adventures ? '-rotate-90' : ''}`} />
-                </button>
-              ) : (
-                <span className="text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full tabular-nums whitespace-nowrap">
-                  {filteredAdventureCards.length} live games
-                </span>
-              )}
-            </div>
-            {renderCardGrid(visibleCards)}
-          </section>
-        );
-      })()}
+      {(activeZone === 'adventures' || activeZone === 'all') && filteredAdventureCards.length > 0 && (
+        <section className="space-y-3.5 ks-lazy-section">
+          <div className="ks-section-title-bar rounded-[18px] px-4 py-3 sm:px-5 flex items-center justify-between gap-3">
+            <h3 className="font-['Fredoka','Nunito','Noto_Sans_Devanagari',sans-serif] text-lg sm:text-xl font-bold text-[#111F38] flex items-center gap-2 shrink-0">
+              <span className="text-xl leading-none" aria-hidden="true">🎮</span>
+              <span>Live 8D Cartoon Games</span>
+            </h3>
+            <span className="text-xs font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full tabular-nums whitespace-nowrap">
+              {filteredAdventureCards.length} live games
+            </span>
+          </div>
+          {renderCardGrid(filteredAdventureCards)}
+        </section>
+      )}
 
       {/* E. CREATIVE STUDIOS */}
-      {(activeZone === 'playroom' || activeZone === 'all') && filteredPlayroomCards.length > 0 && (() => {
-        const shouldCap = activeZone === 'all' && !normalizedQuery && !expandedZones.playroom && filteredPlayroomCards.length > FOCUSED_SECTION_LIMIT;
-        const visibleCards = shouldCap ? filteredPlayroomCards.slice(0, FOCUSED_SECTION_LIMIT) : filteredPlayroomCards;
-        return (
-          <section className="space-y-3.5 ks-lazy-section">
-            <div className="ks-section-title-bar rounded-[18px] px-4 py-3 sm:px-5 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 min-w-0">
-                <h3 className="font-['Fredoka','Nunito','Noto_Sans_Devanagari',sans-serif] text-lg sm:text-xl font-bold text-[#111F38] flex items-center gap-2 shrink-0">
-                  <span className="text-xl leading-none" aria-hidden="true">🎨</span>
-                  <span>Creative Studio</span>
-                </h3>
-                <span className="text-xs font-extrabold text-[#435775] tabular-nums whitespace-nowrap hidden sm:inline">
-                  · {filteredPlayroomCards.length} studios
-                </span>
-              </div>
-              {activeZone === 'all' && !normalizedQuery && filteredPlayroomCards.length > FOCUSED_SECTION_LIMIT ? (
-                <button
-                  type="button"
-                  onClick={() => toggleZoneExpand('playroom')}
-                  className="min-h-[36px] px-3 rounded-[11px] bg-[#E6F1FF] hover:bg-[#D4E7FF] text-[#1D4ED8] border border-[#BED8FC] text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
-                >
-                  <span>{expandedZones.playroom ? 'Show less' : `View all ${filteredPlayroomCards.length}`}</span>
-                  <ChevronRight className={`w-3.5 h-3.5 transition-transform ${expandedZones.playroom ? '-rotate-90' : ''}`} />
-                </button>
-              ) : (
-                <span className="text-xs font-extrabold text-[#435775] tabular-nums whitespace-nowrap">
-                  {filteredPlayroomCards.length} studios
-                </span>
-              )}
-            </div>
-            {renderCardGrid(visibleCards)}
-          </section>
-        );
-      })()}
+      {(activeZone === 'playroom' || activeZone === 'all') && filteredPlayroomCards.length > 0 && (
+        <section className="space-y-3.5 ks-lazy-section">
+          <div className="ks-section-title-bar rounded-[18px] px-4 py-3 sm:px-5 flex items-center justify-between gap-3">
+            <h3 className="font-['Fredoka','Nunito','Noto_Sans_Devanagari',sans-serif] text-lg sm:text-xl font-bold text-[#111F38] flex items-center gap-2 shrink-0">
+              <span className="text-xl leading-none" aria-hidden="true">🎨</span>
+              <span>Creative Studio</span>
+            </h3>
+            <span className="text-xs font-extrabold text-[#435775] tabular-nums whitespace-nowrap">
+              {filteredPlayroomCards.length} studios
+            </span>
+          </div>
+          {renderCardGrid(filteredPlayroomCards)}
+        </section>
+      )}
 
       {/* F. PET BUDDY & REWARDS */}
-      {(activeZone === 'rewards' || activeZone === 'all') && filteredRewardCards.length > 0 && (() => {
-        const shouldCap = activeZone === 'all' && !normalizedQuery && !expandedZones.rewards && filteredRewardCards.length > FOCUSED_SECTION_LIMIT;
-        const visibleCards = shouldCap ? filteredRewardCards.slice(0, FOCUSED_SECTION_LIMIT) : filteredRewardCards;
-        return (
-          <section className="space-y-3.5 ks-lazy-section">
-            <div className="ks-section-title-bar rounded-[18px] px-4 py-3 sm:px-5 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2 min-w-0">
-                <h3 className="font-['Fredoka','Nunito','Noto_Sans_Devanagari',sans-serif] text-lg sm:text-xl font-bold text-[#111F38] flex items-center gap-2 shrink-0">
-                  <span className="text-xl leading-none" aria-hidden="true">🏆</span>
-                  <span>Pet &amp; Rewards</span>
-                </h3>
-                <span className="text-xs font-extrabold text-[#435775] tabular-nums whitespace-nowrap hidden sm:inline">
-                  · {filteredRewardCards.length} rewards
-                </span>
-              </div>
-              {activeZone === 'all' && !normalizedQuery && filteredRewardCards.length > FOCUSED_SECTION_LIMIT ? (
-                <button
-                  type="button"
-                  onClick={() => toggleZoneExpand('rewards')}
-                  className="min-h-[36px] px-3 rounded-[11px] bg-[#E6F1FF] hover:bg-[#D4E7FF] text-[#1D4ED8] border border-[#BED8FC] text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
-                >
-                  <span>{expandedZones.rewards ? 'Show less' : `View all ${filteredRewardCards.length}`}</span>
-                  <ChevronRight className={`w-3.5 h-3.5 transition-transform ${expandedZones.rewards ? '-rotate-90' : ''}`} />
-                </button>
-              ) : (
-                <span className="text-xs font-extrabold text-[#435775] tabular-nums whitespace-nowrap">
-                  {filteredRewardCards.length} rewards
-                </span>
-              )}
-            </div>
-            {renderCardGrid(visibleCards)}
-          </section>
-        );
-      })()}
+      {(activeZone === 'rewards' || activeZone === 'all') && filteredRewardCards.length > 0 && (
+        <section className="space-y-3.5 ks-lazy-section">
+          <div className="ks-section-title-bar rounded-[18px] px-4 py-3 sm:px-5 flex items-center justify-between gap-3">
+            <h3 className="font-['Fredoka','Nunito','Noto_Sans_Devanagari',sans-serif] text-lg sm:text-xl font-bold text-[#111F38] flex items-center gap-2 shrink-0">
+              <span className="text-xl leading-none" aria-hidden="true">🏆</span>
+              <span>Pet &amp; Rewards</span>
+            </h3>
+            <span className="text-xs font-extrabold text-[#435775] tabular-nums whitespace-nowrap">
+              {filteredRewardCards.length} rewards
+            </span>
+          </div>
+          {renderCardGrid(filteredRewardCards)}
+        </section>
+      )}
 
       {/* COPPA-Safe Family Banner Ad (controlled by Parent Dashboard Ads toggle) */}
       <AdMobBanner />

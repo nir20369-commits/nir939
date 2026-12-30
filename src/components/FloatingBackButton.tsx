@@ -32,7 +32,7 @@ export const FloatingBackButton: React.FC<FloatingBackButtonProps> = ({
           onBack();
         }}
         aria-label={`Go back to Home`}
-        className="pointer-events-auto min-h-[44px] pl-2.5 pr-4 rounded-full bg-white/80 hover:bg-white/95 backdrop-blur-xl border-2 border-white/95 shadow-[0_10px_28px_-10px_rgba(22,56,110,0.38),0_3px_0_rgba(182,206,238,0.65),inset_0_1.5px_0_rgba(255,255,255,1)] text-slate-800 font-black text-xs sm:text-sm flex items-center gap-2 cursor-pointer select-none"
+        className="pointer-events-auto min-h-[44px] pl-2.5 pr-4 rounded-full bg-white hover:bg-[#F0F9FF] border-2 border-[#BAE6FD] shadow-[0_8px_18px_-8px_rgba(2,132,199,0.34),0_3px_0_#7DD3FC] text-[#0F172A] font-black text-xs sm:text-sm flex items-center gap-2 cursor-pointer select-none"
       >
         <span className="w-7 h-7 rounded-full bg-gradient-to-br from-sky-400 to-indigo-500 text-white flex items-center justify-center shadow-xs">
           <ArrowLeft className="w-4 h-4 stroke-[2.75]" />

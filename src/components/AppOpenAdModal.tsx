@@ -57,7 +57,7 @@ export const AppOpenAdModal: React.FC = () => {
   const policyFlags = getChildSafeAdRequestConfig();
 
   return (
-    <SpringModalOverlay isOpen={isOpen} backdropClassName="bg-[#1A2438]/76 backdrop-blur-md">
+    <SpringModalOverlay isOpen={isOpen} backdropClassName="bg-[#0F172A]/82">
       <SpringModalPanel
         data-ad-slot={slotId}
         data-ad-format="app_open"

@@ -22,7 +22,7 @@ interface GlobalMagicBurstItem {
 }
 
 const MAGIC_BURST_EVENT = 'kids-magic-burst';
-const MAX_CONCURRENT_BURSTS = 3;
+const MAX_CONCURRENT_BURSTS = 2;
 
 let burstCounter = 1;
 
@@ -74,18 +74,18 @@ function getParticles(
   const palette = accent ? [accent, '#FFFFFF', ...basePalette.slice(0, 3)] : basePalette;
 
   if (variant === 'spark') {
-    return Array.from({ length: 6 }, (_, i) => {
-      const angle = (i / 6) * Math.PI * 2 + 0.2;
-      const dist = 28 + (i % 2) * 16;
-      const size = i % 2 === 0 ? 11 : 8;
+    return Array.from({ length: 4 }, (_, i) => {
+      const angle = (i / 4) * Math.PI * 2 + 0.35;
+      const dist = 26 + (i % 2) * 14;
+      const size = i % 2 === 0 ? 10 : 7;
       return {
         id: i,
         tx: Math.cos(angle) * dist,
-        ty: Math.sin(angle) * dist - 6,
-        rotate: (i % 2 === 0 ? 1 : -1) * 90,
+        ty: Math.sin(angle) * dist - 5,
+        rotate: (i % 2 === 0 ? 1 : -1) * 75,
         size,
         color: palette[i % palette.length],
-        delay: (i % 3) * 0.012,
+        delay: 0,
         isDot: i % 2 === 1,
       };
     });
@@ -323,6 +323,8 @@ export const GlobalMagicTapFX: React.FC<{ currentScreen: ScreenType }> = ({ curr
       if (detail) pushBurst(detail);
     };
 
+    let lastSparkAt = 0;
+
     const handlePointerDown = (e: PointerEvent) => {
       const target = e.target as HTMLElement | null;
       if (!target || typeof target.closest !== 'function') return;
@@ -341,7 +343,9 @@ export const GlobalMagicTapFX: React.FC<{ currentScreen: ScreenType }> = ({ curr
       // Cards & custom-FX controls emit their own richer tinted burst + playful sound
       if (interactive.closest('[data-magic-fx="card"], [data-magic-fx="custom"]')) return;
 
-      if (!prefersReduced) {
+      const now = performance.now();
+      if (!prefersReduced && now - lastSparkAt > 110) {
+        lastSparkAt = now;
         pushBurst({
           id: burstCounter++,
           x: e.clientX,

@@ -60,7 +60,7 @@ export const AdMobInterstitialModal: React.FC = () => {
   const policyFlags = getChildSafeAdRequestConfig();
 
   return (
-    <SpringModalOverlay isOpen={isShowing} backdropClassName="bg-[#1A2438]/72 backdrop-blur-sm">
+    <SpringModalOverlay isOpen={isShowing} backdropClassName="bg-[#0F172A]/78">
       <SpringModalPanel
         data-ad-slot={slotId}
         data-ad-format="interstitial"

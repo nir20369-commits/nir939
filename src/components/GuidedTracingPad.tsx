@@ -275,24 +275,32 @@ export const GuidedTracingPad: React.FC<GuidedTracingPadProps> = ({
       }
     }
 
-    ctx.save();
-    ctx.strokeStyle = hitOnPath ? accentColor : 'rgba(148, 163, 184, 0.55)';
-    ctx.lineWidth = hitOnPath ? 22 : 12;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
+    ctx.shadowBlur = 0;
     if (hitOnPath) {
-      ctx.shadowColor = accentColor;
-      ctx.shadowBlur = 8;
+      ctx.globalAlpha = 0.24;
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 30;
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.lineTo(to.x, to.y);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = 22;
+    } else {
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.55)';
+      ctx.lineWidth = 12;
     }
     ctx.beginPath();
     ctx.moveTo(from.x, from.y);
     ctx.lineTo(to.x, to.y);
     ctx.stroke();
-    ctx.restore();
 
     const total = Math.max(1, maskGridRef.current.size);
     const pct = Math.min(100, Math.round((coveredGridRef.current.size / (total * 0.72)) * 100));
-    setCoveragePct(pct);
+    setCoveragePct((prev) => (pct === 100 || pct - prev >= 2 ? pct : prev));
 
     if (pct >= 100 && !completedRef.current) {
       completedRef.current = true;

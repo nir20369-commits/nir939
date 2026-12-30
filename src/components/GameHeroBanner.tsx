@@ -51,18 +51,16 @@ export const GameHeroBanner: React.FC<GameHeroBannerProps> = ({
       } flex flex-col justify-end shrink-0 select-none ${className}`}
     >
       {imageSrc && imageSrc.trim() ? (
-        <motion.img
+        <img
           src={imageSrc}
           alt={imageAlt}
           referrerPolicy="no-referrer"
           loading="eager"
           decoding="async"
-          animate={{ scale: [1, 1.04, 1], x: [0, -4, 0] }}
-          transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }}
           onError={(e) => {
             e.currentTarget.style.opacity = '0';
           }}
-          className="absolute inset-0 w-full h-full object-cover object-center contrast-[1.06] saturate-[1.1] will-change-transform"
+          className="absolute inset-0 w-full h-full object-cover object-center"
         />
       ) : null}
       <div className="absolute inset-0 bg-gradient-to-t from-[#0F1B33]/88 via-[#0F1B33]/35 to-transparent pointer-events-none" />

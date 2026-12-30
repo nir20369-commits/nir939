@@ -283,42 +283,58 @@ export const NumberColoringView: React.FC<NumberColoringViewProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.lineWidth = brushSize;
+    ctx.shadowBlur = 0;
+
+    const drawStrokePath = () => {
+      ctx.beginPath();
+      if (lastPosRef.current) {
+        ctx.moveTo(lastPosRef.current.x, lastPosRef.current.y);
+        ctx.lineTo(x, y);
+        ctx.stroke();
+      } else {
+        ctx.arc(x, y, ctx.lineWidth / 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    };
 
     if (tool === 'eraser') {
       ctx.globalCompositeOperation = 'destination-out';
+      ctx.globalAlpha = 1;
       ctx.strokeStyle = '#000000';
+      ctx.fillStyle = '#000000';
+      ctx.lineWidth = brushSize;
+      drawStrokePath();
     } else if (tool === 'rainbow') {
       ctx.globalCompositeOperation = 'source-over';
-      rainbowHueRef.current = (rainbowHueRef.current + 9) % 360;
-      const c = `hsl(${rainbowHueRef.current}, 95%, 54%)`;
+      ctx.globalAlpha = 1;
+      rainbowHueRef.current = (rainbowHueRef.current + 6) % 360;
+      const c = `hsl(${rainbowHueRef.current}, 95%, 52%)`;
       ctx.strokeStyle = c;
-      ctx.shadowColor = c;
-      ctx.shadowBlur = 4;
+      ctx.fillStyle = c;
+      ctx.lineWidth = brushSize;
+      drawStrokePath();
     } else if (tool === 'neon') {
       ctx.globalCompositeOperation = 'source-over';
       ctx.strokeStyle = selectedColor;
-      ctx.shadowColor = selectedColor;
-      ctx.shadowBlur = 12;
+      ctx.fillStyle = selectedColor;
+      ctx.globalAlpha = 0.28;
+      ctx.lineWidth = brushSize * 1.9;
+      drawStrokePath();
+
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = brushSize * 0.92;
+      drawStrokePath();
     } else {
       ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
       ctx.strokeStyle = selectedColor;
+      ctx.fillStyle = selectedColor;
+      ctx.lineWidth = brushSize;
+      drawStrokePath();
     }
 
-    ctx.beginPath();
-    if (lastPosRef.current) {
-      ctx.moveTo(lastPosRef.current.x, lastPosRef.current.y);
-      ctx.lineTo(x, y);
-      ctx.stroke();
-    } else {
-      ctx.arc(x, y, brushSize / 2, 0, Math.PI * 2);
-      ctx.fillStyle = ctx.strokeStyle;
-      ctx.fill();
-    }
-    ctx.restore();
     lastPosRef.current = { x, y };
   };
 
