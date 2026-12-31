@@ -16,9 +16,31 @@ export const AndroidFrame: React.FC<AndroidFrameProps> = ({
   onToggleFrame,
 }) => {
   const [time, setTime] = useState('9:41');
+  const [isMobileViewport, setIsMobileViewport] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const sw = Math.min(window.screen.width || 0, window.screen.height || 0);
+    return (sw > 0 && sw < 600) || window.innerWidth < 768;
+  });
 
   useEffect(() => {
-    if (!isFrameActive) return;
+    if (typeof window === 'undefined') return;
+    const updateMobile = () => {
+      const sw = Math.min(window.screen.width || 0, window.screen.height || 0);
+      setIsMobileViewport((sw > 0 && sw < 600) || window.innerWidth < 768);
+    };
+    updateMobile();
+    window.addEventListener('resize', updateMobile);
+    window.addEventListener('orientationchange', updateMobile);
+    return () => {
+      window.removeEventListener('resize', updateMobile);
+      window.removeEventListener('orientationchange', updateMobile);
+    };
+  }, []);
+
+  const showFrame = isFrameActive && !isMobileViewport;
+
+  useEffect(() => {
+    if (!showFrame) return;
     const updateTime = () => {
       const now = new Date();
       const hours = now.getHours().toString().padStart(2, '0');
@@ -28,13 +50,13 @@ export const AndroidFrame: React.FC<AndroidFrameProps> = ({
     updateTime();
     const interval = setInterval(updateTime, 30000);
     return () => clearInterval(interval);
-  }, [isFrameActive]);
+  }, [showFrame]);
 
   // Default Clean Full-Bleed Mode: zero outer clutter, zero nested boxes, 100% viewport clarity
-  if (!isFrameActive) {
+  if (!showFrame) {
     return (
-      <div className="min-h-[100dvh] w-full ui-8d-canvas font-sans antialiased text-[#263650] flex flex-col overflow-x-hidden pb-[env(safe-area-inset-bottom)]">
-        <main id="game-area-main" className="flex-1 w-full flex flex-col relative">
+      <div className="min-h-[100dvh] w-full max-w-full min-w-0 ui-8d-canvas font-sans antialiased text-[#263650] flex flex-col overflow-x-clip pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)]">
+        <main id="game-area-main" className="flex-1 w-full min-w-0 flex flex-col relative">
           {children}
         </main>
       </div>
@@ -43,7 +65,7 @@ export const AndroidFrame: React.FC<AndroidFrameProps> = ({
 
   // Optional Phone Preview Frame Mode (toggleable inside Parent Zone)
   return (
-    <div className="min-h-screen ui-8d-stage-bg p-3 sm:p-6 flex flex-col items-center justify-center font-sans antialiased text-[#263650] relative overflow-x-hidden">
+    <div className="min-h-screen ui-8d-stage-bg p-3 sm:p-6 flex flex-col items-center justify-center font-sans antialiased text-[#263650] relative overflow-x-clip">
       <div className="w-full max-w-[460px] mb-2 flex justify-end">
         <button
           type="button"

@@ -63,12 +63,12 @@ export const MagicSkyBackdrop: React.FC<MagicSkyBackdropProps> = ({
         </svg>
       ))}
 
-      {/* Crisp Balanced Sky Veil — zero milky haze, ultra-HD foreground clarity */}
+      {/* Crisp Balanced Sky Veil — ultra-HD vibrant clarity with crisp foreground contrast */}
       <div
         className={`absolute inset-0 ${
           isSoft
-            ? 'bg-gradient-to-b from-white/22 via-white/28 to-[#F0F9FF]/34'
-            : 'bg-gradient-to-b from-white/10 via-white/16 to-white/22'
+            ? 'bg-gradient-to-b from-white/16 via-white/22 to-[#F0F9FF]/28'
+            : 'bg-gradient-to-b from-white/6 via-white/10 to-white/14'
         }`}
       />
     </div>

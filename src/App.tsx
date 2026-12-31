@@ -214,8 +214,36 @@ export default function App() {
     }
   }, [settings]);
 
+  const settingsRef = useRef<AppSettings>(settings);
   useEffect(() => {
+    settingsRef.current = settings;
+  }, [settings]);
+
+  useEffect(() => {
+    const syncAndResume = () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      const cur = settingsRef.current;
+      sounds.resumeAfterRotation({
+        language: cur.language,
+        sfxVolume: cur.sfxVolume,
+        speechVolume: cur.speechVolume ?? 0.9,
+        musicVolume: cur.musicVolume,
+        isMuted: cur.isMuted,
+        speechEnabled: cur.speechEnabled,
+        speechPitch: cur.speechPitch,
+        speechRate: cur.speechRate,
+      });
+    };
+
+    window.addEventListener('orientationchange', syncAndResume);
+    window.addEventListener('focus', syncAndResume);
+    document.addEventListener('visibilitychange', syncAndResume);
+    document.addEventListener('fullscreenchange', syncAndResume);
     return () => {
+      window.removeEventListener('orientationchange', syncAndResume);
+      window.removeEventListener('focus', syncAndResume);
+      document.removeEventListener('visibilitychange', syncAndResume);
+      document.removeEventListener('fullscreenchange', syncAndResume);
       sounds.stopBackgroundMusic();
     };
   }, []);

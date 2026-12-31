@@ -25,10 +25,10 @@ export const PWAInstallButton: React.FC = () => {
         onClick={handleClick}
         aria-label="Install app for offline play"
         title="Install app for offline play"
-        className="min-h-[44px] h-11 px-2.5 sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-[13px] sm:rounded-[15px] bg-gradient-to-b from-[#E8FFF3] to-[#C8F7DE] hover:to-[#B5F2D2] text-[#0F5132] border border-[#8ADBB2] border-b-[3px] border-b-[#59BD8A] text-xs font-extrabold cursor-pointer whitespace-nowrap shrink-0 shadow-xs"
+        className="min-h-[40px] min-w-[40px] h-10 px-2 sm:min-h-[44px] sm:h-11 sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-[12px] sm:rounded-[15px] bg-gradient-to-b from-[#E8FFF3] to-[#C8F7DE] hover:to-[#B5F2D2] text-[#0F5132] border border-[#8ADBB2] border-b-[3px] border-b-[#59BD8A] text-xs font-extrabold cursor-pointer whitespace-nowrap shrink-0 shadow-xs"
       >
         <Download className="w-4 h-4 shrink-0" />
-        <span className="hidden md:inline">Install</span>
+        <span className="hidden lg:inline">Install</span>
       </button>
 
       {showIOSGuide && (

@@ -195,7 +195,7 @@ const IllustratedThumb: React.FC<{
           loading="lazy"
           decoding="async"
           onError={() => setFailed(true)}
-          className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-200 ease-out group-hover:scale-[1.03]"
+          className="ks-hd-art absolute inset-0 w-full h-full object-cover object-center transition-transform duration-200 ease-out group-hover:scale-[1.03]"
         />
       ) : (
         <span className="text-4xl transition-transform duration-200 group-hover:scale-110">{fallbackEmoji}</span>
@@ -248,6 +248,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   } | null>(null);
   const pendingNavTimerRef = useRef<number | null>(null);
   const voiceToastTimerRef = useRef<number | null>(null);
+  const wandGlowTimerRef = useRef<number | null>(null);
   const [magicBurst, setMagicBurst] = useState<MagicBurstEvent | null>(null);
   const [wandGlow, setWandGlow] = useState(false);
   const [spellStep, setSpellStep] = useState(0);
@@ -259,6 +260,14 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       return false;
     }
   });
+
+  useEffect(() => {
+    return () => {
+      if (wandGlowTimerRef.current) {
+        window.clearTimeout(wandGlowTimerRef.current);
+      }
+    };
+  }, []);
 
   const activeWand = getActiveWandTheme(localProgress);
 
@@ -276,7 +285,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     setSpellStep(nextStep);
     setMagicBurst({ id: Date.now(), x: Math.min(88, Math.max(12, x)), y: Math.min(82, Math.max(14, y)) });
     setWandGlow(true);
-    window.setTimeout(() => setWandGlow(false), 950);
+    if (wandGlowTimerRef.current) {
+      window.clearTimeout(wandGlowTimerRef.current);
+    }
+    wandGlowTimerRef.current = window.setTimeout(() => setWandGlow(false), 1200);
     sounds.playStarPopBurst(1.15);
 
     fireWandConfetti(
@@ -1112,7 +1124,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   );
 
   return (
-    <div className="flex-1 w-full max-w-7xl mx-auto px-3 pt-4 pb-8 sm:px-6 sm:pt-6 sm:pb-12 flex flex-col gap-4 sm:gap-6 select-none">
+    <div className="flex-1 w-full max-w-7xl mx-auto px-3 pt-4 pb-10 sm:px-6 sm:pt-7 sm:pb-14 flex flex-col gap-5 sm:gap-7 select-none">
       {/* BAND 1: CRISP MAGICIAN HERO SHOWCASE — Balanced 2-Column Stage */}
       <section className="promo-hero-frame magic-glow-border rounded-[24px] sm:rounded-[28px] overflow-hidden border-2 border-[#BED8FC]">
         <div className="grid grid-cols-1 md:grid-cols-12 items-stretch">
@@ -1137,7 +1149,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 : 'Color 265 HD pages, learn ABCs & numbers, play mini-games, and cast sparkling magician spells.'}
             </p>
 
-            <div className="pt-0.5 grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-3">
+            <div className="pt-0.5 grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 sm:gap-3">
               <motion.button
                 type="button"
                 whileHover={{ scale: 1.03, y: -2 }}
@@ -1147,7 +1159,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   speakText('Chalo jaadui safar shuru karein!');
                   handleNav(nextSuggestedScreen);
                 }}
-                className="ui-hero-shine group h-12 px-5 sm:px-6 rounded-[15px] bg-gradient-to-b from-[#3B82F6] to-[#2563EB] text-white font-extrabold text-[13.5px] sm:text-[15px] border border-[#60A5FA] border-b-[4px] border-b-[#1D4ED8] inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shadow-[0_8px_20px_-6px_rgba(37,99,235,0.48)]"
+                className="ui-hero-shine group h-12 px-3 sm:px-6 rounded-[15px] bg-gradient-to-b from-[#3B82F6] to-[#2563EB] text-white font-extrabold text-[13px] sm:text-[15px] border border-[#60A5FA] border-b-[4px] border-b-[#1D4ED8] inline-flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer whitespace-nowrap shadow-[0_8px_20px_-6px_rgba(37,99,235,0.48)]"
               >
                 <Play className="w-4 h-4 fill-white shrink-0 transition-transform duration-200 group-hover:translate-x-0.5" />
                 <span>Start Magic</span>
@@ -1160,7 +1172,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 whileTap={{ scale: 0.96, y: 1.5 }}
                 transition={BOUNCY_TAP_SPRING}
                 onClick={(e) => castMagicSpell(e)}
-                className="ui-hero-shine group h-12 px-5 sm:px-6 rounded-[15px] bg-gradient-to-b from-[#8B5CF6] to-[#6D28D9] text-white font-extrabold text-[13.5px] sm:text-[15px] border border-[#A78BFA] border-b-[4px] border-b-[#4C1D95] inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shadow-[0_8px_20px_-6px_rgba(109,40,217,0.42)]"
+                className="ui-hero-shine group h-12 px-3 sm:px-6 rounded-[15px] bg-gradient-to-b from-[#8B5CF6] to-[#6D28D9] text-white font-extrabold text-[13px] sm:text-[15px] border border-[#A78BFA] border-b-[4px] border-b-[#4C1D95] inline-flex items-center justify-center gap-1.5 sm:gap-2 cursor-pointer whitespace-nowrap shadow-[0_8px_20px_-6px_rgba(109,40,217,0.42)]"
               >
                 <Wand2 className="w-4 h-4 shrink-0 transition-transform duration-200 group-hover:-rotate-12" />
                 <span>Cast Spell</span>
@@ -1189,7 +1201,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   loading="eager"
                   decoding="async"
                   onError={() => setHeroImgFailed(true)}
-                  className="absolute inset-0 w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.02]"
+                  className="ks-hd-art absolute inset-0 w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-[1.02]"
                 />
               ) : (
                 <div className="absolute inset-0 flex items-center justify-center gap-4 text-5xl bg-gradient-to-br from-[#DCEEFF] to-[#EFE9FF]">
@@ -1219,13 +1231,41 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               </svg>
 
               {wandGlow && (
-                <motion.div
-                  initial={{ scale: 0.78, opacity: 0, y: 8 }}
-                  animate={{ scale: 1, opacity: 1, y: 0 }}
-                  className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full bg-white border-2 border-[#F4C86A] shadow-lg text-xs font-extrabold text-[#111F38] whitespace-nowrap pointer-events-none"
-                >
-                  {SPELL_EFFECTS[spellStep]?.badge || '✨ Magic Spell!'}
-                </motion.div>
+                <>
+                  {/* Celebratory Golden Star-Burst Rays */}
+                  <div
+                    aria-hidden="true"
+                    className="magic-starburst-rays pointer-events-none absolute -inset-12 opacity-90"
+                  />
+                  {/* Twin Shooting Stars across Magician Stage */}
+                  <motion.div
+                    aria-hidden="true"
+                    initial={{ x: '-40%', y: '-10%', opacity: 0 }}
+                    animate={{ x: '130%', y: '75%', opacity: [0, 1, 1, 0] }}
+                    transition={{ duration: 0.9, ease: 'easeOut' }}
+                    className="pointer-events-none absolute top-2 left-0 flex items-center gap-1"
+                  >
+                    <span className="h-1 w-14 rounded-full bg-gradient-to-r from-transparent via-amber-200 to-yellow-400" />
+                    <span className="text-xl leading-none">🌟</span>
+                  </motion.div>
+                  <motion.div
+                    aria-hidden="true"
+                    initial={{ x: '120%', y: '-10%', opacity: 0 }}
+                    animate={{ x: '-40%', y: '80%', opacity: [0, 1, 1, 0] }}
+                    transition={{ duration: 0.95, delay: 0.14, ease: 'easeOut' }}
+                    className="pointer-events-none absolute top-4 right-0 flex items-center flex-row-reverse gap-1"
+                  >
+                    <span className="h-1 w-12 rounded-full bg-gradient-to-l from-transparent via-white to-amber-300" />
+                    <span className="text-lg leading-none">✨</span>
+                  </motion.div>
+                  <motion.div
+                    initial={{ scale: 0.78, opacity: 0, y: 8 }}
+                    animate={{ scale: 1, opacity: 1, y: 0 }}
+                    className="absolute bottom-3 left-1/2 -translate-x-1/2 px-3.5 py-1.5 rounded-full bg-white border-2 border-[#F4C86A] shadow-lg text-xs font-extrabold text-[#111F38] whitespace-nowrap pointer-events-none z-10"
+                  >
+                    {SPELL_EFFECTS[spellStep]?.badge || '✨ Magic Spell!'}
+                  </motion.div>
+                </>
               )}
             </button>
           </div>
@@ -1242,9 +1282,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             aria-label={`Open Magician Ranks and Wands (${rank.title})`}
             className="flex items-center gap-3 flex-1 min-w-0 text-left cursor-pointer group rounded-[12px] py-1 px-2 -mx-2 hover:bg-white transition-colors"
           >
-            <span className="text-xs sm:text-sm font-extrabold text-[#111F38] flex items-center gap-1.5 whitespace-nowrap shrink-0">
+            <span className="text-xs sm:text-sm font-extrabold text-[#111F38] flex items-center gap-1.5 whitespace-nowrap min-w-0 max-w-[140px] sm:max-w-none shrink">
               <span className="text-base leading-none shrink-0">{rank.emoji}</span>
-              <span>{rank.title}</span>
+              <span className="truncate">{rank.title}</span>
             </span>
             <div className="flex-1 min-w-[60px] h-2.5 sm:h-3 rounded-full bg-white overflow-hidden border border-[#CFE0F7]">
               <div
@@ -1700,7 +1740,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   whileTap={{ scale: 0.94 }}
                   transition={BOUNCY_TAP_SPRING}
                   onClick={() => handleZoneChange(tab.id as HomeZoneTab)}
-                  className={`relative min-h-[52px] px-1.5 sm:px-2.5 py-1.5 rounded-[12px] text-[11px] sm:text-xs font-extrabold flex flex-col items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap transition-colors ${
+                  className={`relative min-h-[48px] sm:min-h-[52px] min-w-0 px-1 sm:px-2.5 py-1.5 rounded-[12px] text-[10.5px] sm:text-xs font-extrabold flex flex-col items-center justify-center gap-0.5 cursor-pointer whitespace-nowrap transition-colors ${
                     active
                       ? 'text-white'
                       : 'text-[#111F38] hover:bg-white'
@@ -1716,8 +1756,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <span className="relative z-10 text-base sm:text-lg leading-none" aria-hidden="true">
                     {tab.icon}
                   </span>
-                  <span className="relative z-10 tabular-nums">
-                    {tab.label} · {tab.count}
+                  <span className="relative z-10 tabular-nums truncate max-w-full">
+                    {tab.label}
+                    <span className="hidden sm:inline"> · {tab.count}</span>
                   </span>
                 </motion.button>
               );

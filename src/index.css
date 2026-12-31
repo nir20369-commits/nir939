@@ -59,16 +59,24 @@
 }
 
 @layer base {
+  html {
+    overflow-x: clip;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
   html,
   body,
   #root {
     min-height: 100dvh;
     width: 100%;
+    max-width: 100%;
     margin: 0;
     padding: 0;
   }
 
   body {
+    overflow-x: clip;
     font-family: 'Nunito', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
     touch-action: manipulation;
     -webkit-tap-highlight-color: transparent;
@@ -389,6 +397,22 @@
 /* Razor-Clean Top Edge Rim (no milky fog across artwork) */
 .ui-8d-gloss {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.14) 0%, transparent 18%);
+}
+
+/* Ultra-HD Cartoon Artwork Clarity & Crispness (GPU-safe, zero lag) */
+.ks-hd-art {
+  image-rendering: -webkit-optimize-contrast;
+  filter: contrast(1.04) saturate(1.06);
+}
+
+/* Celebratory Golden Star-Burst Rays (GPU-only compositor rotation) */
+.magic-starburst-rays {
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(253, 224, 71, 0.42) 0deg 14deg,
+    rgba(255, 255, 255, 0) 14deg 30deg
+  );
+  animation: chest-sunbeams-spin 12s linear infinite;
 }
 
 /* Tactile Bouncy Cartoon Button Physics (16px radius) */

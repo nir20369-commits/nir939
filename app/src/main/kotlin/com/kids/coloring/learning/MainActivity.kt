@@ -2,7 +2,10 @@ package com.kids.coloring.learning
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.UiModeManager
+import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Color
 import android.net.Uri
 import android.os.Build
@@ -18,7 +21,9 @@ import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.WebViewAssetLoader
 
@@ -51,12 +56,9 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         applySystemBarColors()
-        WindowInsetsControllerCompat(window, window.decorView).apply {
-            isAppearanceLightStatusBars = true
-            isAppearanceLightNavigationBars = true
-        }
+        applyDeviceDisplayMode()
 
         if (BuildConfig.DEBUG) {
             WebView.setWebContentsDebuggingEnabled(true)
@@ -75,7 +77,8 @@ class MainActivity : ComponentActivity() {
                 allowContentAccess = true
                 mediaPlaybackRequiresUserGesture = false
                 useWideViewPort = true
-                loadWithOverviewMode = true
+                // Keep exact 1:1 CSS viewport matching live web preview on all devices (no scrambled zoom-out)
+                loadWithOverviewMode = false
                 builtInZoomControls = false
                 displayZoomControls = false
                 setSupportZoom(false)
@@ -141,6 +144,19 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        ViewCompat.setOnApplyWindowInsetsListener(webView) { view, windowInsets ->
+            if (isPhoneDevice()) {
+                val cutout = windowInsets.getInsets(WindowInsetsCompat.Type.displayCutout())
+                view.setPadding(cutout.left, 0, cutout.right, 0)
+            } else {
+                val bars = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+                )
+                view.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+            }
+            windowInsets
+        }
+
         setContentView(webView)
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -179,9 +195,55 @@ class MainActivity : ComponentActivity() {
         super.onPause()
     }
 
+    private fun isPhoneDevice(): Boolean {
+        val uiModeManager = getSystemService(UI_MODE_SERVICE) as? UiModeManager
+        if (uiModeManager?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION) {
+            return false
+        }
+        return resources.configuration.smallestScreenWidthDp < 600
+    }
+
+    private fun applyDeviceDisplayMode() {
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.isAppearanceLightStatusBars = true
+        controller.isAppearanceLightNavigationBars = true
+
+        if (isPhoneDevice()) {
+            // Mobile phones only: force sensor landscape + true immersive fullscreen
+            if (requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE) {
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            }
+            controller.systemBarsBehavior =
+                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.systemBars())
+        } else {
+            // Tablets, laptops, Chromebooks, and TVs: keep regular preview orientation & bars
+            if (requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED) {
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            }
+            controller.show(WindowInsetsCompat.Type.systemBars())
+        }
+        if (::webView.isInitialized) {
+            ViewCompat.requestApplyInsets(webView)
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyDeviceDisplayMode()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) {
+            applyDeviceDisplayMode()
+        }
+    }
+
     override fun onResume() {
         super.onResume()
         webView.onResume()
+        applyDeviceDisplayMode()
     }
 
     override fun onDestroy() {

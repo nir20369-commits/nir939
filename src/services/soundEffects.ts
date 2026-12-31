@@ -1984,6 +1984,76 @@ class SoundEngine {
     }
   }
 
+  /**
+   * Keeps Web Audio, background music loop, and speech synthesis alive & in sync
+   * after mobile device rotations, fullscreen toggles, or tab/app resume events.
+   */
+  resumeAfterRotation(cfg?: {
+    language?: string;
+    sfxVolume?: number;
+    speechVolume?: number;
+    musicVolume?: number;
+    isMuted?: boolean;
+    speechEnabled?: boolean;
+    speechPitch?: number;
+    speechRate?: number;
+  }) {
+    if (cfg) {
+      setGlobalAudioSettings(cfg);
+      if (typeof cfg.musicVolume === 'number') {
+        this.currentMusicVolume = Math.max(0, Math.min(1, cfg.musicVolume));
+      }
+    } else if (typeof window !== 'undefined') {
+      try {
+        const rawSettings =
+          localStorage.getItem('kids_game_settings_v2') ||
+          localStorage.getItem('kids_coloring_settings_v1');
+        if (rawSettings) {
+          const parsed = JSON.parse(rawSettings);
+          setGlobalAudioSettings({
+            language: parsed.language,
+            sfxVolume: parsed.sfxVolume,
+            speechVolume: parsed.speechVolume,
+            isMuted: parsed.isMuted,
+            speechEnabled: parsed.speechEnabled,
+            speechPitch: parsed.speechPitch,
+            speechRate: parsed.speechRate,
+          });
+          if (typeof parsed.musicVolume === 'number') {
+            this.currentMusicVolume = Math.max(0, Math.min(1, parsed.musicVolume));
+          }
+        }
+      } catch {
+        // Ignore storage read errors
+      }
+    }
+
+    try {
+      if (this.ctx && this.ctx.state !== 'running' && !globalIsMuted) {
+        this.ctx.resume().catch(() => {});
+      }
+    } catch {
+      // Ignore AudioContext resume errors
+    }
+
+    try {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        if (window.speechSynthesis.paused) {
+          window.speechSynthesis.resume();
+        }
+      }
+    } catch {
+      // Ignore speechSynthesis resume errors
+    }
+
+    if (!globalIsMuted && this.currentMusicVolume > 0.005) {
+      if (!this.isMusicPlaying || !this.musicTimer) {
+        this.isMusicPlaying = false;
+        this.startBackgroundMusic(this.currentMusicVolume);
+      }
+    }
+  }
+
   isMusicActive(): boolean {
     return this.isMusicPlaying;
   }
